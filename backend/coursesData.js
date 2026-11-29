@@ -1,330 +1,1229 @@
 const COURSES = [
     {
-        id: "biology",
-        title: "Biology",
-        subject: "Life Sciences",
-        topics: [
-            {
-                id: "cell-biology",
-                title: "Cell Structure & Organelles",
-                questions: [
-                    {
-                        id: "bio-cell-1",
-                        question: "Which organelle is primarily responsible for generating ATP via cellular respiration?",
-                        options: [
-                            {
-                                id: "a",
-                                text: "Mitochondrion",
-                                isCorrect: true,
-                                explanation: "Mitochondria carry out oxidative phosphorylation and the citric acid cycle to produce most of the cell's ATP."
-                            },
-                            {
-                                id: "b",
-                                text: "Golgi apparatus",
-                                isCorrect: false,
-                                explanation: "The Golgi apparatus modifies, sorts, and packages proteins and lipids rather than acting as the main ATP hub."
-                            },
-                            {
-                                id: "c",
-                                text: "Lysosome",
-                                isCorrect: false,
-                                explanation: "Lysosomes contain hydrolytic enzymes for breaking down waste and cellular debris."
-                            }
-                        ]
-                    },
-                    {
-                        id: "bio-cell-2",
-                        question: "Which structure controls what enters and leaves a eukaryotic cell?",
-                        options: [
-                            {
-                                id: "a",
-                                text: "Plasma membrane",
-                                isCorrect: true
-                            },
-                            {
-                                id: "b",
-                                text: "Ribosome",
-                                isCorrect: false,
-                                explanation: "Ribosomes synthesize proteins; selective transport across the cell boundary is handled by the plasma membrane."
-                            },
-                            {
-                                id: "c",
-                                text: "Nucleolus",
-                                isCorrect: false,
-                                explanation: "The nucleolus is inside the nucleus and assembles ribosomal RNA subunits."
-                            }
-                        ]
-                    }
-                ]
-            },
-            {
-                id: "genetics-dna",
-                title: "Genetics & DNA Replication",
-                questions: [
-                    {
-                        id: "bio-gen-1",
-                        question: "Which enzyme synthesizes new DNA strands by adding nucleotides to a 3' hydroxyl end?",
-                        options: [
-                            {
-                                id: "a",
-                                text: "DNA helicase",
-                                isCorrect: false,
-                                explanation: "Helicase unwinds and separates the two DNA strands ahead of the replication fork."
-                            },
-                            {
-                                id: "b",
-                                text: "DNA polymerase",
-                                isCorrect: true,
-                                explanation: "DNA polymerase builds complementary strands in the 5' to 3' direction by attaching nucleotides to a free 3'-OH group."
-                            },
-                            {
-                                id: "c",
-                                text: "DNA ligase",
-                                isCorrect: false,
-                                explanation: "DNA ligase joins nicks/Okazaki fragments together after synthesis."
-                            }
-                        ]
-                    },
-                    {
-                        id: "bio-gen-2",
-                        question: "In DNA base pairing, adenine pairs with which base?",
-                        options: [
-                            {
-                                id: "a",
-                                text: "Guanine",
-                                isCorrect: false,
-                                explanation: "Cytosine pairs with guanine via three hydrogen bonds in DNA."
-                            },
-                            {
-                                id: "b",
-                                text: "Thymine",
-                                isCorrect: true
-                            },
-                            {
-                                id: "c",
-                                text: "Uracil",
-                                isCorrect: false,
-                                explanation: "Uracil replaces thymine in RNA rather than standard double-stranded DNA."
-                            }
-                        ]
-                    }
-                ]
-            }
-        ]
-    },
-    {
-        id: "js-fundamentals",
-        title: "JavaScript Fundamentals",
-        subject: "Programming",
-        topics: [
-            {
-                id: "scope-closures",
-                title: "Scope & Closures",
-                questions: [
-                    {
-                        id: "js-sc-1",
-                        question: "Which declaration is block-scoped?",
-                        options: [
-                            {
-                                id: "a",
-                                text: "var",
-                                isCorrect: false,
-                                explanation: "var is function-scoped (or global), not limited to { } blocks."
-                            },
-                            {
-                                id: "b",
-                                text: "const",
-                                isCorrect: true,
-                                explanation: "const is scoped to the nearest enclosing { } block and prevents rebinding."
-                            },
-                            {
-                                id: "c",
-                                text: "function",
-                                isCorrect: false,
-                                explanation: "Function declarations are hoisted and block-scoped only in strict mode, unlike const."
-                            }
-                        ]
-                    },
-                    {
-                        id: "js-sc-2",
-                        question: "What does typeof [] return in JavaScript?",
-                        options: [
-                            {
-                                id: "a",
-                                text: "\"array\"",
-                                isCorrect: false,
-                                explanation: "JavaScript does not have a separate 'array' primitive type; use Array.isArray() instead."
-                            },
-                            {
-                                id: "b",
-                                text: "\"object\"",
-                                isCorrect: true
-                            },
-                            {
-                                id: "c",
-                                text: "\"list\"",
-                                isCorrect: false,
-                                explanation: "\"list\" is not a valid return value of typeof in JavaScript."
-                            }
-                        ]
-                    },
-                    {
-                        id: "js-sc-3",
-                        question: "What is a closure in JavaScript?",
-                        options: [
-                            {
-                                id: "a",
-                                text: "A function bundled with references to its lexical environment",
-                                isCorrect: true,
-                                explanation: "A closure lets an inner function access variables from its outer scope even after the outer function returns."
-                            },
-                            {
-                                id: "b",
-                                text: "A block statement that immediately stops execution",
-                                isCorrect: false,
-                                explanation: "Closures are about lexical variable retention across scopes, not halting execution."
-                            },
-                            {
-                                id: "c",
-                                text: "A method that converts an object into JSON",
-                                isCorrect: false,
-                                explanation: "JSON serialization uses JSON.stringify(), not closures."
-                            }
-                        ]
-                    }
-                ]
-            },
-            {
-                id: "async-event-loop",
-                title: "Async & Event Loop",
-                questions: [
-                    {
-                        id: "js-el-1",
-                        question: "Which queue runs first after the current call stack finishes?",
-                        options: [
-                            {
-                                id: "a",
-                                text: "Microtask queue (e.g., Promise callbacks)",
-                                isCorrect: true,
-                                explanation: "The event loop drains the microtask queue completely before picking the next macrotask."
-                            },
-                            {
-                                id: "b",
-                                text: "Macrotask queue (e.g., setTimeout)",
-                                isCorrect: false,
-                                explanation: "Macrotasks like setTimeout wait until microtasks queued during the turn have finished."
-                            },
-                            {
-                                id: "c",
-                                text: "DOM paint queue",
-                                isCorrect: false,
-                                explanation: "Microtasks execute before browser rendering/paint steps in each turn."
-                            }
-                        ]
-                    },
-                    {
-                        id: "js-el-2",
-                        question: "What does an async function always return?",
-                        options: [
-                            {
-                                id: "a",
-                                text: "A Promise",
-                                isCorrect: true
-                            },
-                            {
-                                id: "b",
-                                text: "A callback function",
-                                isCorrect: false,
-                                explanation: "async functions wrap return values in a resolved Promise (or return a rejected Promise on throw)."
-                            },
-                            {
-                                id: "c",
-                                text: "undefined unless await is used",
-                                isCorrect: false,
-                                explanation: "Even without await, an async function returns a Promise resolving to its return value."
-                            }
-                        ]
-                    }
-                ]
-            }
-        ]
-    },
-    {
         id: "choveshki-mozak",
         title: "Човешкия Мозък",
-        subject: "Биология",
+        subject: "Психология",
         topics: [
+            {
+                id: "osnovni-strukturi-malak-mozak",
+                title: "Основни структури. Краен мозък. Малък мозък",
+                questions: [
+                    {
+                        id: "brain-cerebellum-1",
+                        question: "Лявата малкомозъчна хемисфера координира движенията предимно на коя половина от тялото?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "Лявата половина на тялото",
+                                isCorrect: true,
+                                explanation: "Малкият мозък координира движенията предимно от същата страна на тялото (ипсилатерално). Лявата малкомозъчна хемисфера участва в координацията на движенията на левите крайници."
+                            },
+                            {
+                                id: "b",
+                                text: "Дясната половина на тялото",
+                                isCorrect: false,
+                                explanation: "Това е характерно за контрола на волевите движения от големите мозъчни полукълба. Лявото мозъчно полукълбо контролира предимно дясната половина на тялото."
+                            }
+                        ]
+                    }
+                ]
+            },
             {
                 id: "grubnachen-mozuk",
                 title: "Гръбначен Мозък",
                 questions: [
                     {
-                        id: "human-brain-spinal-1",
+                        id: "brain-spinal-1",
                         question: "Къде сивото мозъчно вещество е разположено по-навътре (медиално), а бялото вещество е отвън?",
                         options: [
                             {
                                 id: "a",
                                 text: "В гръбначния мозък",
                                 isCorrect: true,
-                                explanation: "В гръбначния мозък сивото вещество е разположено във вътрешността, а бялото вещество го обгръща."
+                                explanation: "В гръбначния мозък сивото вещество се намира във вътрешността и има форма, наподобяваща буквата H или пеперуда. Бялото вещество го обгръща отвън."
                             },
                             {
                                 id: "b",
                                 text: "В големите мозъчни полукълба",
                                 isCorrect: false,
-                                explanation: "В големите мозъчни полукълба е обратно – сивото вещество образува мозъчната кора, а бялото вещество се намира във вътрешността."
+                                explanation: "В големите мозъчни полукълба разположението е обратното: сивото вещество образува мозъчната кора, а бялото вещество се намира предимно във вътрешността."
                             }
                         ]
                     },
                     {
-                        id: "human-brain-spinal-2",
+                        id: "brain-spinal-2",
                         question: "Сивото вещество в гръбначния мозък симетрично ли е спрямо лявата и дясната страна?",
-                        image: "grubnachen_mozuk.jpg",
                         options: [
                             {
                                 id: "a",
                                 text: "Вярно",
-                                isCorrect: true
+                                isCorrect: true,
+                                explanation: "Сивото вещество в гръбначния мозък е организирано симетрично спрямо лявата и дясната страна."
                             },
                             {
                                 id: "b",
                                 text: "Невярно",
-                                isCorrect: false
+                                isCorrect: false,
+                                explanation: "В нормалната анатомична структура на гръбначния мозък сивото вещество е симетрично спрямо двете страни."
                             }
                         ]
                     },
                     {
-                        id: "human-brain-spinal-3",
-                        question: "Коя част на сивото вещество достига до ръба на гръбначния мозък?",
-                        image: "grubnachen_mozuk.jpg",
+                        id: "brain-spinal-3",
+                        question: "Коя част на сивото вещество достига най-близо до външния ръб на гръбначния мозък?",
                         options: [
                             {
                                 id: "a",
                                 text: "Дорзална (задна)",
-                                isCorrect: true
+                                isCorrect: true,
+                                explanation: "Задните (дорзалните) рога са по-тънки и достигат по-близо до външната периферия на гръбначния мозък."
                             },
                             {
                                 id: "b",
                                 text: "Вентрална (предна)",
-                                isCorrect: false
+                                isCorrect: false,
+                                explanation: "Предните (вентралните) рога са по-широки и съдържат телата на двигателните неврони."
                             }
                         ]
                     },
                     {
-                        id: "human-brain-spinal-4",
-                        question: "Дорзалните (задните) рога в гръбначния мозък са местата, където навлизат кои неврони?",
+                        id: "brain-spinal-4",
+                        question: "Дорзалните (задните) рога в гръбначния мозък са свързани с навлизането и обработването на информация от кои неврони?",
                         options: [
                             {
                                 id: "a",
                                 text: "Сетивните неврони",
                                 isCorrect: true,
-                                explanation: "Сетивните неврони навлизат в гръбначния мозък отзад, през дорзалните (задните) коренчета."
+                                explanation: "Сетивните неврони навлизат в гръбначния мозък през задните (дорзалните) коренчета и предават информация към задните рога."
                             },
                             {
                                 id: "b",
                                 text: "Двигателните неврони",
                                 isCorrect: false,
-                                explanation: "Двигателните неврони се намират в предните (вентралните) рога и изпращат сигнали към периферията, за да управляват определени мускулни групи."
+                                explanation: "Телата на двигателните неврони се намират основно в предните (вентралните) рога. Техните аксони напускат гръбначния мозък през предните коренчета."
+                            }
+                        ]
+                    },
+                    {
+                        id: "brain-spinal-5",
+                        question: "Има ли сетивни нервни клетки, чиито сигнали могат да достигнат директно до двигателен неврон чрез синапс?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "Да",
+                                isCorrect: true,
+                                explanation: "Да. При моносинаптичните рефлекси сетивният неврон образува директен синапс с двигателния неврон. Пример е рефлексът на разтягане (коленният рефлекс)."
+                            },
+                            {
+                                id: "b",
+                                text: "Не",
+                                isCorrect: false,
+                                explanation: "Съществуват моносинаптични рефлекси, при които сетивният неврон се свързва директно с двигателния неврон, без междинен неврон."
+                            }
+                        ]
+                    },
+                    {
+                        id: "brain-spinal-6",
+                        question: "Каква е основната функция на централния канал в гръбначния мозък?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "През него протича гръбначно-мозъчната течност (ликвор)",
+                                isCorrect: true,
+                                explanation: "Централният канал е малък канал в средата на гръбначния мозък, който съдържа гръбначно-мозъчна течност (ликвор)."
+                            },
+                            {
+                                id: "b",
+                                text: "Изграден е изцяло от бяло вещество",
+                                isCorrect: false,
+                                explanation: "Централният канал не е изграден от бяло вещество. Той е изпълнен с ликвор и е облицован с епендимни клетки."
+                            }
+                        ]
+                    },
+                    {
+                        id: "brain-spinal-7",
+                        question: "Ако лявата ръка докосне нещо, през кой страничен стълбец на гръбначния мозък ще се придвижва информацията за съзнателния фин допир към главния мозък?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "През левия стълбец",
+                                isCorrect: true,
+                                explanation: "Информацията за фин допир и съзнателна проприоцепция се придвижва по задните стълбци от същата страна на гръбначния мозък. Тя се прекръстосва по-късно, на нивото на продълговатия мозък."
+                            },
+                            {
+                                id: "b",
+                                text: "През десния стълбец",
+                                isCorrect: false,
+                                explanation: "Информацията за фин допир от лявата ръка първоначално се движи по левия заден стълбец. Прекръстосването настъпва в продълговатия мозък."
+                            }
+                        ]
+                    },
+                    {
+                        id: "brain-spinal-8",
+                        question: "Каква информация пренасят предно-страничните стълбци на гръбначния мозък?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "Информация за болка и температура",
+                                isCorrect: true,
+                                explanation: "Предно-страничната система (включително спиноталамичният път) провежда информация за болка и температура. Тези пътища се прекръстосват на нивото на гръбначния мозък."
+                            },
+                            {
+                                id: "b",
+                                text: "Импулси за волевите движения от кората на главния мозък към скелетните мускули",
+                                isCorrect: false,
+                                explanation: "Волевите двигателни команди се провеждат по низходящи кортикоспинални пътища, а не по предно-страничната сетивна система."
+                            }
+                        ]
+                    },
+                    {
+                        id: "brain-spinal-9",
+                        question: "Ако лявата ръка докосне нещо, коя мозъчна хемисфера ще получи информацията за съзнателния фин допир?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "Дясната",
+                                isCorrect: true,
+                                explanation: "Информацията за фин допир от лявата ръка се прекръстосва на нивото на продълговатия мозък и достига до дясната мозъчна хемисфера."
+                            },
+                            {
+                                id: "b",
+                                text: "Лявата",
+                                isCorrect: false,
+                                explanation: "След като се придвижи по левия заден стълбец на гръбначния мозък, информацията се прекръстосва в продълговатия мозък и достига до дясната хемисфера."
+                            }
+                        ]
+                    },
+                    {
+                        id: "brain-spinal-10",
+                        question: "Ако лявата ръка докосне нещо, от коя страна на гръбначния мозък първоначално ще пътува информацията за фин допир?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "От дясната страна",
+                                isCorrect: false,
+                                explanation: "Информацията за фин допир не се прекръстосва в гръбначния мозък. Тя се движи от същата страна, от която постъпва."
+                            },
+                            {
+                                id: "b",
+                                text: "От лявата страна",
+                                isCorrect: true,
+                                explanation: "Информацията за фин допир от лявата ръка се придвижва по левия заден стълбец на гръбначния мозък. Тя се прекръстосва едва на нивото на продълговатия мозък."
+                            }
+                        ]
+                    },
+                    {
+                        id: "brain-spinal-11",
+                        question: "На какво ниво се прекръстосва информацията за болка, ако си опарим лявата ръка?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "На нивото на гръбначния мозък",
+                                isCorrect: true,
+                                explanation: "Болковата информация от лявата ръка навлиза през задното коренче в гръбначния мозък. След това се прекръстосва към противоположната страна чрез предната бяла комисура и продължава нагоре по дясната предно-странична система."
+                            },
+                            {
+                                id: "b",
+                                text: "На нивото на продълговатия мозък",
+                                isCorrect: false,
+                                explanation: "Това е характерно за пътищата, провеждащи фин допир и съзнателна проприоцепция. Болковата информация се прекръстосва още в гръбначния мозък."
+                            }
+                        ]
+                    },
+                    {
+                        id: "brain-spinal-12",
+                        question: "Коя част на сивото вещество на гръбначния мозък приема сетивна информация?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "Предният рог",
+                                isCorrect: false,
+                                explanation: "Предният рог съдържа предимно двигателни неврони, които управляват скелетните мускули."
+                            },
+                            {
+                                id: "b",
+                                text: "Задният рог",
+                                isCorrect: true,
+                                explanation: "Задният рог приема и обработва сетивна информация, постъпваща в гръбначния мозък през задните коренчета."
+                            },
+                            {
+                                id: "c",
+                                text: "Страничният рог",
+                                isCorrect: false,
+                                explanation: "Страничният рог съдържа предимно вегетативни неврони, участващи в регулацията на автономната нервна система."
+                            },
+                            {
+                                id: "d",
+                                text: "Предното коренче",
+                                isCorrect: false,
+                                explanation: "Предното коренче провежда двигателни сигнали извън гръбначния мозък. То не е част от сивото вещество."
+                            }
+                        ]
+                    },
+                    {
+                        id: "brain-spinal-13",
+                        question: "Кои са низходящите пътища в гръбначния мозък?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "Моторните (двигателните) пътища",
+                                isCorrect: true,
+                                explanation: "Низходящите пътища провеждат двигателни команди от главния мозък към гръбначния мозък, където влияят върху двигателните неврони."
+                            },
+                            {
+                                id: "b",
+                                text: "Сетивните пътища",
+                                isCorrect: false,
+                                explanation: "Сетивните пътища обикновено са възходящи и пренасят информация от тялото към главния мозък."
+                            },
+                            {
+                                id: "c",
+                                text: "Спиноцеребеларните пътища",
+                                isCorrect: false,
+                                explanation: "Спиноцеребеларните пътища са възходящи. Те предават информация за положението и движенията на тялото към малкия мозък."
+                            },
+                            {
+                                id: "d",
+                                text: "Задните коренчета",
+                                isCorrect: false,
+                                explanation: "Задните коренчета провеждат сетивна информация към гръбначния мозък, а не двигателни команди надолу."
+                            }
+                        ]
+                    },
+                    {
+                        id: "brain-spinal-14",
+                        question: "В каква посока вървят кортикоспиналните пътища?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "От кората на главния мозък към гръбначния мозък",
+                                isCorrect: true,
+                                explanation: "Кортикоспиналните пътища започват от моторните области на мозъчната кора и провеждат низходящи двигателни команди към гръбначния мозък."
+                            },
+                            {
+                                id: "b",
+                                text: "От гръбначния мозък към кората на главния мозък",
+                                isCorrect: false,
+                                explanation: "Това би било възходящо провеждане. Кортикоспиналните пътища са низходящи двигателни пътища."
+                            }
+                        ]
+                    },
+                    {
+                        id: "brain-spinal-15",
+                        question: "С каква функция са свързани задно-страничните кортикоспинални пътища?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "С движенията на крайниците",
+                                isCorrect: true,
+                                explanation: "Задно-страничните (латерални) кортикоспинални пътища участват във волевия двигателен контрол, особено при прецизните движения на крайниците."
+                            },
+                            {
+                                id: "b",
+                                text: "С провеждането на сетивна информация",
+                                isCorrect: false,
+                                explanation: "Сетивната информация се провежда по възходящи пътища, а кортикоспиналните пътища са низходящи двигателни пътища."
+                            },
+                            {
+                                id: "c",
+                                text: "С регулирането на вътрешните органи",
+                                isCorrect: false,
+                                explanation: "Функциите на вътрешните органи се регулират предимно от вегетативната нервна система."
+                            },
+                            {
+                                id: "d",
+                                text: "С поддържането на равновесието чрез малкия мозък",
+                                isCorrect: false,
+                                explanation: "Равновесието се регулира с участието на малкия мозък и вестибуларната система. Латералните кортикоспинални пътища са свързани основно с волевите движения."
+                            }
+                        ]
+                    },
+                    {
+                        id: "brain-spinal-16",
+                        question: "Каква е основната роля на предно-медиалните стълбци в гръбначния мозък?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "Имат предимно неволева, подпомагаща роля в регулацията на движенията",
+                                isCorrect: true,
+                                explanation: "Предно-медиалните низходящи пътища участват в поддържането на позата, равновесието и автоматичната регулация на движенията."
+                            },
+                            {
+                                id: "b",
+                                text: "Пренасят основната информация за волевия двигателен контрол",
+                                isCorrect: false,
+                                explanation: "Волевият и прецизният двигателен контрол на крайниците се осъществява основно чрез задно-страничните кортикоспинални пътища."
+                            }
+                        ]
+                    },
+                    {
+                        id: "brain-spinal-17",
+                        question: "Каква е основната функция на предно-медиалните (кортико-, текто- и ретикулоспинални) пътища?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "Участват предимно в неволевата регулация на движенията, позата и равновесието",
+                                isCorrect: true,
+                                explanation: "Предно-медиалните низходящи пътища подпомагат поддържането на позата, равновесието, автоматичните движения и ориентирането на главата и тялото към различни стимули."
+                            },
+                            {
+                                id: "b",
+                                text: "Пренасят информация, свързана основно с прецизния волеви двигателен контрол",
+                                isCorrect: false,
+                                explanation: "Прецизните волеви движения на крайниците се контролират основно от латералните кортикоспинални пътища."
+                            },
+                            {
+                                id: "c",
+                                text: "Отговарят за съзнателното възприемане на болка и температура",
+                                isCorrect: false,
+                                explanation: "Болката и температурата се провеждат основно по възходящите пътища на предно-страничната система."
+                            }
+                        ]
+                    },
+                    {
+                        id: "brain-spinal-18",
+                        question: "С какво са свързани страничните спиноцеребеларни пътища?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "Предават информация за положението и движенията на частите от тялото към малкия мозък",
+                                isCorrect: true,
+                                explanation: "Спиноцеребеларните пътища предават несъзнателна проприоцептивна информация към малкия мозък. Тя включва информация за положението, движението, разтягането и съкращението на мускулите. Информацията се провежда предимно ипсилатерално, така че малкият мозък координира същата страна на тялото."
+                            },
+                            {
+                                id: "b",
+                                text: "Пренасят двигателни команди от кората на главния мозък към гръбначния мозък",
+                                isCorrect: false,
+                                explanation: "Тази функция е характерна за кортикоспиналните пътища, които са низходящи двигателни пътища."
+                            },
+                            {
+                                id: "c",
+                                text: "Участват предимно в автоматичната регулация на позата и равновесието",
+                                isCorrect: false,
+                                explanation: "Тази функция е свързана основно с предно-медиалните низходящи пътища, включително ретикулоспиналните и вестибулоспиналните системи."
+                            }
+                        ]
+                    },
+                    {
+                        id: "brain-spinal-19",
+                        question: "Достига ли гръбначният мозък до опашната кост?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "Да",
+                                isCorrect: false,
+                                explanation: "Гръбначният мозък не продължава до опашната кост. Той завършва значително по-нагоре в гръбначния канал."
+                            },
+                            {
+                                id: "b",
+                                text: "Не",
+                                isCorrect: true,
+                                explanation: "При възрастния гръбначният мозък обикновено завършва около нивото на първия или втория поясен прешлен (L1–L2). Под него в гръбначния канал продължават нервни коренчета, които образуват т.нар. конска опашка (cauda equina)."
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        id: "testologia",
+        title: "Тестология",
+        subject: "Психология",
+        topics: [
+            {
+                id: "lecture-7-item-and-test-statistics",
+                title: "Лекция 7. Статистики на айтемите и на теста",
+                questions: [
+                    {
+                        id: "test-p-1",
+                        question: "На даден въпрос 8 от 20 участници са отговорили правилно. Каква е трудността p?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "0,20",
+                                isCorrect: false,
+                                explanation: "Това е неправилно изчисление. Трябва да разделим броя на правилните отговори на общия брой участници."
+                            },
+                            {
+                                id: "b",
+                                text: "0,40",
+                                isCorrect: true,
+                                explanation: "p = 8/20 = 0,40. Делим броя на правилните отговори на общия брой участници."
+                            },
+                            {
+                                id: "c",
+                                text: "0,80",
+                                isCorrect: false,
+                                explanation: "Правилният дял е 8/20 = 0,40, а не 0,80."
+                            }
+                        ]
+                    },
+                    {
+                        id: "test-p-2",
+                        question: "Въпрос има p = 0,90. Какво означава това?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "90% са отговорили правилно",
+                                isCorrect: true,
+                                explanation: "p показва дела на участниците, дали ключовия отговор. При p = 0,90 това означава, че 90% са отговорили правилно. Високото p означава лесен въпрос, но не определя неговата дискриминативна сила D."
+                            },
+                            {
+                                id: "b",
+                                text: "Въпросът е много труден",
+                                isCorrect: false,
+                                explanation: "Трудният въпрос има ниска стойност на p, защото малко участници са отговорили правилно."
+                            },
+                            {
+                                id: "c",
+                                text: "Въпросът има D = 0,90",
+                                isCorrect: false,
+                                explanation: "p и D са различни показатели. p измерва дела на правилните отговори, а D измерва разликата между силната и слабата група."
+                            }
+                        ]
+                    },
+                    {
+                        id: "test-p-3",
+                        question: "При Ликертова скала участниците са дали оценки 2, 4 и 3. Каква е средната стойност?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "2",
+                                isCorrect: false,
+                                explanation: "Това е една от дадените оценки, но не е средната стойност."
+                            },
+                            {
+                                id: "b",
+                                text: "3",
+                                isCorrect: true,
+                                explanation: "(2 + 4 + 3) / 3 = 3. При политомните айтеми използваме средната стойност на отговорите."
+                            },
+                            {
+                                id: "c",
+                                text: "9",
+                                isCorrect: false,
+                                explanation: "9 е сборът на оценките, но за средната стойност трябва да разделим сбора на броя участници."
+                            }
+                        ]
+                    },
+                    {
+                        id: "test-p-4",
+                        question: "Как се изчислява трудността при политомни въпроси, например при Ликертова скала?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "Чрез средноаритметичната стойност на отговорите",
+                                isCorrect: true,
+                                explanation: "При политомните айтеми използваме средната стойност на всички дадени отговори."
+                            },
+                            {
+                                id: "b",
+                                text: "Чрез броя на участниците, избрали най-високата оценка",
+                                isCorrect: false,
+                                explanation: "Така не отчитаме всички отговори и не получаваме средната стойност."
+                            },
+                            {
+                                id: "c",
+                                text: "Чрез разликата между най-високата и най-ниската оценка",
+                                isCorrect: false,
+                                explanation: "Това измерва размаха на оценките, а не тяхната средна стойност."
+                            }
+                        ]
+                    },
+                    {
+                        id: "test-p-5",
+                        question: "Какво измерва индексът на трудност (p)?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "Доколко въпросът разграничава хората с високи и ниски резултати",
+                                isCorrect: false,
+                                explanation: "Това описва дискриминативната сила D."
+                            },
+                            {
+                                id: "b",
+                                text: "Колко лесно или трудно е да се даде ключовият отговор",
+                                isCorrect: true,
+                                explanation: "p показва дела на участниците, дали ключовия отговор. Високото p означава лесен въпрос, а ниското p – труден въпрос."
+                            },
+                            {
+                                id: "c",
+                                text: "Връзката между отговора на въпроса и общия резултат",
+                                isCorrect: false,
+                                explanation: "Това описва точково-бисериалния коефициент rpb."
+                            }
+                        ]
+                    },
+                    {
+                        id: "test-p-6",
+                        question: "Какво означава висока стойност на p?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "Въпросът е лесен и много участници са отговорили правилно",
+                                isCorrect: true,
+                                explanation: "Високото p означава висок дял правилни отговори, следователно въпросът е сравнително лесен."
+                            },
+                            {
+                                id: "b",
+                                text: "Въпросът е труден",
+                                isCorrect: false,
+                                explanation: "Трудният въпрос има ниска стойност на p."
+                            },
+                            {
+                                id: "c",
+                                text: "Въпросът има висока дискриминативна сила",
+                                isCorrect: false,
+                                explanation: "Високото p не гарантира висока дискриминативна сила. За нея използваме D или rpb."
+                            }
+                        ]
+                    },
+                    {
+                        id: "test-p-7",
+                        question: "Как се изчислява p при дихотомни въпроси?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "Чрез разликата между силната и слабата група",
+                                isCorrect: false,
+                                explanation: "Това е начинът за изчисляване на дискриминативната сила D."
+                            },
+                            {
+                                id: "b",
+                                text: "Чрез отношението между броя на правилните отговори и общия брой участници",
+                                isCorrect: true,
+                                explanation: "p = брой правилни отговори / общ брой участници."
+                            },
+                            {
+                                id: "c",
+                                text: "Чрез корелацията между отговора и общия резултат",
+                                isCorrect: false,
+                                explanation: "Това описва точково-бисериалния коефициент rpb."
+                            }
+                        ]
+                    },
+                    {
+                        id: "test-p-8",
+                        question: "Каква е основната разлика между p и Mean P?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "p измерва трудността на целия тест, а Mean P – на отделен въпрос",
+                                isCorrect: false,
+                                explanation: "Точно обратното: p се отнася до отделен въпрос, а Mean P обобщава трудността на целия тест."
+                            },
+                            {
+                                id: "b",
+                                text: "p измерва трудността на отделен въпрос, а Mean P – относителната трудност на целия тест",
+                                isCorrect: true,
+                                explanation: "p показва дела на правилните отговори за конкретен въпрос. Mean P обобщава дела на правилните отговори за всички въпроси в теста."
+                            },
+                            {
+                                id: "c",
+                                text: "Двата показателя измерват надеждността",
+                                isCorrect: false,
+                                explanation: "Нито p, нито Mean P измерват надеждност. Те се използват за оценка на трудността."
+                            }
+                        ]
+                    },
+                    {
+                        id: "test-p-9",
+                        question: "Ако искаме да разберем колко труден е само въпрос №3, кой показател използваме?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "Mean P",
+                                isCorrect: false,
+                                explanation: "Mean P обобщава трудността на целия тест, а не на отделен въпрос."
+                            },
+                            {
+                                id: "b",
+                                text: "p",
+                                isCorrect: true,
+                                explanation: "Използваме p, защото изчисляваме дела на правилните отговори на конкретния въпрос №3."
+                            },
+                            {
+                                id: "c",
+                                text: "SEM",
+                                isCorrect: false,
+                                explanation: "SEM измерва стандартната грешка на измерване, а не трудността на отделен въпрос."
+                            }
+                        ]
+                    },
+                    {
+                        id: "test-p-10",
+                        question: "Ако искаме да обобщим трудността на всички въпроси в теста, кой показател използваме?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "p",
+                                isCorrect: false,
+                                explanation: "p се отнася до отделен въпрос."
+                            },
+                            {
+                                id: "b",
+                                text: "Mean P",
+                                isCorrect: true,
+                                explanation: "Mean P обобщава дела на правилните отговори по всички въпроси в теста."
+                            },
+                            {
+                                id: "c",
+                                text: "D",
+                                isCorrect: false,
+                                explanation: "D измерва разграничителната способност на въпросите между силната и слабата група."
+                            }
+                        ]
+                    },
+                    {
+                        id: "test-p-11",
+                        question: "Възможно ли е отделен въпрос да има p = 0,90, а Mean P на целия тест да е 0,60?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "Не, двата показателя трябва да са еднакви",
+                                isCorrect: false,
+                                explanation: "Не е необходимо p на отделен въпрос да съвпада със средната стойност за целия тест."
+                            },
+                            {
+                                id: "b",
+                                text: "Да, защото въпросът може да е лесен, но останалите въпроси да са по-трудни",
+                                isCorrect: true,
+                                explanation: "p = 0,90 означава, че конкретният въпрос е лесен. Mean P = 0,60 може да бъде по-нисък, ако останалите въпроси са по-трудни."
+                            },
+                            {
+                                id: "c",
+                                text: "Не, защото Mean P винаги е по-висок от p",
+                                isCorrect: false,
+                                explanation: "Няма такова правило. Mean P може да бъде както по-висок, така и по-нисък от p на отделен въпрос."
+                            }
+                        ]
+                    },
+                    {
+                        id: "test-p-12",
+                        question: "Как се изчислява Mean P?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "Като броя на участниците разделим на броя на въпросите",
+                                isCorrect: false,
+                                explanation: "Това не намира дела на правилните отговори."
+                            },
+                            {
+                                id: "b",
+                                text: "Като общия брой правилни отговори разделим на общия брой възможни отговори",
+                                isCorrect: true,
+                                explanation: "Mean P = общ брой правилни отговори / общ брой възможни отговори. Например при 5 въпроса и 10 участници има 50 възможни отговора. Ако 30 са правилни, Mean P = 30/50 = 0,60."
+                            },
+                            {
+                                id: "c",
+                                text: "Като извадим броя на грешните отговори от правилните",
+                                isCorrect: false,
+                                explanation: "Mean P се изчислява чрез деление, а не чрез изваждане."
+                            }
+                        ]
+                    },
+                    {
+                        id: "test-d-1",
+                        question: "В силната група 9 от 10 души са отговорили правилно, а в слабата – 3 от 10. Колко е D?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "0,30",
+                                isCorrect: false,
+                                explanation: "0,30 е делът на правилните отговори в слабата група, а не разликата между двете групи."
+                            },
+                            {
+                                id: "b",
+                                text: "0,60",
+                                isCorrect: true,
+                                explanation: "D = 9/10 − 3/10 = 0,90 − 0,30 = 0,60. Изваждаме дела на правилните отговори в слабата група от този в силната."
+                            },
+                            {
+                                id: "c",
+                                text: "0,90",
+                                isCorrect: false,
+                                explanation: "0,90 е делът на правилните отговори в силната група. За D трябва да извадим дела на слабата група."
+                            }
+                        ]
+                    },
+                    {
+                        id: "test-d-2",
+                        question: "Какво означава дискриминативна сила D = 0?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "Въпросът е идеален",
+                                isCorrect: false,
+                                explanation: "D = 0 означава, че въпросът не разграничава двете групи по дела на правилните отговори."
+                            },
+                            {
+                                id: "b",
+                                text: "Никой не е отговорил правилно",
+                                isCorrect: false,
+                                explanation: "Възможно е участници и от двете групи да са отговорили правилно. Важното е делът им да е еднакъв."
+                            },
+                            {
+                                id: "c",
+                                text: "Двете групи имат еднакъв дял правилни отговори",
+                                isCorrect: true,
+                                explanation: "D = 0 означава, че делът на правилните отговори в силната и слабата група е еднакъв. Въпросът не разграничава двете групи."
+                            }
+                        ]
+                    },
+                    {
+                        id: "test-d-3",
+                        question: "В силната група 2 от 10 души са отговорили правилно, а в слабата – 8 от 10. Какво е D?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "0,60",
+                                isCorrect: false,
+                                explanation: "Това е абсолютната разлика между дяловете, но при изчисляване на D трябва да запазим посоката на изваждането."
+                            },
+                            {
+                                id: "b",
+                                text: "-0,60",
+                                isCorrect: true,
+                                explanation: "D = 0,20 − 0,80 = −0,60. Отрицателната стойност е сигнал за проблем, защото слабата група се справя по-добре от силната."
+                            },
+                            {
+                                id: "c",
+                                text: "0,00",
+                                isCorrect: false,
+                                explanation: "D = 0 само когато двете групи имат еднакъв дял правилни отговори."
+                            }
+                        ]
+                    },
+                    {
+                        id: "test-d-4",
+                        question: "Какво измерва дискриминативната сила (D)?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "Доколко въпросът разграничава участниците с високи и ниски резултати",
+                                isCorrect: true,
+                                explanation: "D сравнява дела на ключовите отговори в силната и слабата група и показва доколко въпросът разграничава участниците."
+                            },
+                            {
+                                id: "b",
+                                text: "Какъв процент от участниците са отговорили правилно",
+                                isCorrect: false,
+                                explanation: "Това измерва трудността p."
+                            },
+                            {
+                                id: "c",
+                                text: "Средната оценка на участниците по даден въпрос",
+                                isCorrect: false,
+                                explanation: "Това е средна стойност на отговорите, използвана при политомни айтеми."
+                            }
+                        ]
+                    },
+                    {
+                        id: "test-d-5",
+                        question: "Как се формират силната и слабата група при класическия индекс D?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "Случайно се избират две групи с еднакъв брой участници",
+                                isCorrect: false,
+                                explanation: "Групите не се формират случайно, а според общите резултати от теста."
+                            },
+                            {
+                                id: "b",
+                                text: "Избират се 27% с най-високи и 27% с най-ниски общи резултати",
+                                isCorrect: true,
+                                explanation: "Класическият подход използва 27% от участниците с най-високи и 27% с най-ниски общи резултати. Възможно е да се използват и други проценти."
+                            },
+                            {
+                                id: "c",
+                                text: "Избират се участниците с правилен и грешен отговор на конкретния въпрос",
+                                isCorrect: false,
+                                explanation: "Групирането се прави според общия резултат от теста, а не според отговора на конкретния въпрос."
+                            }
+                        ]
+                    },
+                    {
+                        id: "test-d-6",
+                        question: "Какво означава положителна стойност на D?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "Слабата група се справя по-добре от силната",
+                                isCorrect: false,
+                                explanation: "Това би означавало отрицателна стойност на D."
+                            },
+                            {
+                                id: "b",
+                                text: "Двете групи имат еднакъв дял правилни отговори",
+                                isCorrect: false,
+                                explanation: "При еднакъв дял правилни отговори D = 0."
+                            },
+                            {
+                                id: "c",
+                                text: "Силната група има по-голям дял правилни отговори от слабата",
+                                isCorrect: true,
+                                explanation: "Положителното D означава, че силната група се справя по-добре от слабата. Въпросът разграничава групите в очакваната посока."
+                            }
+                        ]
+                    },
+                    {
+                        id: "test-d-7",
+                        question: "Какво означава отрицателна стойност на D?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "Въпросът е лесен",
+                                isCorrect: false,
+                                explanation: "Леснотата на въпроса се оценява чрез p, а не чрез знака на D."
+                            },
+                            {
+                                id: "b",
+                                text: "Слабата група има по-голям дял правилни отговори от силната",
+                                isCorrect: true,
+                                explanation: "Отрицателното D означава, че слабата група се справя по-добре. Това е сигнал, че въпросът може да е проблемен или неправилно формулиран."
+                            },
+                            {
+                                id: "c",
+                                text: "Всички участници са отговорили правилно",
+                                isCorrect: false,
+                                explanation: "Ако всички са отговорили правилно, двете групи имат еднакъв дял и D = 0."
+                            }
+                        ]
+                    },
+                    {
+                        id: "test-d-8",
+                        question: "В какъв интервал може да варира дискриминативната сила D?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "От 0 до 1",
+                                isCorrect: false,
+                                explanation: "D може да има и отрицателни стойности."
+                            },
+                            {
+                                id: "b",
+                                text: "От -1 до +1",
+                                isCorrect: true,
+                                explanation: "D е разлика между два дяла и може да варира от -1 до +1."
+                            },
+                            {
+                                id: "c",
+                                text: "От -100 до +100",
+                                isCorrect: false,
+                                explanation: "D се изчислява чрез разлика между два дяла, а не между проценти."
+                            }
+                        ]
+                    },
+                    {
+                        id: "test-rpb-1",
+                        question: "Какво измерва точково-бисериалният коефициент на корелация (rpb)?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "Разликата между две групи",
+                                isCorrect: false,
+                                explanation: "Това описва дискриминативната сила D."
+                            },
+                            {
+                                id: "b",
+                                text: "Само броя на правилните отговори",
+                                isCorrect: false,
+                                explanation: "Броят или делът на правилните отговори се използва за изчисляване на p."
+                            },
+                            {
+                                id: "c",
+                                text: "Връзката между отговора на айтема и общия бал",
+                                isCorrect: true,
+                                explanation: "rpb е корелация между дихотомния отговор на конкретен въпрос и общия резултат на участниците."
+                            }
+                        ]
+                    },
+                    {
+                        id: "test-rpb-2",
+                        question: "Имаме 6 въпроса и 30 участници. Колко коефициента rpb изчисляваме, ако всеки въпрос има вариация?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "6",
+                                isCorrect: true,
+                                explanation: "Получаваме по един коефициент за всеки въпрос, като използваме данните на всички 30 участници. Не изчисляваме отделен коефициент за всеки човек."
+                            },
+                            {
+                                id: "b",
+                                text: "30",
+                                isCorrect: false,
+                                explanation: "Броят на участниците не определя броя на коефициентите. Изчисляваме по един коефициент за всеки въпрос."
+                            },
+                            {
+                                id: "c",
+                                text: "180",
+                                isCorrect: false,
+                                explanation: "Не умножаваме броя на въпросите по броя на участниците. Всеки въпрос получава един коефициент."
+                            }
+                        ]
+                    },
+                    {
+                        id: "test-rpb-3",
+                        question: "Какво означава rpb = -0,70?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "Високите общи резултати са свързани по-често с грешен отговор",
+                                isCorrect: true,
+                                explanation: "Отрицателната корелация означава, че правилният отговор е свързан с по-нисък общ бал. Това е сигнал да проверим въпроса, ключа или формулировката му."
+                            },
+                            {
+                                id: "b",
+                                text: "Въпросът е много добър",
+                                isCorrect: false,
+                                explanation: "Високата отрицателна корелация е нежелателна за стандартен въпрос с правилен отговор."
+                            },
+                            {
+                                id: "c",
+                                text: "70% са отговорили правилно",
+                                isCorrect: false,
+                                explanation: "rpb е корелационен коефициент, а не процент на правилните отговори."
+                            }
+                        ]
+                    },
+                    {
+                        id: "test-rpb-4",
+                        question: "Защо едната променлива при rpb е дихотомна, а другата метрична?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "Защото сравняваме две групи с различни размери",
+                                isCorrect: false,
+                                explanation: "Размерът на групите не определя вида на коефициента."
+                            },
+                            {
+                                id: "b",
+                                text: "Защото отговорът е кодиран с 0 и 1, а общият бал е числова величина",
+                                isCorrect: true,
+                                explanation: "rpb е корелация между дихотомна променлива (отговор, кодиран с 0 и 1) и метрична променлива (общия резултат от теста)."
+                            },
+                            {
+                                id: "c",
+                                text: "Защото измерваме две характеристики на личността",
+                                isCorrect: false,
+                                explanation: "Коефициентът измерва връзката между отговора на конкретен въпрос и общия бал."
+                            }
+                        ]
+                    },
+                    {
+                        id: "test-rpb-5",
+                        question: "Как обикновено се кодират отговорите на дихотомен въпрос при изчисляване на rpb?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "С 1 и 2",
+                                isCorrect: false,
+                                explanation: "Стандартното кодиране в разглеждания пример е с 0 и 1."
+                            },
+                            {
+                                id: "b",
+                                text: "С 0 и 5",
+                                isCorrect: false,
+                                explanation: "Това не е стандартното кодиране в разглеждания пример."
+                            },
+                            {
+                                id: "c",
+                                text: "0 и 1",
+                                isCorrect: true,
+                                explanation: "1 означава ключов (правилен) отговор, а 0 – некоректен (грешен) отговор."
+                            }
+                        ]
+                    },
+                    {
+                        id: "test-rpb-6",
+                        question: "Какво означава висока положителна стойност на rpb?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "Хората с висок общ резултат обикновено дават ключовия отговор",
+                                isCorrect: true,
+                                explanation: "Високата положителна корелация означава, че отговорът на въпроса е положително свързан с общия бал. Участниците с по-високи резултати обикновено отговарят правилно."
+                            },
+                            {
+                                id: "b",
+                                text: "Хората с нисък общ резултат дават повече правилни отговори",
+                                isCorrect: false,
+                                explanation: "Това описва отрицателна корелация."
+                            },
+                            {
+                                id: "c",
+                                text: "Всички участници са отговорили правилно",
+                                isCorrect: false,
+                                explanation: "Ако всички участници са отговорили правилно, отговорите нямат вариация и rpb не може да бъде изчислен."
+                            }
+                        ]
+                    },
+                    {
+                        id: "test-rpb-7",
+                        question: "Защо rpb се изчислява отделно за всеки въпрос?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "Защото всеки участник има различен коефициент",
+                                isCorrect: false,
+                                explanation: "Един коефициент се изчислява за конкретния въпрос чрез данните на всички участници."
+                            },
+                            {
+                                id: "b",
+                                text: "Защото проверяваме връзката между конкретния въпрос и общия резултат",
+                                isCorrect: true,
+                                explanation: "Получаваме по един rpb за всеки айтем, който показва връзката между отговора на този въпрос и общия резултат."
+                            },
+                            {
+                                id: "c",
+                                text: "Защото всеки въпрос трябва да има различен брой участници",
+                                isCorrect: false,
+                                explanation: "Броят на участниците може да е един и същ за всички въпроси."
+                            }
+                        ]
+                    },
+                    {
+                        id: "test-rpb-8",
+                        question: "В какъв интервал може да варира rpb?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "От 0 до 1",
+                                isCorrect: false,
+                                explanation: "Корелацията може да бъде и отрицателна."
+                            },
+                            {
+                                id: "b",
+                                text: "От -1 до +1",
+                                isCorrect: true,
+                                explanation: "Коефициентът на корелация варира между -1 и +1. Положителните стойности показват положителна връзка, отрицателните – отрицателна, а 0 – липса на линейна връзка."
+                            },
+                            {
+                                id: "c",
+                                text: "Само положителни стойности над 0,50",
+                                isCorrect: false,
+                                explanation: "rpb може да бъде положителен, отрицателен или нулев."
+                            }
+                        ]
+                    },
+                    {
+                        id: "test-correlation-1",
+                        question: "Какво измерва Mean item-total correlation (средна корелация между въпросите и общия резултат)?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "Връзката между отделните въпроси в теста",
+                                isCorrect: false,
+                                explanation: "Това е Average inter-item correlation. При него сравняваме въпросите помежду им, например въпрос 1 с въпрос 2."
+                            },
+                            {
+                                id: "b",
+                                text: "Връзката между всеки отделен въпрос и общия резултат от теста",
+                                isCorrect: true,
+                                explanation: "Изчисляваме корелация между всеки конкретен въпрос и общия резултат на участниците. След това намираме средната стойност на тези корелации. Например при корелации 0,70, 0,60 и 0,50 средната стойност е (0,70 + 0,60 + 0,50) / 3 = 0,60."
+                            },
+                            {
+                                id: "c",
+                                text: "Връзката между две различни подскали на теста",
+                                isCorrect: false,
+                                explanation: "Това е корелация между подскалите. Например сравняваме резултатите по памет с резултатите по внимание."
+                            }
+                        ]
+                    },
+                    {
+                        id: "test-correlation-2",
+                        question: "Какво представлява Average inter-item correlation (средна вътрешноелементна корелация)?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "Средната корелация между всички двойки въпроси в теста",
+                                isCorrect: true,
+                                explanation: "Сравняваме всеки въпрос с останалите въпроси. Например при 3 въпроса имаме три двойки: 1–2, 1–3 и 2–3. Изчисляваме корелацията за всяка двойка и след това намираме средната стойност. Ако корелациите са 0,60, 0,40 и 0,50, средната стойност е 0,50."
+                            },
+                            {
+                                id: "b",
+                                text: "Средната корелация между въпросите и общия резултат",
+                                isCorrect: false,
+                                explanation: "Това е Mean item-total correlation. Там сравняваме всеки отделен въпрос с общия резултат от теста, а не с останалите въпроси."
+                            },
+                            {
+                                id: "c",
+                                text: "Корелацията между резултатите на двама участници",
+                                isCorrect: false,
+                                explanation: "Този показател не изследва връзката между участниците, а връзката между отговорите на различните въпроси."
+                            }
+                        ]
+                    },
+                    {
+                        id: "test-correlation-3",
+                        question: "Имаме тест с три въпроса. Изчислени са следните корелации: въпрос 1 и 2: r = 0,70; въпрос 1 и 3: r = 0,50; въпрос 2 и 3: r = 0,60. Кой показател изчисляваме?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "Mean item-total correlation",
+                                isCorrect: false,
+                                explanation: "За този показател трябва да сравним всеки въпрос с общия резултат от теста, а не с другите въпроси."
+                            },
+                            {
+                                id: "b",
+                                text: "Average inter-item correlation",
+                                isCorrect: true,
+                                explanation: "Дадени са корелации между двойки въпроси. Следователно изчисляваме средната вътрешноелементна корелация: (0,70 + 0,50 + 0,60) / 3 = 0,60. Резултатът показва средна положителна връзка между въпросите."
+                            },
+                            {
+                                id: "c",
+                                text: "Correlation between subtest scales",
+                                isCorrect: false,
+                                explanation: "Тук не сравняваме подскали, а отделни въпроси от теста."
+                            }
+                        ]
+                    },
+                    {
+                        id: "test-correlation-4",
+                        question: "Имаме тест с две подскали – „Памет“ и „Внимание“. Изчислена е корелация r = 0,80. Как трябва да тълкуваме резултата?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "Въпросите от двете подскали имат средна корелация 0,80",
+                                isCorrect: false,
+                                explanation: "Това би се отнасяло до корелация между въпросите. В случая сравняваме резултатите от цели подскали, а не отделни въпроси."
+                            },
+                            {
+                                id: "b",
+                                text: "Има силна положителна връзка между резултатите по памет и внимание",
+                                isCorrect: true,
+                                explanation: "Участниците с по-високи резултати по памет обикновено имат и по-високи резултати по внимание. Стойност 0,80 показва силна положителна линейна връзка."
+                            },
+                            {
+                                id: "c",
+                                text: "80% от участниците са отговорили правилно на теста",
+                                isCorrect: false,
+                                explanation: "Корелацията не показва процент верни отговори. Тя показва силата и посоката на връзката между две величини."
+                            }
+                        ]
+                    },
+                    {
+                        id: "test-correlation-5",
+                        question: "Кое твърдение правилно разграничава Mean item-total correlation, Average inter-item correlation и Correlation between subtest scales?",
+                        options: [
+                            {
+                                id: "a",
+                                text: "Mean item-total correlation измерва връзката между въпросите, Average inter-item correlation – връзката между подскалите, а Correlation between subtest scales – връзката между въпрос и общ резултат",
+                                isCorrect: false,
+                                explanation: "Трите показателя са разменени. Всеки от тях изследва различна двойка величини."
+                            },
+                            {
+                                id: "b",
+                                text: "Mean item-total correlation измерва връзката между всеки въпрос и общия резултат, Average inter-item correlation – връзката между въпросите, а Correlation between subtest scales – връзката между подскалите",
+                                isCorrect: true,
+                                explanation: "Това е правилното разграничение. Първият показател сравнява всеки отделен въпрос с общия резултат, вторият сравнява въпросите помежду им, а третият сравнява резултатите от различни подскали."
+                            },
+                            {
+                                id: "c",
+                                text: "И трите показателя измерват само трудността на теста",
+                                isCorrect: false,
+                                explanation: "Нито един от тези три показателя не измерва директно трудността. Те измерват корелации, тоест връзки между различни резултати."
                             }
                         ]
                     }
@@ -368,7 +1267,56 @@ function normalizeSelectionTokens(selections = []) {
     return tokens;
 }
 
-function generateQuizFromSelections(selections = []) {
+function shuffleArray(items) {
+    const copy = [...items];
+    for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+}
+
+function resolveRequestedCount(requested, availableCount) {
+    if (requested == null) return availableCount;
+    const num = Number(requested);
+    if (!Number.isFinite(num)) return availableCount;
+    return Math.max(1, Math.min(Math.floor(num), availableCount));
+}
+
+function getSelectionCountForTopic(selections, tokens, course, topic, topicIndex) {
+    const compositeKey = `${course.id}:${topic.id}`;
+    const matchedSelection = Array.isArray(selections)
+        ? selections.find((sel) => {
+            if (!sel || typeof sel !== "object") return false;
+            if (sel.courseId === course.id && Number(sel.topicIndex) === topicIndex) {
+                return true;
+            }
+            if (sel.courseId === course.id && sel.topicId === topic.id) {
+                return true;
+            }
+            return false;
+        })
+        : null;
+
+    if (matchedSelection && matchedSelection.questionCount != null) {
+        return matchedSelection.questionCount;
+    }
+
+    const courseMatched = tokens.has(course.id);
+    if (
+        courseMatched ||
+        tokens.has(topic.id) ||
+        tokens.has(compositeKey) ||
+        tokens.has(String(topicIndex))
+    ) {
+        return undefined; // Default to full topic length
+    }
+
+    return null; // Not matched
+}
+
+function generateQuizFromSelections(selections = [], options = {}) {
+    const { randomize = false } = options;
     const tokens = normalizeSelectionTokens(selections);
     const matchedQuestions = [];
     const matchedCourseTitles = new Set();
@@ -377,20 +1325,43 @@ function generateQuizFromSelections(selections = []) {
 
     for (const course of COURSES) {
         const courseMatched = tokens.has(course.id);
+        const topics = course.topics || [];
 
-        for (const topic of course.topics || []) {
+        for (let topicIndex = 0; topicIndex < topics.length; topicIndex++) {
+            const topic = topics[topicIndex];
             const compositeKey = `${course.id}:${topic.id}`;
             const topicMatched =
-                courseMatched || tokens.has(topic.id) || tokens.has(compositeKey);
+                courseMatched ||
+                tokens.has(topic.id) ||
+                tokens.has(compositeKey) ||
+                tokens.has(String(topicIndex));
 
             if (!topicMatched) continue;
+
+            const topicQuestions = topic.questions || [];
+            if (topicQuestions.length === 0) continue;
+
+            const requestedCount = getSelectionCountForTopic(
+                selections,
+                tokens,
+                course,
+                topic,
+                topicIndex
+            );
+            const limit = resolveRequestedCount(requestedCount, topicQuestions.length);
 
             matchedCourseTitles.add(course.title);
             if (course.subject) matchedSubjects.add(course.subject);
 
-            for (const q of topic.questions || []) {
+            const pool = randomize ? shuffleArray(topicQuestions) : topicQuestions;
+            let addedForTopic = 0;
+
+            for (const q of pool) {
+                if (addedForTopic >= limit) break;
                 if (seenQuestionIds.has(q.id)) continue;
+
                 seenQuestionIds.add(q.id);
+                addedForTopic += 1;
 
                 matchedQuestions.push({
                     ...q,

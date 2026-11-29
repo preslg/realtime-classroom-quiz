@@ -331,8 +331,6 @@ export default function StudentScreen({ roomId }) {
                             } else if (isSelected) {
                                 cardStyle.border = "2px solid #ff4d4f";
                                 cardStyle.background = "#fff2f0";
-                            } else {
-                                cardStyle.opacity = 0.78;
                             }
                         }
 
@@ -353,10 +351,7 @@ export default function StudentScreen({ roomId }) {
                                     <span
                                         style={{
                                             fontSize: 16,
-                                            fontWeight:
-                                                isSelected || (isRevealed && isCorrectOption)
-                                                    ? "bold"
-                                                    : "normal",
+                                            fontWeight: "normal",
                                             overflowWrap: "anywhere"
                                         }}
                                     >

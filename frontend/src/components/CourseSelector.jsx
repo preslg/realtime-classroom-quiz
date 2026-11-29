@@ -7,6 +7,7 @@ import {
     Divider,
     Segmented,
     Select,
+    Slider,
     Space,
     Spin,
     Tag,
@@ -29,6 +30,12 @@ function getTopicQuestionCount(course, topicIndex) {
         Math.min(Number(topicIndex) || 0, course.topics.length - 1)
     );
     return course.topics[safeIdx]?.questionCount || 0;
+}
+
+function getSelectedQuestionCount(selection, maxQuestions) {
+    const safeMax = Math.max(1, Number(maxQuestions) || 1);
+    const raw = selection?.questionCount ?? safeMax;
+    return Math.max(1, Math.min(Number(raw) || safeMax, safeMax));
 }
 
 function formatSelectionLabel(course, selection) {
@@ -54,7 +61,6 @@ export default function CourseSelector({ onStartQuiz }) {
 
     const [addedSelections, setAddedSelections] = useState([]);
     const [currentCourseId, setCurrentCourseId] = useState(undefined);
-    const [selectedTopicIndices, setSelectedTopicIndices] = useState([]);
 
     useEffect(() => {
         let active = true;
@@ -97,12 +103,25 @@ export default function CourseSelector({ onStartQuiz }) {
     const topics = currentCourse?.topics || [];
 
     const allTopicIndices = useMemo(
-        () => topics.map((_, idx) => idx),
-        [topics]
+        () =>
+            topics
+                .map((_, idx) => idx)
+                .filter((idx) => getTopicQuestionCount(currentCourse, idx) > 0),
+        [currentCourse, topics]
     );
 
+    const selectedTopicIndices = useMemo(() => {
+        if (!currentCourse) return [];
+        return addedSelections
+            .filter((sel) => sel.courseId === currentCourse.id)
+            .map((sel) => Number(sel.topicIndex))
+            .filter((idx) => Number.isInteger(idx) && idx >= 0 && idx < topics.length)
+            .sort((a, b) => a - b);
+    }, [addedSelections, currentCourse, topics.length]);
+
     const isAllSelected =
-        topics.length > 0 && selectedTopicIndices.length === topics.length;
+        allTopicIndices.length > 0 &&
+        allTopicIndices.every((idx) => selectedTopicIndices.includes(idx));
 
     const dropdownValue = useMemo(() => {
         if (isAllSelected) {
@@ -111,70 +130,77 @@ export default function CourseSelector({ onStartQuiz }) {
         return selectedTopicIndices;
     }, [isAllSelected, selectedTopicIndices]);
 
-    const currentPreviewCount = useMemo(() => {
-        if (!currentCourse || selectedTopicIndices.length === 0) return 0;
-        return selectedTopicIndices.reduce(
-            (sum, idx) => sum + getTopicQuestionCount(currentCourse, idx),
-            0
-        );
-    }, [currentCourse, selectedTopicIndices]);
-
     const totalEstimatedQuestions = useMemo(() => {
         return addedSelections.reduce((sum, sel) => {
             const course = courses.find((c) => c.id === sel.courseId);
-            return sum + getTopicQuestionCount(course, sel.topicIndex);
+            const maxQuestions = getTopicQuestionCount(course, sel.topicIndex);
+            if (maxQuestions <= 0) return sum;
+            return sum + getSelectedQuestionCount(sel, maxQuestions);
         }, 0);
     }, [addedSelections, courses]);
 
     const handleCourseChange = (courseId) => {
         setCurrentCourseId(courseId);
-        setSelectedTopicIndices([]);
     };
 
     const handleTopicsChange = (values) => {
+        if (!currentCourse) return;
+
         const hasAllNow = values.includes(ALL_TOPICS_VALUE);
         const numericIndices = values.filter((v) => typeof v === "number");
 
+        let nextCourseIndices;
         if (hasAllNow && !isAllSelected) {
-            setSelectedTopicIndices(allTopicIndices);
-            return;
+            nextCourseIndices = allTopicIndices;
+        } else if (!hasAllNow && isAllSelected) {
+            nextCourseIndices = [];
+        } else {
+            nextCourseIndices = Array.from(new Set(numericIndices))
+                .filter((idx) => getTopicQuestionCount(currentCourse, idx) > 0)
+                .sort((a, b) => a - b);
         }
 
-        if (!hasAllNow && isAllSelected) {
-            setSelectedTopicIndices([]);
-            return;
-        }
-
-        setSelectedTopicIndices(numericIndices.sort((a, b) => a - b));
-    };
-
-    const handleAddTopics = () => {
-        if (!currentCourse || selectedTopicIndices.length === 0) return;
+        const nextSet = new Set(nextCourseIndices);
 
         setAddedSelections((prev) => {
-            const existingKeys = new Set(
-                prev.map((item) => `${item.courseId}:${item.topicIndex}`)
+            const keptOtherCourses = prev.filter(
+                (item) => item.courseId !== currentCourse.id
             );
-            const next = [...prev];
+            const existingForCurrent = prev.filter(
+                (item) => item.courseId === currentCourse.id && nextSet.has(item.topicIndex)
+            );
+            const existingIndices = new Set(
+                existingForCurrent.map((item) => item.topicIndex)
+            );
 
-            for (const topicIndex of selectedTopicIndices) {
-                const qCount = getTopicQuestionCount(currentCourse, topicIndex);
-                const key = `${currentCourse.id}:${topicIndex}`;
-                if (qCount > 0 && !existingKeys.has(key)) {
-                    existingKeys.add(key);
-                    next.push({
-                        courseId: currentCourse.id,
-                        topicIndex,
-                        mode: "single"
-                    });
-                }
-            }
+            const newlyAdded = nextCourseIndices
+                .filter((idx) => !existingIndices.has(idx))
+                .map((topicIndex) => ({
+                    courseId: currentCourse.id,
+                    topicIndex,
+                    questionCount: getTopicQuestionCount(currentCourse, topicIndex),
+                    mode: "single"
+                }));
 
-            return next;
+            return [...keptOtherCourses, ...existingForCurrent, ...newlyAdded];
         });
+    };
 
-        setSelectedTopicIndices([]);
-        setCurrentCourseId(undefined);
+    const handleSelectionQuestionCountChange = (indexToUpdate, nextValue) => {
+        setAddedSelections((prev) =>
+            prev.map((item, idx) => {
+                if (idx !== indexToUpdate) return item;
+                const course = courses.find((c) => c.id === item.courseId);
+                const maxQuestions = getTopicQuestionCount(course, item.topicIndex);
+                return {
+                    ...item,
+                    questionCount: getSelectedQuestionCount(
+                        { ...item, questionCount: nextValue },
+                        maxQuestions
+                    )
+                };
+            })
+        );
     };
 
     const handleRemoveSelection = (indexToRemove) => {
@@ -187,11 +213,20 @@ export default function CourseSelector({ onStartQuiz }) {
     const handleStartBigScreen = () => {
         if (!canStartBigScreen) return;
 
+        const normalizedSelections = addedSelections.map((sel) => {
+            const course = courses.find((c) => c.id === sel.courseId);
+            const maxQuestions = getTopicQuestionCount(course, sel.topicIndex);
+            return {
+                ...sel,
+                questionCount: getSelectedQuestionCount(sel, maxQuestions)
+            };
+        });
+
         if (typeof onStartQuiz === "function") {
-            onStartQuiz(addedSelections);
+            onStartQuiz(normalizedSelections);
         } else {
             navigate("/teacher/new", {
-                state: { selections: addedSelections }
+                state: { selections: normalizedSelections }
             });
         }
     };
@@ -337,45 +372,26 @@ export default function CourseSelector({ onStartQuiz }) {
                             />
                         </div>
 
-                        {/* Step 2: Multi-Topic Selector (revealed after course selection) */}
+                        {/* Step 2: Multi-Topic Selector (live-syncs into Added Quiz Parts) */}
                         {currentCourse && (
-                            <>
-                                <div>
-                                    <Text strong style={{ display: "block", marginBottom: 8 }}>
-                                        {t.selectTopics}
-                                    </Text>
-                                    <Select
-                                        mode="multiple"
-                                        size="large"
-                                        allowClear
-                                        showSearch
-                                        maxTagCount="responsive"
-                                        optionFilterProp="searchLabel"
-                                        placeholder={t.chooseTopicsPlaceholder(currentCourse.title)}
-                                        value={dropdownValue}
-                                        onChange={handleTopicsChange}
-                                        style={{ width: "100%" }}
-                                        options={topicDropdownOptions}
-                                    />
-                                </div>
-
-                                <Button
+                            <div>
+                                <Text strong style={{ display: "block", marginBottom: 8 }}>
+                                    {t.selectTopics}
+                                </Text>
+                                <Select
+                                    mode="multiple"
                                     size="large"
-                                    block
-                                    disabled={
-                                        selectedTopicIndices.length === 0 ||
-                                        currentPreviewCount === 0
-                                    }
-                                    onClick={handleAddTopics}
-                                >
-                                    {selectedTopicIndices.length === 0
-                                        ? t.selectTopicsToAdd
-                                        : t.addTopicsButton(
-                                            selectedTopicIndices.length,
-                                            currentPreviewCount
-                                        )}
-                                </Button>
-                            </>
+                                    allowClear
+                                    showSearch
+                                    maxTagCount="responsive"
+                                    optionFilterProp="searchLabel"
+                                    placeholder={t.chooseTopicsPlaceholder(currentCourse.title)}
+                                    value={dropdownValue}
+                                    onChange={handleTopicsChange}
+                                    style={{ width: "100%" }}
+                                    options={topicDropdownOptions}
+                                />
+                            </div>
                         )}
 
                         {/* Added Quiz Parts */}
@@ -403,10 +419,15 @@ export default function CourseSelector({ onStartQuiz }) {
                                 <Space direction="vertical" style={{ width: "100%" }} size="small">
                                     {addedSelections.map((sel, idx) => {
                                         const course = courses.find((c) => c.id === sel.courseId);
-                                        const qCount = getTopicQuestionCount(
+                                        const maxQuestions = getTopicQuestionCount(
                                             course,
                                             sel.topicIndex
                                         );
+                                        const chosenCount = getSelectedQuestionCount(
+                                            sel,
+                                            maxQuestions
+                                        );
+
                                         return (
                                             <Card
                                                 key={`${sel.courseId}-${sel.topicIndex}-${idx}`}
@@ -427,7 +448,7 @@ export default function CourseSelector({ onStartQuiz }) {
                                                         </Text>
                                                         <div>
                                                             <Tag color="blue" style={{ marginTop: 4 }}>
-                                                                {t.questionCountLabel(qCount)}
+                                                                {t.questionCountLabel(chosenCount)}
                                                             </Tag>
                                                         </div>
                                                     </div>
@@ -440,6 +461,22 @@ export default function CourseSelector({ onStartQuiz }) {
                                                         {t.remove}
                                                     </Button>
                                                 </div>
+
+                                                {maxQuestions > 1 && (
+                                                    <div style={{ marginTop: 8 }}>
+                                                        <Slider
+                                                            min={1}
+                                                            max={maxQuestions}
+                                                            value={chosenCount}
+                                                            onChange={(val) =>
+                                                                handleSelectionQuestionCountChange(
+                                                                    idx,
+                                                                    val
+                                                                )
+                                                            }
+                                                        />
+                                                    </div>
+                                                )}
                                             </Card>
                                         );
                                     })}
