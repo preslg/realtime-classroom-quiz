@@ -89,7 +89,7 @@ export const TRANSLATIONS = {
         quizHeader: "Тест",
         studentsConnected: (n) =>
             `${n} ${n === 1 ? "свързан студент" : "свързани студенти"}`,
-        endSession: "Край на сесията",
+        endSession: "Приключи сесията",
         unableToStartRoom: "Стаята не може да стартира",
         generatingRoom: "Създаване на стая и въпроси на сървъра...",
         submissions: "Изпратени отговори:",
