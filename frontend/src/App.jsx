@@ -19,7 +19,7 @@ import TeacherScreen from "./components/TeacherScreen";
 import StudentScreen from "./components/StudentScreen";
 
 const LanguageContext = createContext({
-    lang: "en",
+    lang: "bg",// Default to Bulgarian 
     setLang: () => { }
 });
 

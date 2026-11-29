@@ -54,7 +54,7 @@ export const TRANSLATIONS = {
         waitingForNextQuestion: "Waiting for next question...",
         answerSubmittedHint:
             "Answer submitted! You can change it until answers are revealed.",
-        selectAnswerPrompt: "Select an answer above",
+        selectAnswerPrompt: "Select an answer",
         explanationLabel: "Explanation"
     },
     bg: {
@@ -109,7 +109,7 @@ export const TRANSLATIONS = {
         waitingForNextQuestion: "Изчакване на следващия въпрос...",
         answerSubmittedHint:
             "Отговорът е изпратен! Можете да го промените, докато отговорите не бъдат показани.",
-        selectAnswerPrompt: "Изберете отговор по-горе",
+        selectAnswerPrompt: "Изберете отговор",
         explanationLabel: "Обяснение"
     }
 };
@@ -119,7 +119,7 @@ export function getSavedLang() {
         const saved = localStorage.getItem(STORAGE_KEY);
         return saved === "bg" ? "bg" : "en";
     } catch {
-        return "en";
+        return "bg"; // Default to Bulgarian if storage is unavailable
     }
 }
 
