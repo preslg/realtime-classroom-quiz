@@ -179,7 +179,6 @@ export default function CourseSelector({ onStartQuiz }) {
                     courseId: currentCourse.id,
                     topicIndex,
                     questionCount: getTopicQuestionCount(currentCourse, topicIndex),
-                    mode: "single"
                 }));
 
             return [...keptOtherCourses, ...existingForCurrent, ...newlyAdded];

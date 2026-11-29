@@ -217,6 +217,8 @@ io.on("connection", (socket) => {
                 return;
             }
 
+            console.log(selections);
+
             const generatedQuiz = generateQuizFromSelections(selections);
             if (!generatedQuiz.questions || generatedQuiz.questions.length === 0) {
                 if (typeof callback === "function") {
