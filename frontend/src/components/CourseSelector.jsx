@@ -5,12 +5,15 @@ import {
     Button,
     Card,
     Divider,
+    Segmented,
     Select,
     Space,
     Spin,
     Tag,
     Typography
 } from "antd";
+import { useLanguage } from "../App";
+import { TRANSLATIONS } from "../i18n";
 
 const { Title, Text } = Typography;
 
@@ -42,6 +45,8 @@ function formatSelectionLabel(course, selection) {
 
 export default function CourseSelector({ onStartQuiz }) {
     const navigate = useNavigate();
+    const { lang, setLang } = useLanguage();
+    const t = TRANSLATIONS[lang];
 
     const [courses, setCourses] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -202,7 +207,7 @@ export default function CourseSelector({ onStartQuiz }) {
         return [
             {
                 value: ALL_TOPICS_VALUE,
-                searchLabel: "All Topics",
+                searchLabel: t.allTopics(topics.length),
                 label: (
                     <div
                         style={{
@@ -213,7 +218,7 @@ export default function CourseSelector({ onStartQuiz }) {
                             fontWeight: 600
                         }}
                     >
-                        <span>All Topics ({topics.length})</span>
+                        <span>{t.allTopics(topics.length)}</span>
                         <Tag color="geekblue" style={{ margin: 0 }}>
                             {totalCourseQuestions} Q
                         </Tag>
@@ -245,7 +250,19 @@ export default function CourseSelector({ onStartQuiz }) {
                 )
             }))
         ];
-    }, [currentCourse, topics, totalCourseQuestions]);
+    }, [currentCourse, topics, totalCourseQuestions, t]);
+
+    const languageSwitcher = (
+        <Segmented
+            size="small"
+            value={lang}
+            onChange={setLang}
+            options={[
+                { label: "EN", value: "en" },
+                { label: "БГ", value: "bg" }
+            ]}
+        />
+    );
 
     return (
         <div
@@ -263,45 +280,53 @@ export default function CourseSelector({ onStartQuiz }) {
                     <div style={{ padding: 36, textAlign: "center" }}>
                         <Spin size="large" />
                         <div style={{ marginTop: 12 }}>
-                            <Text type="secondary">Loading courses from server...</Text>
+                            <Text type="secondary">{t.loadingCourses}</Text>
                         </div>
                     </div>
                 ) : error ? (
                     <Alert
                         type="error"
                         showIcon
-                        message="Unable to Load Courses"
+                        message={t.unableToLoadCourses}
                         description={error}
                     />
                 ) : courses.length === 0 ? (
                     <Alert
                         type="warning"
                         showIcon
-                        message="No Courses Available"
-                        description="No courses were returned by the server."
+                        message={t.noCoursesAvailable}
+                        description={t.noCoursesDescription}
                     />
                 ) : (
                     <Space direction="vertical" style={{ width: "100%" }} size="large">
-                        <div>
-                            <Title level={3} style={{ margin: 0 }}>
-                                Build Classroom Quiz
-                            </Title>
-                            <Text type="secondary">
-                                Select a course first, then choose one or more topics to add to your session.
-                            </Text>
+                        <div
+                            style={{
+                                display: "flex",
+                                justifyContent: "space-between",
+                                alignItems: "flex-start",
+                                gap: 12
+                            }}
+                        >
+                            <div>
+                                <Title level={3} style={{ margin: 0 }}>
+                                    {t.buildQuiz}
+                                </Title>
+                                <Text type="secondary">{t.buildQuizSubtitle}</Text>
+                            </div>
+                            {languageSwitcher}
                         </div>
 
                         {/* Step 1: Course Selector */}
                         <div>
                             <Text strong style={{ display: "block", marginBottom: 8 }}>
-                                1. Select Course
+                                {t.selectCourse}
                             </Text>
                             <Select
                                 size="large"
                                 showSearch
                                 allowClear
                                 optionFilterProp="label"
-                                placeholder="Choose a course..."
+                                placeholder={t.chooseCoursePlaceholder}
                                 value={currentCourseId}
                                 onChange={handleCourseChange}
                                 style={{ width: "100%" }}
@@ -317,7 +342,7 @@ export default function CourseSelector({ onStartQuiz }) {
                             <>
                                 <div>
                                     <Text strong style={{ display: "block", marginBottom: 8 }}>
-                                        2. Select Topics
+                                        {t.selectTopics}
                                     </Text>
                                     <Select
                                         mode="multiple"
@@ -326,7 +351,7 @@ export default function CourseSelector({ onStartQuiz }) {
                                         showSearch
                                         maxTagCount="responsive"
                                         optionFilterProp="searchLabel"
-                                        placeholder={`Choose topics from ${currentCourse.title}...`}
+                                        placeholder={t.chooseTopicsPlaceholder(currentCourse.title)}
                                         value={dropdownValue}
                                         onChange={handleTopicsChange}
                                         style={{ width: "100%" }}
@@ -344,10 +369,11 @@ export default function CourseSelector({ onStartQuiz }) {
                                     onClick={handleAddTopics}
                                 >
                                     {selectedTopicIndices.length === 0
-                                        ? "Select topics to add"
-                                        : `Add ${selectedTopicIndices.length} Topic${
-                                              selectedTopicIndices.length !== 1 ? "s" : ""
-                                          } (${currentPreviewCount} Q)`}
+                                        ? t.selectTopicsToAdd
+                                        : t.addTopicsButton(
+                                            selectedTopicIndices.length,
+                                            currentPreviewCount
+                                        )}
                                 </Button>
                             </>
                         )}
@@ -363,18 +389,15 @@ export default function CourseSelector({ onStartQuiz }) {
                                     marginBottom: 8
                                 }}
                             >
-                                <Text strong>Added Quiz Parts ({addedSelections.length})</Text>
+                                <Text strong>{t.addedParts(addedSelections.length)}</Text>
                                 <Tag color={canStartBigScreen ? "geekblue" : "default"}>
-                                    {totalEstimatedQuestions} total question
-                                    {totalEstimatedQuestions !== 1 ? "s" : ""}
+                                    {t.totalQuestions(totalEstimatedQuestions)}
                                 </Tag>
                             </div>
 
                             {addedSelections.length === 0 ? (
                                 <Card size="small" style={{ background: "#fafafa" }}>
-                                    <Text type="secondary">
-                                        No topics added yet. Select a course and topics above to build your quiz.
-                                    </Text>
+                                    <Text type="secondary">{t.noTopicsAddedYet}</Text>
                                 </Card>
                             ) : (
                                 <Space direction="vertical" style={{ width: "100%" }} size="small">
@@ -404,8 +427,7 @@ export default function CourseSelector({ onStartQuiz }) {
                                                         </Text>
                                                         <div>
                                                             <Tag color="blue" style={{ marginTop: 4 }}>
-                                                                {qCount} question
-                                                                {qCount !== 1 ? "s" : ""}
+                                                                {t.questionCountLabel(qCount)}
                                                             </Tag>
                                                         </div>
                                                     </div>
@@ -415,7 +437,7 @@ export default function CourseSelector({ onStartQuiz }) {
                                                         type="text"
                                                         onClick={() => handleRemoveSelection(idx)}
                                                     >
-                                                        Remove
+                                                        {t.remove}
                                                     </Button>
                                                 </div>
                                             </Card>
@@ -433,7 +455,7 @@ export default function CourseSelector({ onStartQuiz }) {
                             disabled={!canStartBigScreen}
                             onClick={handleStartBigScreen}
                         >
-                            Start Big Screen
+                            {t.startBigScreen}
                         </Button>
                     </Space>
                 )}

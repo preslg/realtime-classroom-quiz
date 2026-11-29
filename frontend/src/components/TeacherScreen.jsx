@@ -14,6 +14,8 @@ import {
     Alert
 } from "antd";
 import { socket } from "../socket";
+import { useLanguage } from "../App";
+import { TRANSLATIONS } from "../i18n";
 
 const { Header, Content } = Layout;
 const { Title, Text } = Typography;
@@ -49,6 +51,9 @@ function LivePulseIcon() {
 
 export default function TeacherScreen({ roomId: initialRoomId, selections = [] }) {
     const navigate = useNavigate();
+    const { lang } = useLanguage();
+    const t = TRANSLATIONS[lang];
+
     const [activeRoomId, setActiveRoomId] = useState(initialRoomId || null);
     const [quizMeta, setQuizMeta] = useState(null);
     const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
@@ -113,7 +118,7 @@ export default function TeacherScreen({ roomId: initialRoomId, selections = [] }
                             });
                         }
                     } else {
-                        setErrorMessage(res?.error || "Failed to initialize quiz room.");
+                        setErrorMessage(res?.error || t.unableToStartRoom);
                     }
                 }
             );
@@ -174,7 +179,7 @@ export default function TeacherScreen({ roomId: initialRoomId, selections = [] }
             socket.off("teacher:answerUpdate", handleAnswerUpdate);
             socket.off("teacher:roster", handleRosterUpdate);
         };
-    }, [initialRoomId, selections, navigate, applyTeacherFullState]);
+    }, [initialRoomId, selections, navigate, applyTeacherFullState, t.unableToStartRoom]);
 
     const currentQuestion = quizMeta?.questions?.[currentQuestionIndex] || null;
 
@@ -209,10 +214,12 @@ export default function TeacherScreen({ roomId: initialRoomId, selections = [] }
                 <Alert
                     type="error"
                     showIcon
-                    message="Unable to Start Room"
+                    message={t.unableToStartRoom}
                     description={errorMessage}
                     action={
-                        <Button onClick={() => navigate("/")}>Back to Quiz Builder</Button>
+                        <Button onClick={() => navigate("/")}>
+                            {t.buildQuiz}
+                        </Button>
                     }
                 />
             </div>
@@ -222,7 +229,7 @@ export default function TeacherScreen({ roomId: initialRoomId, selections = [] }
     if (!quizMeta || !currentQuestion || !activeRoomId) {
         return (
             <div style={{ padding: 40, textAlign: "center" }}>
-                Generating room &amp; questions on server...
+                {t.generatingRoom}
             </div>
         );
     }
@@ -300,24 +307,26 @@ export default function TeacherScreen({ roomId: initialRoomId, selections = [] }
                     padding: "0 24px",
                     display: "flex",
                     justifyContent: "space-between",
-                    alignItems: "center"
+                    alignItems: "center",
+                    gap: 12
                 }}
             >
                 <Space align="center" size={10}>
                     <LivePulseIcon />
                     <Title level={3} style={{ color: "white", margin: 0, lineHeight: 1 }}>
-                        Quiz
+                        {t.quizHeader}
                     </Title>
                 </Space>
-                <Space align="center">
+                <Space align="center" wrap>
                     <Tag
                         color="green"
                         style={{
                             fontSize: 14,
-                            padding: "4px 10px"
+                            padding: "4px 10px",
+                            margin: 0
                         }}
                     >
-                        {studentCount} Student{studentCount !== 1 ? "s" : ""} Connected
+                        {t.studentsConnected(studentCount)}
                     </Tag>
                     <Button
                         danger
@@ -325,7 +334,7 @@ export default function TeacherScreen({ roomId: initialRoomId, selections = [] }
                         loading={endingSession}
                         onClick={handleEndSession}
                     >
-                        End Session
+                        {t.endSession}
                     </Button>
                 </Space>
             </Header>
@@ -341,11 +350,14 @@ export default function TeacherScreen({ roomId: initialRoomId, selections = [] }
                                             <Tag color="purple">{currentQuestion.topicTitle}</Tag>
                                         )}
                                         <Tag color="blue">
-                                            Question {currentQuestionIndex + 1} of {quizMeta.questions.length}
+                                            {t.questionOf(
+                                                currentQuestionIndex + 1,
+                                                quizMeta.questions.length
+                                            )}
                                         </Tag>
                                     </div>
                                     <Text type="secondary">
-                                        Submissions:{" "}
+                                        {t.submissions}{" "}
                                         <strong>
                                             {answeredCount} / {studentCount}
                                         </strong>
@@ -392,14 +404,14 @@ export default function TeacherScreen({ roomId: initialRoomId, selections = [] }
                                                 </strong>
                                                 <Text style={{ fontSize: 18 }}>{opt.text}</Text>
                                                 {isRevealed && opt.isCorrect && (
-                                                    <Tag color="success">Correct Answer</Tag>
+                                                    <Tag color="success">{t.correctAnswer}</Tag>
                                                 )}
                                             </Space>
                                         </Col>
                                         <Col span={6} style={{ textAlign: "right" }}>
                                             {isRevealed && (
                                                 <Text type="secondary">
-                                                    {optionVotes} votes ({votePercentage}%)
+                                                    {t.votesSummary(optionVotes, votePercentage)}
                                                 </Text>
                                             )}
                                         </Col>
@@ -409,7 +421,6 @@ export default function TeacherScreen({ roomId: initialRoomId, selections = [] }
                                         <Alert
                                             type={opt.isCorrect ? "success" : "warning"}
                                             showIcon
-                                            
                                             description={opt.explanation}
                                             style={{ marginTop: 12 }}
                                         />
@@ -425,17 +436,17 @@ export default function TeacherScreen({ roomId: initialRoomId, selections = [] }
                                         disabled={currentQuestionIndex === quizMeta.questions.length - 1}
                                         onClick={nextQuestion}
                                     >
-                                        Next Question
+                                        {t.nextQuestion}
                                     </Button>
                                 </Col>
                                 <Col>
                                     {!isRevealed ? (
                                         <Button type="primary" danger onClick={revealAnswers}>
-                                            Reveal Answers
+                                            {t.revealAnswers}
                                         </Button>
                                     ) : (
                                         <Tag color="gold" style={{ fontSize: 14, padding: "6px 12px" }}>
-                                            Answers Revealed
+                                            {t.answersRevealed}
                                         </Tag>
                                     )}
                                 </Col>
@@ -445,7 +456,7 @@ export default function TeacherScreen({ roomId: initialRoomId, selections = [] }
 
                     <Col xs={24} md={8}>
                         <Card
-                            title="Student QR Join Code"
+                            title={t.qrTitle}
                             style={{ textAlign: "center" }}
                         >
                             <div
@@ -459,7 +470,7 @@ export default function TeacherScreen({ roomId: initialRoomId, selections = [] }
                                 <QRCodeSVG value={joinUrl} size={180} />
                             </div>
                             <div style={{ marginTop: 12 }}>
-                                <Text type="secondary">Scan with mobile camera or visit:</Text>
+                                <Text type="secondary">{t.qrInstruction}</Text>
                                 <br />
                                 <Text copyable style={{ fontSize: 12 }}>
                                     {joinUrl}

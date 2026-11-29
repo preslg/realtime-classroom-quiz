@@ -1,0 +1,140 @@
+import bgAntd from "antd/locale/bg_BG";
+import enAntd from "antd/locale/en_US";
+
+
+const STORAGE_KEY = "quiz_ui_lang";
+
+export const TRANSLATIONS = {
+    en: {
+        langName: "EN",
+        switchLangTooltip: "Switch language",
+        // CourseSelector
+        buildQuiz: "Build Quiz",
+        buildQuizSubtitle:
+            "Select a course first, then choose one or more topics to add to your session.",
+        loadingCourses: "Loading courses from server...",
+        unableToLoadCourses: "Unable to Load Courses",
+        noCoursesAvailable: "No Courses Available",
+        noCoursesDescription: "No courses were returned by the server.",
+        selectCourse: "1. Select Course",
+        chooseCoursePlaceholder: "Choose a course...",
+        selectTopics: "2. Select Topics",
+        chooseTopicsPlaceholder: (courseTitle) => `Choose topics from ${courseTitle}...`,
+        allTopics: (count) => `All Topics (${count})`,
+        selectTopicsToAdd: "Select topics to add",
+        addTopicsButton: (count, qCount) =>
+            `Add ${count} Topic${count !== 1 ? "s" : ""} (${qCount} Q)`,
+        addedParts: (count) => `Added Quiz Parts (${count})`,
+        totalQuestions: (n) => `${n} total question${n !== 1 ? "s" : ""}`,
+        noTopicsAddedYet:
+            "No topics added yet. Select a course and topics above to build your quiz.",
+        questionCountLabel: (n) => `${n} question${n !== 1 ? "s" : ""}`,
+        remove: "Remove",
+        startBigScreen: "Start Big Screen",
+        // TeacherScreen
+        quizHeader: "Quiz",
+        studentsConnected: (n) =>
+            `${n} Student${n !== 1 ? "s" : ""} Connected`,
+        endSession: "End Session",
+        unableToStartRoom: "Unable to Start Room",
+        generatingRoom: "Generating room & questions on server...",
+        submissions: "Submissions:",
+        correctAnswer: "Correct Answer",
+        votesSummary: (votes, pct) => `${votes} votes (${pct}%)`,
+        nextQuestion: "Next Question",
+        revealAnswers: "Reveal Answers",
+        answersRevealed: "Answers Revealed",
+        qrTitle: "QR Join Code",
+        qrInstruction: "Scan with mobile camera or visit:",
+        // StudentScreen
+        waitingForRoom: "Waiting for room...",
+        questionOf: (cur, total) => `Question ${cur} of ${total}`,
+        correct: "Correct",
+        yourPick: "Your Pick",
+        waitingForNextQuestion: "Waiting for next question...",
+        answerSubmittedHint:
+            "Answer submitted! You can change it until answers are revealed.",
+        selectAnswerPrompt: "Select an answer above",
+        explanationLabel: "Explanation"
+    },
+    bg: {
+        langName: "БГ",
+        switchLangTooltip: "Смяна на езика",
+        // CourseSelector
+        buildQuiz: "Създаване на тест",
+        buildQuizSubtitle:
+            "Първо изберете курс, след което изберете една или повече теми за сесията.",
+        loadingCourses: "Зареждане на курсовете от сървъра...",
+        unableToLoadCourses: "Курсовете не могат да бъдат заредени",
+        noCoursesAvailable: "Няма налични курсове",
+        noCoursesDescription: "Сървърът не върна никакви курсове.",
+        selectCourse: "1. Изберете курс",
+        chooseCoursePlaceholder: "Изберете курс...",
+        selectTopics: "2. Изберете теми",
+        chooseTopicsPlaceholder: (courseTitle) =>
+            `Изберете теми от ${courseTitle}...`,
+        allTopics: (count) => `Всички теми (${count})`,
+        selectTopicsToAdd: "Изберете теми за добавяне",
+        addTopicsButton: (count, qCount) =>
+            `Добави ${count} ${count === 1 ? "тема" : "теми"} (${qCount} в.)`,
+        addedParts: (count) => `Добавени части на теста (${count})`,
+        totalQuestions: (n) =>
+            `Общо ${n} ${n === 1 ? "въпрос" : "въпроса"}`,
+        noTopicsAddedYet:
+            "Все още няма добавени теми. Изберете курс и теми по-горе, за да съставите теста.",
+        questionCountLabel: (n) => `${n} ${n === 1 ? "въпрос" : "въпроса"}`,
+        remove: "Премахни",
+        startBigScreen: "Стартирай голям екран",
+        // TeacherScreen
+        quizHeader: "Тест",
+        studentsConnected: (n) =>
+            `${n} ${n === 1 ? "свързан студент" : "свързани студенти"}`,
+        endSession: "Край на сесията",
+        unableToStartRoom: "Стаята не може да стартира",
+        generatingRoom: "Създаване на стая и въпроси на сървъра...",
+        submissions: "Изпратени отговори:",
+        correctAnswer: "Верен отговор",
+        votesSummary: (votes, pct) =>
+            `${votes} ${votes === 1 ? "глас" : "гласа"} (${pct}%)`,
+        nextQuestion: "Следващ въпрос",
+        revealAnswers: "Покажи отговорите",
+        answersRevealed: "Отговорите са показани",
+        qrTitle: "QR код за вход",
+        qrInstruction: "Сканирайте с камерата на телефона или посетете:",
+        // StudentScreen
+        waitingForRoom: "Изчакване на стая...",
+        questionOf: (cur, total) => `Въпрос ${cur} от ${total}`,
+        correct: "Вярно",
+        yourPick: "Вашият избор",
+        waitingForNextQuestion: "Изчакване на следващия въпрос...",
+        answerSubmittedHint:
+            "Отговорът е изпратен! Можете да го промените, докато отговорите не бъдат показани.",
+        selectAnswerPrompt: "Изберете отговор по-горе",
+        explanationLabel: "Обяснение"
+    }
+};
+
+export function getSavedLang() {
+    try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        return saved === "bg" ? "bg" : "en";
+    } catch {
+        return "en";
+    }
+}
+
+export function saveLang(lang) {
+    try {
+        localStorage.setItem(STORAGE_KEY, lang === "bg" ? "bg" : "en");
+    } catch {
+        // Ignore storage errors in restricted contexts
+    }
+}
+
+export function getAntdLocale(lang) {
+    return lang === "bg" ? bgAntd : enAntd;
+}
+
+export function getMobileLocale(lang) {
+    return lang === "bg" ? bgMobile : enMobile;
+}

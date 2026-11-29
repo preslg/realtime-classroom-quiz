@@ -1,78 +1,80 @@
-import React from "react";
+import React, { createContext, useContext, useState } from "react";
 import {
     BrowserRouter,
-    Routes,
-    Route,
     Navigate,
-    useNavigate,
-    useSearchParams,
+    Route,
+    Routes,
+    useLocation,
     useParams,
-    useLocation
+    useSearchParams
 } from "react-router-dom";
+import { ConfigProvider } from "antd";
+import {
+    getAntdLocale,
+    getSavedLang,
+    saveLang
+} from "./i18n";
 import CourseSelector from "./components/CourseSelector";
 import TeacherScreen from "./components/TeacherScreen";
 import StudentScreen from "./components/StudentScreen";
 
-function QuizPickerHome() {
-    const navigate = useNavigate();
-    const [searchParams] = useSearchParams();
-    const roomFromUrl = searchParams.get("room");
+const LanguageContext = createContext({
+    lang: "en",
+    setLang: () => { }
+});
 
-    if (roomFromUrl) {
-        return (
-            <Navigate
-                to={`/student?room=${encodeURIComponent(roomFromUrl)}`}
-                replace
-            />
-        );
-    }
-
-    const handleStartQuiz = (selections) => {
-        if (!Array.isArray(selections) || selections.length === 0) return;
-        navigate("/teacher/new", {
-            state: { selections }
-        });
-    };
-
-    return <CourseSelector onStartQuiz={handleStartQuiz} />;
+export function useLanguage() {
+    return useContext(LanguageContext);
 }
 
-function TeacherRouteWrapper() {
+function LanguageProvider({ children }) {
+    const [lang, setLangState] = useState(() => getSavedLang());
+
+    const setLang = (nextLang) => {
+        const normalized = nextLang === "bg" ? "bg" : "en";
+        saveLang(normalized);
+        setLangState(normalized);
+    };
+
+    return (
+        <LanguageContext.Provider value={{ lang, setLang }}>
+            <ConfigProvider locale={getAntdLocale(lang)}>
+                {children}
+            </ConfigProvider>
+        </LanguageContext.Provider>
+    );
+}
+
+function TeacherRoute() {
     const { roomId } = useParams();
     const location = useLocation();
-    const selections = location.state?.selections;
-    const resolvedRoomId = roomId === "new" ? null : roomId;
+    const selections = location.state?.selections || [];
 
-    if (!resolvedRoomId && (!Array.isArray(selections) || selections.length === 0)) {
-        return <Navigate to="/" replace />;
-    }
+    const resolvedRoomId = roomId === "new" ? undefined : roomId;
 
     return <TeacherScreen roomId={resolvedRoomId} selections={selections} />;
 }
 
-function StudentRouteWrapper() {
+function StudentRoute() {
+    const { roomId: paramRoomId } = useParams();
     const [searchParams] = useSearchParams();
-    const roomId = searchParams.get("room");
-
-    if (!roomId) {
-        return (
-            <div style={{ padding: 40, textAlign: "center" }}>
-                Missing room code. Please scan the QR code shown by your teacher.
-            </div>
-        );
-    }
+    const roomId = paramRoomId || searchParams.get("room") || "";
 
     return <StudentScreen roomId={roomId} />;
 }
 
 export default function App() {
     return (
-        <BrowserRouter>
-            <Routes>
-                <Route path="/" element={<QuizPickerHome />} />
-                <Route path="/student" element={<StudentRouteWrapper />} />
-                <Route path="/teacher/:roomId" element={<TeacherRouteWrapper />} />
-            </Routes>
-        </BrowserRouter>
+        <LanguageProvider>
+            <BrowserRouter>
+                <Routes>
+                    <Route path="/" element={<CourseSelector />} />
+                    <Route path="/teacher/:roomId" element={<TeacherRoute />} />
+                    <Route path="/student" element={<StudentRoute />} />
+                    <Route path="/student/:roomId" element={<StudentRoute />} />
+                    <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+            </BrowserRouter>
+        </LanguageProvider>
     );
 }
