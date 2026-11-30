@@ -4,6 +4,7 @@ import {
     Alert,
     Button,
     Card,
+    Modal,
     Segmented,
     Select,
     Space,
@@ -42,6 +43,7 @@ export default function CourseSelector({ onProceedToSetup }) {
 
     const [currentCourseId, setCurrentCourseId] = useState(undefined);
     const [stagedTopicIndices, setStagedTopicIndices] = useState([]);
+    const [isTopicModalOpen, setIsTopicModalOpen] = useState(false);
 
     useEffect(() => {
         let active = true;
@@ -104,12 +106,20 @@ export default function CourseSelector({ onProceedToSetup }) {
         setCurrentCourseId(courseId);
         if (!courseId) {
             setStagedTopicIndices([]);
+            setIsTopicModalOpen(false);
             return;
         }
         const preselected = addedSelections
             .filter((sel) => sel.courseId === courseId)
             .map((sel) => Number(sel.topicIndex));
         setStagedTopicIndices(preselected);
+        setIsTopicModalOpen(true);
+    };
+
+    const handleCloseTopicModal = () => {
+        setIsTopicModalOpen(false);
+        setCurrentCourseId(undefined);
+        setStagedTopicIndices([]);
     };
 
     const handleToggleTopic = (topicIndex) => {
@@ -132,6 +142,7 @@ export default function CourseSelector({ onProceedToSetup }) {
         if (!currentCourse || stagedTopicIndices.length === 0) return;
 
         addTopicSelections(currentCourse.id, stagedTopicIndices, topics);
+        setIsTopicModalOpen(false);
         setCurrentCourseId(undefined);
         setStagedTopicIndices([]);
 
@@ -147,6 +158,8 @@ export default function CourseSelector({ onProceedToSetup }) {
         stagedCount > 1
             ? t.addTopics || (lang === "bg" ? "Добави теми" : "Add Topics")
             : t.addTopic || (lang === "bg" ? "Добави тема" : "Add Topic");
+
+    const cancelLabel = t.cancel || (lang === "bg" ? "Отказ" : "Cancel");
 
     const languageSwitcher = (
         <Segmented
@@ -214,7 +227,7 @@ export default function CourseSelector({ onProceedToSetup }) {
                             {languageSwitcher}
                         </div>
 
-                        {/* Step 1: Course Selector */}
+                        {/* Course Selector */}
                         <div>
                             <Text strong style={{ display: "block", marginBottom: 8 }}>
                                 {t.selectCourse}
@@ -234,130 +247,157 @@ export default function CourseSelector({ onProceedToSetup }) {
                                 }))}
                             />
                         </div>
-
-                        {/* Step 2: Direct Topic List + Add Topic(s) Button */}
-                        {currentCourse && (
-                            <div>
-                                <div
-                                    style={{
-                                        display: "flex",
-                                        justifyContent: "space-between",
-                                        alignItems: "center",
-                                        gap: 8,
-                                        marginBottom: 8
-                                    }}
-                                >
-                                    <Text strong>{t.selectTopics}</Text>
-                                    {allTopicIndices.length > 0 && (
-                                        <Button
-                                            size="small"
-                                            type="link"
-                                            onClick={handleToggleAllTopics}
-                                            style={{ padding: 0, height: "auto" }}
-                                        >
-                                            {isAllStaged
-                                                ? lang === "bg"
-                                                    ? "Изчисти всички"
-                                                    : "Clear all"
-                                                : t.allTopics(topics.length)}
-                                        </Button>
-                                    )}
-                                </div>
-
-                                {topics.length === 0 ? (
-                                    <Card size="small" style={{ background: "#fafafa" }}>
-                                        <Text type="secondary">{t.noTopicsAddedYet}</Text>
-                                    </Card>
-                                ) : (
-                                    <Space
-                                        direction="vertical"
-                                        style={{ width: "100%" }}
-                                        size="small"
-                                    >
-                                        {topics.map((topic, idx) => {
-                                            const qCount = topic.questionCount || 0;
-                                            const isDisabled = qCount <= 0;
-                                            const isSelected = stagedTopicSet.has(idx);
-
-                                            return (
-                                                <div
-                                                    key={topic.id ?? idx}
-                                                    role="button"
-                                                    tabIndex={isDisabled ? -1 : 0}
-                                                    aria-pressed={isSelected}
-                                                    aria-disabled={isDisabled}
-                                                    onClick={() => {
-                                                        if (!isDisabled) handleToggleTopic(idx);
-                                                    }}
-                                                    onKeyDown={(e) => {
-                                                        if (
-                                                            !isDisabled &&
-                                                            (e.key === "Enter" || e.key === " ")
-                                                        ) {
-                                                            e.preventDefault();
-                                                            handleToggleTopic(idx);
-                                                        }
-                                                    }}
-                                                    style={{
-                                                        display: "flex",
-                                                        justifyContent: "space-between",
-                                                        alignItems: "center",
-                                                        gap: 12,
-                                                        padding: "10px 14px",
-                                                        borderRadius: 8,
-                                                        border: isSelected
-                                                            ? "1.5px solid #1677ff"
-                                                            : "1px solid #d9d9d9",
-                                                        background: isSelected
-                                                            ? "#e6f4ff"
-                                                            : isDisabled
-                                                                ? "#f5f5f5"
-                                                                : "#ffffff",
-                                                        cursor: isDisabled
-                                                            ? "not-allowed"
-                                                            : "pointer",
-                                                        opacity: isDisabled ? 0.65 : 1,
-                                                        userSelect: "none"
-                                                    }}
-                                                >
-                                                    <span style={{ fontSize: 14 }}>
-                                                        {idx + 1}. {topic.title}
-                                                    </span>
-                                                    <Tag
-                                                        color={
-                                                            isSelected
-                                                                ? "blue"
-                                                                : qCount > 0
-                                                                    ? "geekblue"
-                                                                    : "default"
-                                                        }
-                                                        style={{ margin: 0, flexShrink: 0 }}
-                                                    >
-                                                        {qCount} Q
-                                                    </Tag>
-                                                </div>
-                                            );
-                                        })}
-
-                                        <Button
-                                            type="primary"
-                                            block
-                                            size="large"
-                                            disabled={stagedCount === 0}
-                                            onClick={handleAddTopicsAndRedirect}
-                                            style={{ marginTop: 4 }}
-                                        >
-                                            {stagedCount > 0
-                                                ? `${addTopicButtonLabel} (${stagedCount})`
-                                                : addTopicButtonLabel}
-                                        </Button>
-                                    </Space>
-                                )}
-                            </div>
-                        )}
                     </Space>
                 )}
             </Card>
+
+            {/* Topic Selector Modal */}
+            <Modal
+                open={isTopicModalOpen && Boolean(currentCourse)}
+                onCancel={handleCloseTopicModal}
+                centered
+                destroyOnClose
+                title={
+                    currentCourse ? (
+                        <div>
+                            <div style={{ fontSize: 16, fontWeight: 600 }}>
+                                {currentCourse.title}
+                            </div>
+                            <Text type="secondary" style={{ fontSize: 13, fontWeight: 400 }}>
+                                {t.selectTopics}
+                            </Text>
+                        </div>
+                    ) : null
+                }
+                footer={
+                    <Space style={{ width: "100%", justifyContent: "flex-end" }}>
+                        <Button onClick={handleCloseTopicModal}>
+                            {cancelLabel}
+                        </Button>
+                        <Button
+                            type="primary"
+                            disabled={stagedCount === 0}
+                            onClick={handleAddTopicsAndRedirect}
+                        >
+                            {stagedCount > 0
+                                ? `${addTopicButtonLabel} (${stagedCount})`
+                                : addTopicButtonLabel}
+                        </Button>
+                    </Space>
+                }
+            >
+                {currentCourse && (
+                    <div style={{ marginTop: 8 }}>
+                        {allTopicIndices.length > 0 && (
+                            <div
+                                style={{
+                                    display: "flex",
+                                    justifyContent: "flex-end",
+                                    marginBottom: 10
+                                }}
+                            >
+                                <Button
+                                    size="small"
+                                    type="link"
+                                    onClick={handleToggleAllTopics}
+                                    style={{ padding: 0, height: "auto" }}
+                                >
+                                    {isAllStaged
+                                        ? lang === "bg"
+                                            ? "Изчисти всички"
+                                            : "Clear all"
+                                        : t.allTopics(topics.length)}
+                                </Button>
+                            </div>
+                        )}
+
+                        {topics.length === 0 ? (
+                            <Card size="small" style={{ background: "#fafafa" }}>
+                                <Text type="secondary">{t.noTopicsAddedYet}</Text>
+                            </Card>
+                        ) : (
+                            <div
+                                style={{
+                                    maxHeight: "55vh",
+                                    overflowY: "auto",
+                                    paddingRight: 2
+                                }}
+                            >
+                                <Space
+                                    direction="vertical"
+                                    style={{ width: "100%" }}
+                                    size="small"
+                                >
+                                    {topics.map((topic, idx) => {
+                                        const qCount = topic.questionCount || 0;
+                                        const isDisabled = qCount <= 0;
+                                        const isSelected = stagedTopicSet.has(idx);
+
+                                        return (
+                                            <div
+                                                key={topic.id ?? idx}
+                                                role="button"
+                                                tabIndex={isDisabled ? -1 : 0}
+                                                aria-pressed={isSelected}
+                                                aria-disabled={isDisabled}
+                                                onClick={() => {
+                                                    if (!isDisabled) handleToggleTopic(idx);
+                                                }}
+                                                onKeyDown={(e) => {
+                                                    if (
+                                                        !isDisabled &&
+                                                        (e.key === "Enter" || e.key === " ")
+                                                    ) {
+                                                        e.preventDefault();
+                                                        handleToggleTopic(idx);
+                                                    }
+                                                }}
+                                                style={{
+                                                    display: "flex",
+                                                    justifyContent: "space-between",
+                                                    alignItems: "center",
+                                                    gap: 12,
+                                                    padding: "10px 14px",
+                                                    borderRadius: 8,
+                                                    border: isSelected
+                                                        ? "1.5px solid #1677ff"
+                                                        : "1px solid #d9d9d9",
+                                                    background: isSelected
+                                                        ? "#e6f4ff"
+                                                        : isDisabled
+                                                            ? "#f5f5f5"
+                                                            : "#ffffff",
+                                                    cursor: isDisabled
+                                                        ? "not-allowed"
+                                                        : "pointer",
+                                                    opacity: isDisabled ? 0.65 : 1,
+                                                    userSelect: "none"
+                                                }}
+                                            >
+                                                <span style={{ fontSize: 14 }}>
+                                                    {idx + 1}. {topic.title}
+                                                </span>
+                                                <Tag
+                                                    color={
+                                                        isSelected
+                                                            ? "blue"
+                                                            : qCount > 0
+                                                                ? "geekblue"
+                                                                : "default"
+                                                    }
+                                                    style={{ margin: 0, flexShrink: 0 }}
+                                                >
+                                                    {qCount} Q
+                                                </Tag>
+                                            </div>
+                                        );
+                                    })}
+                                </Space>
+                            </div>
+                        )}
+                    </div>
+                )}
+            </Modal>
         </div>
     );
 }

@@ -269,6 +269,35 @@ export default function TeacherScreen({ roomId: initialRoomId, selections = [] }
           animation: teacherLiveRadarPulse 1.8s cubic-bezier(0.24, 0, 0.38, 1) infinite;
         }
 
+        .teacher-room-header {
+          background: #001529 !important;
+          height: auto !important;
+          min-height: 64px;
+          line-height: normal !important;
+          padding: 12px 24px !important;
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: space-between;
+          align-items: center;
+          gap: 10px 16px;
+          box-sizing: border-box;
+        }
+
+        .teacher-header-title {
+          display: inline-flex;
+          align-items: center;
+          gap: 10px;
+          min-width: 0;
+        }
+
+        .teacher-header-actions {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 8px;
+          margin-left: auto;
+        }
+
         .topic-question-bar {
           display: flex;
           justify-content: space-between;
@@ -285,6 +314,19 @@ export default function TeacherScreen({ roomId: initialRoomId, selections = [] }
         }
 
         @media (max-width: 576px) {
+          .teacher-room-header {
+            padding: 12px 16px !important;
+          }
+
+          .teacher-header-title h3.ant-typography {
+            font-size: 18px;
+          }
+
+          .teacher-header-actions {
+            width: 100%;
+            justify-content: space-between;
+          }
+
           .topic-question-bar {
             align-items: flex-start;
           }
@@ -301,29 +343,30 @@ export default function TeacherScreen({ roomId: initialRoomId, selections = [] }
         }
       `}</style>
 
-            <Header
-                style={{
-                    background: "#001529",
-                    padding: "0 24px",
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    gap: 12
-                }}
-            >
-                <Space align="center" size={10}>
+            <Header className="teacher-room-header">
+                <div className="teacher-header-title">
                     <LivePulseIcon />
-                    <Title level={3} style={{ color: "white", margin: 0, lineHeight: 1 }}>
+                    <Title
+                        level={3}
+                        style={{
+                            color: "white",
+                            margin: 0,
+                            lineHeight: 1.2,
+                            overflowWrap: "anywhere"
+                        }}
+                    >
                         {t.quizHeader}
                     </Title>
-                </Space>
-                <Space align="center" wrap>
+                </div>
+
+                <div className="teacher-header-actions">
                     <Tag
                         color="green"
                         style={{
-                            fontSize: 14,
+                            fontSize: 13,
                             padding: "4px 10px",
-                            margin: 0
+                            margin: 0,
+                            whiteSpace: "normal"
                         }}
                     >
                         {t.studentsConnected(studentCount)}
@@ -336,7 +379,7 @@ export default function TeacherScreen({ roomId: initialRoomId, selections = [] }
                     >
                         {t.endSession}
                     </Button>
-                </Space>
+                </div>
             </Header>
 
             <Content style={{ padding: 24, maxWidth: 1200, margin: "0 auto", width: "100%" }}>
@@ -430,7 +473,7 @@ export default function TeacherScreen({ roomId: initialRoomId, selections = [] }
                         })}
 
                         <Card style={{ marginTop: 24 }}>
-                            <Row justify="space-between" align="middle">
+                            <Row justify="space-between" align="middle" gutter={[12, 12]}>
                                 <Col>
                                     <Button
                                         disabled={currentQuestionIndex === quizMeta.questions.length - 1}
@@ -445,7 +488,7 @@ export default function TeacherScreen({ roomId: initialRoomId, selections = [] }
                                             {t.revealAnswers}
                                         </Button>
                                     ) : (
-                                        <Tag color="gold" style={{ fontSize: 14, padding: "6px 12px" }}>
+                                        <Tag color="gold" style={{ fontSize: 14, padding: "6px 12px", margin: 0 }}>
                                             {t.answersRevealed}
                                         </Tag>
                                     )}

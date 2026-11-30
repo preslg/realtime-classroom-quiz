@@ -292,25 +292,12 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
 
                                             {maxQuestions > 1 && (
                                                 <div style={{ marginTop: 10 }}>
-                                                    <Text
-                                                        type="secondary"
-                                                        style={{
-                                                            display: "block",
-                                                            fontSize: 12,
-                                                            marginBottom: 2
-                                                        }}
-                                                    >
-                                                        {t.sliderHint(chosenCount, maxQuestions)}
-                                                    </Text>
                                                     <Slider
                                                         min={1}
                                                         max={maxQuestions}
                                                         value={chosenCount}
                                                         onChange={(val) =>
-                                                            handleSelectionQuestionCountChange(
-                                                                idx,
-                                                                val
-                                                            )
+                                                            handleSelectionQuestionCountChange(idx, val)
                                                         }
                                                     />
                                                 </div>

@@ -68,7 +68,7 @@ export const TRANSLATIONS = {
         unableToStartPractice: "Unable to start practice quiz",
         startSoloPractice: "Start Solo Practice",
         buildQuizSubtitle:
-            "Pick a course and topics to live-sync them below. Use each part's slider to set how many questions to pull (from 1 up to the topic's total), then launch a live room or practice solo.",
+            "Pick a course and topics",
         sliderHint: (chosen, max) =>
             `Questions from this part: ${chosen} of ${max} available (slide to adjust)`,
         startBigScreen: "Start Live Room",

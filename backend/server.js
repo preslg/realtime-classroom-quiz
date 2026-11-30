@@ -244,7 +244,7 @@ io.on("connection", (socket) => {
                 return;
             }
 
-            console.log(selections);
+            // console.log(selections);
 
             const generatedQuiz = generateQuizFromSelections(selections);
             if (!generatedQuiz.questions || generatedQuiz.questions.length === 0) {
