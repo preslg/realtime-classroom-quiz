@@ -1,3 +1,4 @@
+
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -5,6 +6,7 @@ import {
     Button,
     Card,
     Divider,
+    Modal,
     Segmented,
     Slider,
     Space,
@@ -24,28 +26,35 @@ function getTopicQuestionCount(course, topicIndex) {
     if (!course || !Array.isArray(course.topics) || course.topics.length === 0) {
         return 0;
     }
+
     const safeIdx = Math.max(
         0,
         Math.min(Number(topicIndex) || 0, course.topics.length - 1)
     );
+
     return course.topics[safeIdx]?.questionCount || 0;
 }
 
 function getSelectedQuestionCount(selection, maxQuestions) {
     const safeMax = Math.max(1, Number(maxQuestions) || 1);
     const raw = selection?.questionCount ?? safeMax;
+
     return Math.max(1, Math.min(Number(raw) || safeMax, safeMax));
 }
 
 function formatSelectionLabel(course, selection) {
     if (!course) return "Selected Topic";
+
     const topics = course.topics || [];
+
     const safeIdx = Math.max(
         0,
         Math.min(Number(selection.topicIndex) || 0, topics.length - 1)
     );
+
     const topic = topics[safeIdx];
     const topicLabel = topic ? topic.title : `Topic ${safeIdx + 1}`;
+
     return `${course.title} — ${topicLabel}`;
 }
 
@@ -53,6 +62,7 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
     const navigate = useNavigate();
     const { lang, setLang } = useLanguage();
     const t = TRANSLATIONS[lang];
+
     const {
         selections,
         updateSelectionQuestionCount,
@@ -62,6 +72,7 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
     const [courses, setCourses] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
+    const [startModalOpen, setStartModalOpen] = useState(false);
 
     useEffect(() => {
         let active = true;
@@ -69,19 +80,25 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
         async function loadCatalog() {
             setLoading(true);
             setError(null);
+
             try {
                 const res = await fetch(`${API_BASE}/api/courses`);
+
                 if (!res.ok) {
                     throw new Error(`Failed to load courses (${res.status})`);
                 }
+
                 const data = await res.json();
                 const list = Array.isArray(data.courses) ? data.courses : [];
+
                 if (active) {
                     setCourses(list);
                 }
             } catch (err) {
                 if (active) {
-                    setError(err.message || "Could not load courses from server.");
+                    setError(
+                        err.message || "Could not load courses from server."
+                    );
                 }
             } finally {
                 if (active) {
@@ -91,6 +108,7 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
         }
 
         loadCatalog();
+
         return () => {
             active = false;
         };
@@ -99,22 +117,35 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
     const totalEstimatedQuestions = useMemo(() => {
         return selections.reduce((sum, sel) => {
             const course = courses.find((c) => c.id === sel.courseId);
-            const maxQuestions = getTopicQuestionCount(course, sel.topicIndex);
+
+            const maxQuestions = getTopicQuestionCount(
+                course,
+                sel.topicIndex
+            );
+
             if (maxQuestions <= 0) return sum;
+
             return sum + getSelectedQuestionCount(sel, maxQuestions);
         }, 0);
     }, [selections, courses]);
 
     const handleSelectionQuestionCountChange = (indexToUpdate, nextValue) => {
         const item = selections[indexToUpdate];
+
         if (!item) return;
 
         const course = courses.find((c) => c.id === item.courseId);
-        const maxQuestions = getTopicQuestionCount(course, item.topicIndex);
+
+        const maxQuestions = getTopicQuestionCount(
+            course,
+            item.topicIndex
+        );
+
         const clamped = getSelectedQuestionCount(
             { ...item, questionCount: nextValue },
             maxQuestions
         );
+
         updateSelectionQuestionCount(indexToUpdate, clamped);
     };
 
@@ -122,15 +153,24 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
         removeSelectionAt(indexToRemove);
     };
 
-    const canStartQuiz = selections.length > 0 && totalEstimatedQuestions > 0;
+    const canStartQuiz =
+        selections.length > 0 && totalEstimatedQuestions > 0;
 
     const getNormalizedSelections = () =>
         selections.map((sel) => {
             const course = courses.find((c) => c.id === sel.courseId);
-            const maxQuestions = getTopicQuestionCount(course, sel.topicIndex);
+
+            const maxQuestions = getTopicQuestionCount(
+                course,
+                sel.topicIndex
+            );
+
             return {
                 ...sel,
-                questionCount: getSelectedQuestionCount(sel, maxQuestions)
+                questionCount: getSelectedQuestionCount(
+                    sel,
+                    maxQuestions
+                )
             };
         });
 
@@ -140,6 +180,7 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
 
     const handleStartBigScreen = () => {
         if (!canStartQuiz) return;
+
         const normalizedSelections = getNormalizedSelections();
 
         if (typeof onStartQuiz === "function") {
@@ -153,6 +194,7 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
 
     const handleStartSoloPractice = () => {
         if (!canStartQuiz) return;
+
         const normalizedSelections = getNormalizedSelections();
 
         if (typeof onStartPractice === "function") {
@@ -191,8 +233,11 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
                 {loading ? (
                     <div style={{ padding: 36, textAlign: "center" }}>
                         <Spin size="large" />
+
                         <div style={{ marginTop: 12 }}>
-                            <Text type="secondary">{t.loadingCourses}</Text>
+                            <Text type="secondary">
+                                {t.loadingCourses}
+                            </Text>
                         </div>
                     </div>
                 ) : error ? (
@@ -203,7 +248,12 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
                         description={error}
                     />
                 ) : (
-                    <Space direction="vertical" style={{ width: "100%" }} size="large">
+                    <Space
+                        direction="vertical"
+                        style={{ width: "100%" }}
+                        size="large"
+                    >
+                        {/* Header */}
                         <div
                             style={{
                                 display: "flex",
@@ -216,13 +266,22 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
                                 <Title level={3} style={{ margin: 0 }}>
                                     {t.configurePartsTitle}
                                 </Title>
-                                <Text type="secondary" style={{ display: "block", marginTop: 4 }}>
+
+                                <Text
+                                    type="secondary"
+                                    style={{
+                                        display: "block",
+                                        marginTop: 4
+                                    }}
+                                >
                                     {t.configurePartsSubtitle}
                                 </Text>
                             </div>
+
                             {languageSwitcher}
                         </div>
 
+                        {/* Add courses and total questions */}
                         <div
                             style={{
                                 display: "flex",
@@ -231,26 +290,44 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
                                 gap: 8
                             }}
                         >
-                            <Button onClick={handleAddMoreCourses}>
+                            <Button
+                                type="primary"
+                                onClick={handleAddMoreCourses}
+                            >
                                 {t.addMoreCourses}
                             </Button>
+
                             <Tag color={canStartQuiz ? "geekblue" : "default"}>
                                 {t.totalQuestions(totalEstimatedQuestions)}
                             </Tag>
                         </div>
 
+                        {/* Selected topics */}
                         {selections.length === 0 ? (
-                            <Card size="small" style={{ background: "#fafafa" }}>
-                                <Text type="secondary">{t.noTopicsAddedYet}</Text>
+                            <Card
+                                size="small"
+                                style={{ background: "#fafafa" }}
+                            >
+                                <Text type="secondary">
+                                    {t.noTopicsAddedYet}
+                                </Text>
                             </Card>
                         ) : (
-                            <Space direction="vertical" style={{ width: "100%" }} size="small">
+                            <Space
+                                direction="vertical"
+                                style={{ width: "100%" }}
+                                size="small"
+                            >
                                 {selections.map((sel, idx) => {
-                                    const course = courses.find((c) => c.id === sel.courseId);
+                                    const course = courses.find(
+                                        (c) => c.id === sel.courseId
+                                    );
+
                                     const maxQuestions = getTopicQuestionCount(
                                         course,
                                         sel.topicIndex
                                     );
+
                                     const chosenCount = getSelectedQuestionCount(
                                         sel,
                                         maxQuestions
@@ -272,19 +349,31 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
                                             >
                                                 <div>
                                                     <Text strong>
-                                                        {formatSelectionLabel(course, sel)}
+                                                        {formatSelectionLabel(
+                                                            course,
+                                                            sel
+                                                        )}
                                                     </Text>
+
                                                     <div>
-                                                        <Tag color="blue" style={{ marginTop: 4 }}>
-                                                            {t.questionCountLabel(chosenCount)}
+                                                        <Tag
+                                                            color="blue"
+                                                            style={{ marginTop: 4 }}
+                                                        >
+                                                            {t.questionCountLabel(
+                                                                chosenCount
+                                                            )}
                                                         </Tag>
                                                     </div>
                                                 </div>
+
                                                 <Button
                                                     size="small"
                                                     danger
                                                     type="text"
-                                                    onClick={() => handleRemoveSelection(idx)}
+                                                    onClick={() =>
+                                                        handleRemoveSelection(idx)
+                                                    }
                                                 >
                                                     {t.remove}
                                                 </Button>
@@ -297,7 +386,10 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
                                                         max={maxQuestions}
                                                         value={chosenCount}
                                                         onChange={(val) =>
-                                                            handleSelectionQuestionCountChange(idx, val)
+                                                            handleSelectionQuestionCountChange(
+                                                                idx,
+                                                                val
+                                                            )
                                                         }
                                                     />
                                                 </div>
@@ -310,54 +402,98 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
 
                         <Divider style={{ margin: "4px 0" }} />
 
-                        {/* Launch Actions */}
-                        <Space direction="vertical" style={{ width: "100%" }} size="middle">
-                            <div>
-                                <Button
-                                    type="primary"
-                                    block
-                                    size="large"
-                                    disabled={!canStartQuiz}
-                                    onClick={handleStartBigScreen}
-                                >
-                                    {t.startBigScreen}
-                                </Button>
-                                <Text
-                                    type="secondary"
-                                    style={{
-                                        display: "block",
-                                        fontSize: 12,
-                                        marginTop: 4
-                                    }}
-                                >
-                                    {t.startBigScreenHint}
-                                </Text>
-                            </div>
-
-                            <div>
-                                <Button
-                                    block
-                                    size="large"
-                                    disabled={!canStartQuiz}
-                                    onClick={handleStartSoloPractice}
-                                >
-                                    {t.startSoloPractice}
-                                </Button>
-                                <Text
-                                    type="secondary"
-                                    style={{
-                                        display: "block",
-                                        fontSize: 12,
-                                        marginTop: 4
-                                    }}
-                                >
-                                    {t.startSoloPracticeHint}
-                                </Text>
-                            </div>
-                        </Space>
+                        {/* Start Test Button */}
+                        <Button
+                            type="primary"
+                            block
+                            size="large"
+                            disabled={!canStartQuiz}
+                            onClick={() => setStartModalOpen(true)}
+                        >
+                            {t.startTest}
+                        </Button>
                     </Space>
                 )}
             </Card>
+
+            {/* Start Test Modal */}
+            <Modal
+                title={
+                    <Title level={4} style={{ margin: 0 }}>
+                        {t.startTestModalTitle}
+                    </Title>
+                }
+                open={startModalOpen}
+                onCancel={() => setStartModalOpen(false)}
+                footer={null}
+                centered
+            >
+                <Text
+                    type="secondary"
+                    style={{
+                        display: "block",
+                        marginBottom: 24
+                    }}
+                >
+                    {t.startTestModalDescription}
+                </Text>
+
+                <Space
+                    direction="vertical"
+                    size="large"
+                    style={{ width: "100%" }}
+                >
+                    {/* Create a Room */}
+                    <div style={{ width: "100%" }}>
+                        <Text
+                            type="secondary"
+                            style={{
+                                display: "block",
+                                marginBottom: 8
+                            }}
+                        >
+                            {t.startBigScreenHint}
+                        </Text>
+
+                        <Button
+                            type="primary"
+                            block
+                            size="large"
+                            onClick={() => {
+                                setStartModalOpen(false);
+                                handleStartBigScreen();
+                            }}
+                        >
+                            {t.createRoom}
+                        </Button>
+                    </div>
+
+                    {/* Take it Alone */}
+                    <div style={{ width: "100%" }}>
+                        <Text
+                            type="secondary"
+                            style={{
+                                display: "block",
+                                marginBottom: 8
+                            }}
+                        >
+                            {t.startSoloPracticeHint}
+                        </Text>
+
+                        <Button
+                            block
+                            size="large"
+                            type="primary"
+                            onClick={() => {
+                                setStartModalOpen(false);
+                                handleStartSoloPractice();
+                            }}
+                        >
+                            {t.takeItAlone}
+                        </Button>
+                    </div>
+                </Space>
+            </Modal>
         </div>
     );
 }

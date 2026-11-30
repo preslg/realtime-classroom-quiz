@@ -73,7 +73,7 @@ export const TRANSLATIONS = {
             `Questions from this part: ${chosen} of ${max} available (slide to adjust)`,
         startBigScreen: "Start Live Room",
         startBigScreenHint:
-            "Opens the host/projector view with a room code so students can join and answer in real time.",
+            "Opens the host/projector view with a room code. Students can join and answer in real time.",
         startSoloPractice: "Start Solo Practice",
         startSoloPracticeHint:
             "Take the quiz on your own at your pace with instant answer reveals and a final score.",
@@ -87,6 +87,14 @@ export const TRANSLATIONS = {
         selectedTopicsCount: (count) =>
             count === 1 ? "1 topic selected" : `${count} topics selected`,
         addMoreCourses: "Add More Courses",
+
+        // Start Test Modal
+        startTest: "Start Test",
+        startTestModalTitle: "Start Test",
+        startTestModalDescription:
+            "How would you like to take the test?",
+        createRoom: "Create a Room",
+        takeItAlone: "Take It Alone"
     },
     bg: {
         langName: "БГ",
@@ -159,7 +167,7 @@ export const TRANSLATIONS = {
             `Въпроси от тази част: ${chosen} от ${max} налични (плъзнете за промяна)`,
         startBigScreen: "Стартирай стая на живо",
         startBigScreenHint:
-            "Отваря екрана за водещ/проектор с код за стая, за да се включат учениците в реално време.",
+            "Отваря екрана за водещ/проектор с код за стая. Студентите могат да се присъединят и да отговарят в реално време.",
         startSoloPractice: "Започни самостоятелна практика",
         startSoloPracticeHint:
             "Решете теста самостоятелно със свое темпо с незабавна проверка и краен резултат.",
@@ -173,6 +181,14 @@ export const TRANSLATIONS = {
         selectedTopicsCount: (count) =>
             count === 1 ? "Избрана е 1 тема" : `Избрани са ${count} теми`,
         addMoreCourses: "Добави още курсове",
+
+        // Start Test Modal
+        startTest: "Стартирай теста",
+        startTestModalTitle: "Стартирай теста",
+        startTestModalDescription:
+            "Как искате да проведете теста?",
+        createRoom: "Създай стая",
+        takeItAlone: "Реши самостоятелно"
 
     }
 };
