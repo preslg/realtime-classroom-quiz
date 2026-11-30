@@ -22,6 +22,33 @@ app.get("/api/courses", (req, res) => {
     res.json({ courses: getCoursesCatalog() });
 });
 
+app.post("/api/solo-quiz", (req, res) => {
+    const { selections, randomize = true } = req.body || {};
+
+    if (!Array.isArray(selections) || selections.length === 0) {
+        return res.status(400).json({
+            error: "Course selections are required to generate a practice quiz"
+        });
+    }
+
+    const generatedQuiz = generateQuizFromSelections(selections, {
+        randomize: Boolean(randomize)
+    });
+
+    if (!generatedQuiz.questions || generatedQuiz.questions.length === 0) {
+        return res.status(404).json({
+            error: "No questions generated for the selected courses"
+        });
+    }
+
+    return res.json({
+        title: generatedQuiz.title,
+        subject: generatedQuiz.subject,
+        totalQuestions: generatedQuiz.questions.length,
+        questions: generatedQuiz.questions
+    });
+});
+
 const server = http.createServer(app);
 const io = new Server(server, {
     cors: {

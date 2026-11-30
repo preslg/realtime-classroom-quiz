@@ -15,8 +15,12 @@ import {
     saveLang
 } from "./i18n";
 import CourseSelector from "./components/CourseSelector";
+import QuizSetupScreen from "./components/QuizSetupScreen";
 import TeacherScreen from "./components/TeacherScreen";
 import StudentScreen from "./components/StudentScreen";
+import PracticeScreen from "./components/PracticeScreen";
+import { QuizSelectionsProvider } from "./context/QuizSelectionsContext";
+
 
 const LanguageContext = createContext({
     lang: "bg",// Default to Bulgarian 
@@ -65,16 +69,20 @@ function StudentRoute() {
 
 export default function App() {
     return (
-        <LanguageProvider>
-            <BrowserRouter>
-                <Routes>
-                    <Route path="/" element={<CourseSelector />} />
-                    <Route path="/teacher/:roomId" element={<TeacherRoute />} />
-                    <Route path="/student" element={<StudentRoute />} />
-                    <Route path="/student/:roomId" element={<StudentRoute />} />
-                    <Route path="*" element={<Navigate to="/" replace />} />
-                </Routes>
-            </BrowserRouter>
-        </LanguageProvider>
+        <QuizSelectionsProvider>
+            <LanguageProvider>
+                <BrowserRouter>
+                    <Routes>
+                        <Route path="/" element={<CourseSelector />} />
+                        <Route path="/setup" element={<QuizSetupScreen />} />
+                        <Route path="/teacher/:roomId" element={<TeacherRoute />} />
+                        <Route path="/student" element={<StudentRoute />} />
+                        <Route path="/student/:roomId" element={<StudentRoute />} />
+                        <Route path="*" element={<Navigate to="/" replace />} />
+                        <Route path="/practice" element={<PracticeScreen />} />
+                    </Routes>
+                </BrowserRouter>
+            </LanguageProvider>
+        </QuizSelectionsProvider>
     );
 }

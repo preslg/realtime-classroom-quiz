@@ -1317,38 +1317,51 @@ function getSelectionCountForTopic(selections, tokens, course, topic, topicIndex
 
 function generateQuizFromSelections(selections = [], options = {}) {
     const { randomize = false } = options;
-    const tokens = normalizeSelectionTokens(selections);
     const matchedQuestions = [];
     const matchedCourseTitles = new Set();
     const matchedSubjects = new Set();
     const seenQuestionIds = new Set();
 
-    for (const course of COURSES) {
-        const courseMatched = tokens.has(course.id);
+    if (!Array.isArray(selections)) {
+        return { title: "Classroom Quiz", subject: "General", questions: [] };
+    }
+
+    for (const sel of selections) {
+        if (!sel) continue;
+
+        // Support legacy string tokens as well as selection objects
+        const isStringToken = typeof sel === "string";
+        const courseId = isStringToken ? sel.split(":")[0] : sel.courseId;
+        const course = COURSES.find((c) => c.id === courseId);
+        if (!course) continue;
+
         const topics = course.topics || [];
+        let targetTopics = [];
 
-        for (let topicIndex = 0; topicIndex < topics.length; topicIndex++) {
-            const topic = topics[topicIndex];
-            const compositeKey = `${course.id}:${topic.id}`;
-            const topicMatched =
-                courseMatched ||
-                tokens.has(topic.id) ||
-                tokens.has(compositeKey) ||
-                tokens.has(String(topicIndex));
+        if (isStringToken) {
+            const [, rawTopicId] = sel.split(":");
+            targetTopics = rawTopicId
+                ? topics.filter((t) => t.id === rawTopicId)
+                : topics;
+        } else if (sel.topicIndex != null && Number.isInteger(Number(sel.topicIndex))) {
+            const topic = topics[Number(sel.topicIndex)];
+            if (topic) targetTopics = [topic];
+        } else if (sel.topicId != null) {
+            const topic = topics.find((t) => t.id === sel.topicId);
+            if (topic) targetTopics = [topic];
+        } else {
+            // Only include all topics if no specific topicIndex or topicId was given
+            targetTopics = topics;
+        }
 
-            if (!topicMatched) continue;
-
+        for (const topic of targetTopics) {
             const topicQuestions = topic.questions || [];
             if (topicQuestions.length === 0) continue;
 
-            const requestedCount = getSelectionCountForTopic(
-                selections,
-                tokens,
-                course,
-                topic,
-                topicIndex
+            const limit = resolveRequestedCount(
+                isStringToken ? undefined : sel.questionCount,
+                topicQuestions.length
             );
-            const limit = resolveRequestedCount(requestedCount, topicQuestions.length);
 
             matchedCourseTitles.add(course.title);
             if (course.subject) matchedSubjects.add(course.subject);

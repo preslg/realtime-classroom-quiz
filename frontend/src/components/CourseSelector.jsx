@@ -4,10 +4,8 @@ import {
     Alert,
     Button,
     Card,
-    Divider,
     Segmented,
     Select,
-    Slider,
     Space,
     Spin,
     Tag,
@@ -15,11 +13,11 @@ import {
 } from "antd";
 import { useLanguage } from "../App";
 import { TRANSLATIONS } from "../i18n";
+import { useQuizSelections } from "../context/QuizSelectionsContext";
 
 const { Title, Text } = Typography;
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:4000";
-const ALL_TOPICS_VALUE = "__ALL_TOPICS__";
 
 function getTopicQuestionCount(course, topicIndex) {
     if (!course || !Array.isArray(course.topics) || course.topics.length === 0) {
@@ -32,35 +30,18 @@ function getTopicQuestionCount(course, topicIndex) {
     return course.topics[safeIdx]?.questionCount || 0;
 }
 
-function getSelectedQuestionCount(selection, maxQuestions) {
-    const safeMax = Math.max(1, Number(maxQuestions) || 1);
-    const raw = selection?.questionCount ?? safeMax;
-    return Math.max(1, Math.min(Number(raw) || safeMax, safeMax));
-}
-
-function formatSelectionLabel(course, selection) {
-    if (!course) return "Selected Topic";
-    const topics = course.topics || [];
-    const safeIdx = Math.max(
-        0,
-        Math.min(Number(selection.topicIndex) || 0, topics.length - 1)
-    );
-    const topic = topics[safeIdx];
-    const topicLabel = topic ? topic.title : `Topic ${safeIdx + 1}`;
-    return `${course.title} — ${topicLabel}`;
-}
-
-export default function CourseSelector({ onStartQuiz }) {
+export default function CourseSelector({ onProceedToSetup }) {
     const navigate = useNavigate();
     const { lang, setLang } = useLanguage();
     const t = TRANSLATIONS[lang];
+    const { selections: addedSelections, addTopicSelections } = useQuizSelections();
 
     const [courses, setCourses] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
 
-    const [addedSelections, setAddedSelections] = useState([]);
     const [currentCourseId, setCurrentCourseId] = useState(undefined);
+    const [stagedTopicIndices, setStagedTopicIndices] = useState([]);
 
     useEffect(() => {
         let active = true;
@@ -110,181 +91,62 @@ export default function CourseSelector({ onStartQuiz }) {
         [currentCourse, topics]
     );
 
-    const selectedTopicIndices = useMemo(() => {
-        if (!currentCourse) return [];
-        return addedSelections
-            .filter((sel) => sel.courseId === currentCourse.id)
-            .map((sel) => Number(sel.topicIndex))
-            .filter((idx) => Number.isInteger(idx) && idx >= 0 && idx < topics.length)
-            .sort((a, b) => a - b);
-    }, [addedSelections, currentCourse, topics.length]);
+    const stagedTopicSet = useMemo(
+        () => new Set(stagedTopicIndices),
+        [stagedTopicIndices]
+    );
 
-    const isAllSelected =
+    const isAllStaged =
         allTopicIndices.length > 0 &&
-        allTopicIndices.every((idx) => selectedTopicIndices.includes(idx));
-
-    const dropdownValue = useMemo(() => {
-        if (isAllSelected) {
-            return [ALL_TOPICS_VALUE, ...selectedTopicIndices];
-        }
-        return selectedTopicIndices;
-    }, [isAllSelected, selectedTopicIndices]);
-
-    const totalEstimatedQuestions = useMemo(() => {
-        return addedSelections.reduce((sum, sel) => {
-            const course = courses.find((c) => c.id === sel.courseId);
-            const maxQuestions = getTopicQuestionCount(course, sel.topicIndex);
-            if (maxQuestions <= 0) return sum;
-            return sum + getSelectedQuestionCount(sel, maxQuestions);
-        }, 0);
-    }, [addedSelections, courses]);
+        allTopicIndices.every((idx) => stagedTopicSet.has(idx));
 
     const handleCourseChange = (courseId) => {
         setCurrentCourseId(courseId);
-    };
-
-    const handleTopicsChange = (values) => {
-        if (!currentCourse) return;
-
-        const hasAllNow = values.includes(ALL_TOPICS_VALUE);
-        const numericIndices = values.filter((v) => typeof v === "number");
-
-        let nextCourseIndices;
-        if (hasAllNow && !isAllSelected) {
-            nextCourseIndices = allTopicIndices;
-        } else if (!hasAllNow && isAllSelected) {
-            nextCourseIndices = [];
-        } else {
-            nextCourseIndices = Array.from(new Set(numericIndices))
-                .filter((idx) => getTopicQuestionCount(currentCourse, idx) > 0)
-                .sort((a, b) => a - b);
+        if (!courseId) {
+            setStagedTopicIndices([]);
+            return;
         }
-
-        const nextSet = new Set(nextCourseIndices);
-
-        setAddedSelections((prev) => {
-            const keptOtherCourses = prev.filter(
-                (item) => item.courseId !== currentCourse.id
-            );
-            const existingForCurrent = prev.filter(
-                (item) => item.courseId === currentCourse.id && nextSet.has(item.topicIndex)
-            );
-            const existingIndices = new Set(
-                existingForCurrent.map((item) => item.topicIndex)
-            );
-
-            const newlyAdded = nextCourseIndices
-                .filter((idx) => !existingIndices.has(idx))
-                .map((topicIndex) => ({
-                    courseId: currentCourse.id,
-                    topicIndex,
-                    questionCount: getTopicQuestionCount(currentCourse, topicIndex),
-                }));
-
-            return [...keptOtherCourses, ...existingForCurrent, ...newlyAdded];
-        });
+        const preselected = addedSelections
+            .filter((sel) => sel.courseId === courseId)
+            .map((sel) => Number(sel.topicIndex));
+        setStagedTopicIndices(preselected);
     };
 
-    const handleSelectionQuestionCountChange = (indexToUpdate, nextValue) => {
-        setAddedSelections((prev) =>
-            prev.map((item, idx) => {
-                if (idx !== indexToUpdate) return item;
-                const course = courses.find((c) => c.id === item.courseId);
-                const maxQuestions = getTopicQuestionCount(course, item.topicIndex);
-                return {
-                    ...item,
-                    questionCount: getSelectedQuestionCount(
-                        { ...item, questionCount: nextValue },
-                        maxQuestions
-                    )
-                };
-            })
+    const handleToggleTopic = (topicIndex) => {
+        if (!currentCourse) return;
+        if (getTopicQuestionCount(currentCourse, topicIndex) <= 0) return;
+
+        setStagedTopicIndices((prev) =>
+            prev.includes(topicIndex)
+                ? prev.filter((idx) => idx !== topicIndex)
+                : [...prev, topicIndex].sort((a, b) => a - b)
         );
     };
 
-    const handleRemoveSelection = (indexToRemove) => {
-        setAddedSelections((prev) => prev.filter((_, idx) => idx !== indexToRemove));
+    const handleToggleAllTopics = () => {
+        if (!currentCourse) return;
+        setStagedTopicIndices(isAllStaged ? [] : allTopicIndices);
     };
 
-    const canStartBigScreen =
-        addedSelections.length > 0 && totalEstimatedQuestions > 0;
+    const handleAddTopicsAndRedirect = () => {
+        if (!currentCourse || stagedTopicIndices.length === 0) return;
 
-    const handleStartBigScreen = () => {
-        if (!canStartBigScreen) return;
+        addTopicSelections(currentCourse.id, stagedTopicIndices, topics);
+        setCurrentCourseId(undefined);
+        setStagedTopicIndices([]);
 
-        const normalizedSelections = addedSelections.map((sel) => {
-            const course = courses.find((c) => c.id === sel.courseId);
-            const maxQuestions = getTopicQuestionCount(course, sel.topicIndex);
-            return {
-                ...sel,
-                questionCount: getSelectedQuestionCount(sel, maxQuestions)
-            };
-        });
-
-        if (typeof onStartQuiz === "function") {
-            onStartQuiz(normalizedSelections);
+        if (typeof onProceedToSetup === "function") {
+            onProceedToSetup();
         } else {
-            navigate("/teacher/new", {
-                state: { selections: normalizedSelections }
-            });
+            navigate("/setup");
         }
     };
 
-    const totalCourseQuestions = useMemo(
-        () =>
-            topics.reduce((sum, topic) => sum + (topic.questionCount || 0), 0),
-        [topics]
-    );
-
-    const topicDropdownOptions = useMemo(() => {
-        if (!currentCourse) return [];
-        return [
-            {
-                value: ALL_TOPICS_VALUE,
-                searchLabel: t.allTopics(topics.length),
-                label: (
-                    <div
-                        style={{
-                            display: "flex",
-                            justifyContent: "space-between",
-                            alignItems: "center",
-                            gap: 8,
-                            fontWeight: 600
-                        }}
-                    >
-                        <span>{t.allTopics(topics.length)}</span>
-                        <Tag color="geekblue" style={{ margin: 0 }}>
-                            {totalCourseQuestions} Q
-                        </Tag>
-                    </div>
-                )
-            },
-            ...topics.map((topic, idx) => ({
-                value: idx,
-                searchLabel: `${idx + 1}. ${topic.title}`,
-                label: (
-                    <div
-                        style={{
-                            display: "flex",
-                            justifyContent: "space-between",
-                            alignItems: "center",
-                            gap: 8
-                        }}
-                    >
-                        <span>
-                            {idx + 1}. {topic.title}
-                        </span>
-                        <Tag
-                            color={(topic.questionCount || 0) > 0 ? "blue" : "default"}
-                            style={{ margin: 0 }}
-                        >
-                            {topic.questionCount || 0} Q
-                        </Tag>
-                    </div>
-                )
-            }))
-        ];
-    }, [currentCourse, topics, totalCourseQuestions, t]);
+    const stagedCount = stagedTopicIndices.length;
+    const addTopicButtonLabel =
+        stagedCount > 1
+            ? t.addTopics || (lang === "bg" ? "Добави теми" : "Add Topics")
+            : t.addTopic || (lang === "bg" ? "Добави тема" : "Add Topic");
 
     const languageSwitcher = (
         <Segmented
@@ -345,7 +207,9 @@ export default function CourseSelector({ onStartQuiz }) {
                                 <Title level={3} style={{ margin: 0 }}>
                                     {t.buildQuiz}
                                 </Title>
-                                <Text type="secondary">{t.buildQuizSubtitle}</Text>
+                                <Text type="secondary" style={{ display: "block", marginTop: 4 }}>
+                                    {t.buildQuizSubtitle}
+                                </Text>
                             </div>
                             {languageSwitcher}
                         </div>
@@ -371,128 +235,126 @@ export default function CourseSelector({ onStartQuiz }) {
                             />
                         </div>
 
-                        {/* Step 2: Multi-Topic Selector (live-syncs into Added Quiz Parts) */}
+                        {/* Step 2: Direct Topic List + Add Topic(s) Button */}
                         {currentCourse && (
                             <div>
-                                <Text strong style={{ display: "block", marginBottom: 8 }}>
-                                    {t.selectTopics}
-                                </Text>
-                                <Select
-                                    mode="multiple"
-                                    size="large"
-                                    allowClear
-                                    showSearch
-                                    maxTagCount="responsive"
-                                    optionFilterProp="searchLabel"
-                                    placeholder={t.chooseTopicsPlaceholder(currentCourse.title)}
-                                    value={dropdownValue}
-                                    onChange={handleTopicsChange}
-                                    style={{ width: "100%" }}
-                                    options={topicDropdownOptions}
-                                />
-                            </div>
-                        )}
+                                <div
+                                    style={{
+                                        display: "flex",
+                                        justifyContent: "space-between",
+                                        alignItems: "center",
+                                        gap: 8,
+                                        marginBottom: 8
+                                    }}
+                                >
+                                    <Text strong>{t.selectTopics}</Text>
+                                    {allTopicIndices.length > 0 && (
+                                        <Button
+                                            size="small"
+                                            type="link"
+                                            onClick={handleToggleAllTopics}
+                                            style={{ padding: 0, height: "auto" }}
+                                        >
+                                            {isAllStaged
+                                                ? lang === "bg"
+                                                    ? "Изчисти всички"
+                                                    : "Clear all"
+                                                : t.allTopics(topics.length)}
+                                        </Button>
+                                    )}
+                                </div>
 
-                        {/* Added Quiz Parts */}
-                        <div>
-                            <Divider style={{ margin: "4px 0 16px" }} />
-                            <div
-                                style={{
-                                    display: "flex",
-                                    justifyContent: "space-between",
-                                    alignItems: "center",
-                                    marginBottom: 8
-                                }}
-                            >
-                                <Text strong>{t.addedParts(addedSelections.length)}</Text>
-                                <Tag color={canStartBigScreen ? "geekblue" : "default"}>
-                                    {t.totalQuestions(totalEstimatedQuestions)}
-                                </Tag>
-                            </div>
+                                {topics.length === 0 ? (
+                                    <Card size="small" style={{ background: "#fafafa" }}>
+                                        <Text type="secondary">{t.noTopicsAddedYet}</Text>
+                                    </Card>
+                                ) : (
+                                    <Space
+                                        direction="vertical"
+                                        style={{ width: "100%" }}
+                                        size="small"
+                                    >
+                                        {topics.map((topic, idx) => {
+                                            const qCount = topic.questionCount || 0;
+                                            const isDisabled = qCount <= 0;
+                                            const isSelected = stagedTopicSet.has(idx);
 
-                            {addedSelections.length === 0 ? (
-                                <Card size="small" style={{ background: "#fafafa" }}>
-                                    <Text type="secondary">{t.noTopicsAddedYet}</Text>
-                                </Card>
-                            ) : (
-                                <Space direction="vertical" style={{ width: "100%" }} size="small">
-                                    {addedSelections.map((sel, idx) => {
-                                        const course = courses.find((c) => c.id === sel.courseId);
-                                        const maxQuestions = getTopicQuestionCount(
-                                            course,
-                                            sel.topicIndex
-                                        );
-                                        const chosenCount = getSelectedQuestionCount(
-                                            sel,
-                                            maxQuestions
-                                        );
-
-                                        return (
-                                            <Card
-                                                key={`${sel.courseId}-${sel.topicIndex}-${idx}`}
-                                                size="small"
-                                                style={{ background: "#fafafa" }}
-                                            >
+                                            return (
                                                 <div
+                                                    key={topic.id ?? idx}
+                                                    role="button"
+                                                    tabIndex={isDisabled ? -1 : 0}
+                                                    aria-pressed={isSelected}
+                                                    aria-disabled={isDisabled}
+                                                    onClick={() => {
+                                                        if (!isDisabled) handleToggleTopic(idx);
+                                                    }}
+                                                    onKeyDown={(e) => {
+                                                        if (
+                                                            !isDisabled &&
+                                                            (e.key === "Enter" || e.key === " ")
+                                                        ) {
+                                                            e.preventDefault();
+                                                            handleToggleTopic(idx);
+                                                        }
+                                                    }}
                                                     style={{
                                                         display: "flex",
                                                         justifyContent: "space-between",
                                                         alignItems: "center",
-                                                        gap: 8
+                                                        gap: 12,
+                                                        padding: "10px 14px",
+                                                        borderRadius: 8,
+                                                        border: isSelected
+                                                            ? "1.5px solid #1677ff"
+                                                            : "1px solid #d9d9d9",
+                                                        background: isSelected
+                                                            ? "#e6f4ff"
+                                                            : isDisabled
+                                                                ? "#f5f5f5"
+                                                                : "#ffffff",
+                                                        cursor: isDisabled
+                                                            ? "not-allowed"
+                                                            : "pointer",
+                                                        opacity: isDisabled ? 0.65 : 1,
+                                                        userSelect: "none"
                                                     }}
                                                 >
-                                                    <div>
-                                                        <Text strong>
-                                                            {formatSelectionLabel(course, sel)}
-                                                        </Text>
-                                                        <div>
-                                                            <Tag color="blue" style={{ marginTop: 4 }}>
-                                                                {t.questionCountLabel(chosenCount)}
-                                                            </Tag>
-                                                        </div>
-                                                    </div>
-                                                    <Button
-                                                        size="small"
-                                                        danger
-                                                        type="text"
-                                                        onClick={() => handleRemoveSelection(idx)}
+                                                    <span style={{ fontSize: 14 }}>
+                                                        {idx + 1}. {topic.title}
+                                                    </span>
+                                                    <Tag
+                                                        color={
+                                                            isSelected
+                                                                ? "blue"
+                                                                : qCount > 0
+                                                                    ? "geekblue"
+                                                                    : "default"
+                                                        }
+                                                        style={{ margin: 0, flexShrink: 0 }}
                                                     >
-                                                        {t.remove}
-                                                    </Button>
+                                                        {qCount} Q
+                                                    </Tag>
                                                 </div>
+                                            );
+                                        })}
 
-                                                {maxQuestions > 1 && (
-                                                    <div style={{ marginTop: 8 }}>
-                                                        <Slider
-                                                            min={1}
-                                                            max={maxQuestions}
-                                                            value={chosenCount}
-                                                            onChange={(val) =>
-                                                                handleSelectionQuestionCountChange(
-                                                                    idx,
-                                                                    val
-                                                                )
-                                                            }
-                                                        />
-                                                    </div>
-                                                )}
-                                            </Card>
-                                        );
-                                    })}
-                                </Space>
-                            )}
-                        </div>
-
-                        {/* Start Big Screen */}
-                        <Button
-                            type="primary"
-                            block
-                            size="large"
-                            disabled={!canStartBigScreen}
-                            onClick={handleStartBigScreen}
-                        >
-                            {t.startBigScreen}
-                        </Button>
+                                        <Button
+                                            type="primary"
+                                            block
+                                            size="large"
+                                            disabled={stagedCount === 0}
+                                            onClick={handleAddTopicsAndRedirect}
+                                            style={{ marginTop: 4 }}
+                                        >
+                                            {stagedCount > 0
+                                                ? `${addTopicButtonLabel} (${stagedCount})`
+                                                : addTopicButtonLabel}
+                                        </Button>
+                                    </Space>
+                                )}
+                            </div>
+                        )}
                     </Space>
                 )}
             </Card>

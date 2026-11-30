@@ -1,0 +1,376 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import {
+    Alert,
+    Button,
+    Card,
+    Divider,
+    Segmented,
+    Slider,
+    Space,
+    Spin,
+    Tag,
+    Typography
+} from "antd";
+import { useLanguage } from "../App";
+import { TRANSLATIONS } from "../i18n";
+import { useQuizSelections } from "../context/QuizSelectionsContext";
+
+const { Title, Text } = Typography;
+
+const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:4000";
+
+function getTopicQuestionCount(course, topicIndex) {
+    if (!course || !Array.isArray(course.topics) || course.topics.length === 0) {
+        return 0;
+    }
+    const safeIdx = Math.max(
+        0,
+        Math.min(Number(topicIndex) || 0, course.topics.length - 1)
+    );
+    return course.topics[safeIdx]?.questionCount || 0;
+}
+
+function getSelectedQuestionCount(selection, maxQuestions) {
+    const safeMax = Math.max(1, Number(maxQuestions) || 1);
+    const raw = selection?.questionCount ?? safeMax;
+    return Math.max(1, Math.min(Number(raw) || safeMax, safeMax));
+}
+
+function formatSelectionLabel(course, selection) {
+    if (!course) return "Selected Topic";
+    const topics = course.topics || [];
+    const safeIdx = Math.max(
+        0,
+        Math.min(Number(selection.topicIndex) || 0, topics.length - 1)
+    );
+    const topic = topics[safeIdx];
+    const topicLabel = topic ? topic.title : `Topic ${safeIdx + 1}`;
+    return `${course.title} — ${topicLabel}`;
+}
+
+export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
+    const navigate = useNavigate();
+    const { lang, setLang } = useLanguage();
+    const t = TRANSLATIONS[lang];
+    const {
+        selections,
+        updateSelectionQuestionCount,
+        removeSelectionAt
+    } = useQuizSelections();
+
+    const [courses, setCourses] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(null);
+
+    useEffect(() => {
+        let active = true;
+
+        async function loadCatalog() {
+            setLoading(true);
+            setError(null);
+            try {
+                const res = await fetch(`${API_BASE}/api/courses`);
+                if (!res.ok) {
+                    throw new Error(`Failed to load courses (${res.status})`);
+                }
+                const data = await res.json();
+                const list = Array.isArray(data.courses) ? data.courses : [];
+                if (active) {
+                    setCourses(list);
+                }
+            } catch (err) {
+                if (active) {
+                    setError(err.message || "Could not load courses from server.");
+                }
+            } finally {
+                if (active) {
+                    setLoading(false);
+                }
+            }
+        }
+
+        loadCatalog();
+        return () => {
+            active = false;
+        };
+    }, []);
+
+    const totalEstimatedQuestions = useMemo(() => {
+        return selections.reduce((sum, sel) => {
+            const course = courses.find((c) => c.id === sel.courseId);
+            const maxQuestions = getTopicQuestionCount(course, sel.topicIndex);
+            if (maxQuestions <= 0) return sum;
+            return sum + getSelectedQuestionCount(sel, maxQuestions);
+        }, 0);
+    }, [selections, courses]);
+
+    const handleSelectionQuestionCountChange = (indexToUpdate, nextValue) => {
+        const item = selections[indexToUpdate];
+        if (!item) return;
+
+        const course = courses.find((c) => c.id === item.courseId);
+        const maxQuestions = getTopicQuestionCount(course, item.topicIndex);
+        const clamped = getSelectedQuestionCount(
+            { ...item, questionCount: nextValue },
+            maxQuestions
+        );
+        updateSelectionQuestionCount(indexToUpdate, clamped);
+    };
+
+    const handleRemoveSelection = (indexToRemove) => {
+        removeSelectionAt(indexToRemove);
+    };
+
+    const canStartQuiz = selections.length > 0 && totalEstimatedQuestions > 0;
+
+    const getNormalizedSelections = () =>
+        selections.map((sel) => {
+            const course = courses.find((c) => c.id === sel.courseId);
+            const maxQuestions = getTopicQuestionCount(course, sel.topicIndex);
+            return {
+                ...sel,
+                questionCount: getSelectedQuestionCount(sel, maxQuestions)
+            };
+        });
+
+    const handleAddMoreCourses = () => {
+        navigate("/");
+    };
+
+    const handleStartBigScreen = () => {
+        if (!canStartQuiz) return;
+        const normalizedSelections = getNormalizedSelections();
+
+        if (typeof onStartQuiz === "function") {
+            onStartQuiz(normalizedSelections);
+        } else {
+            navigate("/teacher/new", {
+                state: { selections: normalizedSelections }
+            });
+        }
+    };
+
+    const handleStartSoloPractice = () => {
+        if (!canStartQuiz) return;
+        const normalizedSelections = getNormalizedSelections();
+
+        if (typeof onStartPractice === "function") {
+            onStartPractice(normalizedSelections);
+        } else {
+            navigate("/practice", {
+                state: { selections: normalizedSelections }
+            });
+        }
+    };
+
+    const languageSwitcher = (
+        <Segmented
+            size="small"
+            value={lang}
+            onChange={setLang}
+            options={[
+                { label: "EN", value: "en" },
+                { label: "БГ", value: "bg" }
+            ]}
+        />
+    );
+
+    return (
+        <div
+            style={{
+                display: "flex",
+                justifyContent: "center",
+                alignItems: "center",
+                minHeight: "100vh",
+                padding: 24,
+                background: "#f0f2f5"
+            }}
+        >
+            <Card style={{ width: "100%", maxWidth: 640 }}>
+                {loading ? (
+                    <div style={{ padding: 36, textAlign: "center" }}>
+                        <Spin size="large" />
+                        <div style={{ marginTop: 12 }}>
+                            <Text type="secondary">{t.loadingCourses}</Text>
+                        </div>
+                    </div>
+                ) : error ? (
+                    <Alert
+                        type="error"
+                        showIcon
+                        message={t.unableToLoadCourses}
+                        description={error}
+                    />
+                ) : (
+                    <Space direction="vertical" style={{ width: "100%" }} size="large">
+                        <div
+                            style={{
+                                display: "flex",
+                                justifyContent: "space-between",
+                                alignItems: "flex-start",
+                                gap: 12
+                            }}
+                        >
+                            <div>
+                                <Title level={3} style={{ margin: 0 }}>
+                                    {t.configurePartsTitle}
+                                </Title>
+                                <Text type="secondary" style={{ display: "block", marginTop: 4 }}>
+                                    {t.configurePartsSubtitle}
+                                </Text>
+                            </div>
+                            {languageSwitcher}
+                        </div>
+
+                        <div
+                            style={{
+                                display: "flex",
+                                justifyContent: "space-between",
+                                alignItems: "center",
+                                gap: 8
+                            }}
+                        >
+                            <Button onClick={handleAddMoreCourses}>
+                                {t.addMoreCourses}
+                            </Button>
+                            <Tag color={canStartQuiz ? "geekblue" : "default"}>
+                                {t.totalQuestions(totalEstimatedQuestions)}
+                            </Tag>
+                        </div>
+
+                        {selections.length === 0 ? (
+                            <Card size="small" style={{ background: "#fafafa" }}>
+                                <Text type="secondary">{t.noTopicsAddedYet}</Text>
+                            </Card>
+                        ) : (
+                            <Space direction="vertical" style={{ width: "100%" }} size="small">
+                                {selections.map((sel, idx) => {
+                                    const course = courses.find((c) => c.id === sel.courseId);
+                                    const maxQuestions = getTopicQuestionCount(
+                                        course,
+                                        sel.topicIndex
+                                    );
+                                    const chosenCount = getSelectedQuestionCount(
+                                        sel,
+                                        maxQuestions
+                                    );
+
+                                    return (
+                                        <Card
+                                            key={`${sel.courseId}-${sel.topicIndex}-${idx}`}
+                                            size="small"
+                                            style={{ background: "#fafafa" }}
+                                        >
+                                            <div
+                                                style={{
+                                                    display: "flex",
+                                                    justifyContent: "space-between",
+                                                    alignItems: "center",
+                                                    gap: 8
+                                                }}
+                                            >
+                                                <div>
+                                                    <Text strong>
+                                                        {formatSelectionLabel(course, sel)}
+                                                    </Text>
+                                                    <div>
+                                                        <Tag color="blue" style={{ marginTop: 4 }}>
+                                                            {t.questionCountLabel(chosenCount)}
+                                                        </Tag>
+                                                    </div>
+                                                </div>
+                                                <Button
+                                                    size="small"
+                                                    danger
+                                                    type="text"
+                                                    onClick={() => handleRemoveSelection(idx)}
+                                                >
+                                                    {t.remove}
+                                                </Button>
+                                            </div>
+
+                                            {maxQuestions > 1 && (
+                                                <div style={{ marginTop: 10 }}>
+                                                    <Text
+                                                        type="secondary"
+                                                        style={{
+                                                            display: "block",
+                                                            fontSize: 12,
+                                                            marginBottom: 2
+                                                        }}
+                                                    >
+                                                        {t.sliderHint(chosenCount, maxQuestions)}
+                                                    </Text>
+                                                    <Slider
+                                                        min={1}
+                                                        max={maxQuestions}
+                                                        value={chosenCount}
+                                                        onChange={(val) =>
+                                                            handleSelectionQuestionCountChange(
+                                                                idx,
+                                                                val
+                                                            )
+                                                        }
+                                                    />
+                                                </div>
+                                            )}
+                                        </Card>
+                                    );
+                                })}
+                            </Space>
+                        )}
+
+                        <Divider style={{ margin: "4px 0" }} />
+
+                        {/* Launch Actions */}
+                        <Space direction="vertical" style={{ width: "100%" }} size="middle">
+                            <div>
+                                <Button
+                                    type="primary"
+                                    block
+                                    size="large"
+                                    disabled={!canStartQuiz}
+                                    onClick={handleStartBigScreen}
+                                >
+                                    {t.startBigScreen}
+                                </Button>
+                                <Text
+                                    type="secondary"
+                                    style={{
+                                        display: "block",
+                                        fontSize: 12,
+                                        marginTop: 4
+                                    }}
+                                >
+                                    {t.startBigScreenHint}
+                                </Text>
+                            </div>
+
+                            <div>
+                                <Button
+                                    block
+                                    size="large"
+                                    disabled={!canStartQuiz}
+                                    onClick={handleStartSoloPractice}
+                                >
+                                    {t.startSoloPractice}
+                                </Button>
+                                <Text
+                                    type="secondary"
+                                    style={{
+                                        display: "block",
+                                        fontSize: 12,
+                                        marginTop: 4
+                                    }}
+                                >
+                                    {t.startSoloPracticeHint}
+                                </Text>
+                            </div>
+                        </Space>
+                    </Space>
+                )}
+            </Card>
+        </div>
+    );
+}

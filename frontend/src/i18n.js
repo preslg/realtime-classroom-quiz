@@ -11,7 +11,7 @@ export const TRANSLATIONS = {
         // CourseSelector
         buildQuiz: "Build Quiz",
         buildQuizSubtitle:
-            "Select a course first, then choose one or more topics to add to your session.",
+            "Select a course first, then choose one or more topics",
         loadingCourses: "Loading courses from server...",
         unableToLoadCourses: "Unable to Load Courses",
         noCoursesAvailable: "No Courses Available",
@@ -50,12 +50,43 @@ export const TRANSLATIONS = {
         waitingForRoom: "Waiting for room...",
         questionOf: (cur, total) => `Question ${cur} of ${total}`,
         correct: "Correct",
-        yourPick: "Your Pick",
+        yourPick: "Your Answer",
         waitingForNextQuestion: "Waiting for next question...",
         answerSubmittedHint:
             "Answer submitted! You can change it until answers are revealed.",
         selectAnswerPrompt: "Select an answer",
-        explanationLabel: "Explanation"
+        explanationLabel: "Explanation",
+        practiceModeBadge: "Solo Practice",
+        checkAnswer: "Check Answer",
+        nextQuestion: "Next Question",
+        finishPractice: "Finish Practice",
+        practiceCompleteTitle: "Practice Complete",
+        scoreSummary: (correct, total) => `You scored ${correct} out of ${total}`,
+        restartPractice: "Try Again",
+        backToCourses: "Choose Another Quiz",
+        loadingPracticeQuiz: "Preparing your practice quiz...",
+        unableToStartPractice: "Unable to start practice quiz",
+        startSoloPractice: "Start Solo Practice",
+        buildQuizSubtitle:
+            "Pick a course and topics to live-sync them below. Use each part's slider to set how many questions to pull (from 1 up to the topic's total), then launch a live room or practice solo.",
+        sliderHint: (chosen, max) =>
+            `Questions from this part: ${chosen} of ${max} available (slide to adjust)`,
+        startBigScreen: "Start Live Room",
+        startBigScreenHint:
+            "Opens the host/projector view with a room code so students can join and answer in real time.",
+        startSoloPractice: "Start Solo Practice",
+        startSoloPracticeHint:
+            "Take the quiz on your own at your pace with instant answer reveals and a final score.",
+        addTopic: "Add Topic",
+        addTopics: "Add Topics",
+        continueToSetup: "Continue to Quiz Setup",
+        backToCourses: "Back to Courses",
+        configurePartsTitle: "Review & Configure Quiz",
+        configurePartsSubtitle:
+            "Adjust how many questions each topic contributes using the sliders, remove topics you do not want, or go back to add more courses.",
+        selectedTopicsCount: (count) =>
+            count === 1 ? "1 topic selected" : `${count} topics selected`,
+        addMoreCourses: "Add More Courses",
     },
     bg: {
         langName: "БГ",
@@ -105,12 +136,44 @@ export const TRANSLATIONS = {
         waitingForRoom: "Изчакване на стая...",
         questionOf: (cur, total) => `Въпрос ${cur} от ${total}`,
         correct: "Вярно",
-        yourPick: "Вашият избор",
+        yourPick: "Вашият отговор",
         waitingForNextQuestion: "Изчакване на следващия въпрос...",
         answerSubmittedHint:
             "Отговорът е изпратен! Можете да го промените, докато отговорите не бъдат показани.",
         selectAnswerPrompt: "Изберете отговор",
-        explanationLabel: "Обяснение"
+        explanationLabel: "Обяснение",
+        practiceModeBadge: "Самостоятелна практика",
+        checkAnswer: "Провери отговора",
+        nextQuestion: "Следващ въпрос",
+        finishPractice: "Завърши теста",
+        practiceCompleteTitle: "Тестът е завършен",
+        scoreSummary: (correct, total) => `Резултат: ${correct} от ${total} верни`,
+        restartPractice: "Опитай отново",
+        backToCourses: "Избери друг тест",
+        loadingPracticeQuiz: "Подготвяне на теста...",
+        unableToStartPractice: "Неуспешно зареждане на теста",
+        startSoloPractice: "Започни самостоятелна практика",
+        buildQuizSubtitle:
+            "Изберете курс и теми.",
+        sliderHint: (chosen, max) =>
+            `Въпроси от тази част: ${chosen} от ${max} налични (плъзнете за промяна)`,
+        startBigScreen: "Стартирай стая на живо",
+        startBigScreenHint:
+            "Отваря екрана за водещ/проектор с код за стая, за да се включат учениците в реално време.",
+        startSoloPractice: "Започни самостоятелна практика",
+        startSoloPracticeHint:
+            "Решете теста самостоятелно със свое темпо с незабавна проверка и краен резултат.",
+        addTopic: "Добави тема",
+        addTopics: "Добави теми",
+        continueToSetup: "Продължи към настройка",
+        backToCourses: "Назад към курсовете",
+        configurePartsTitle: "Преглед и настройка на теста",
+        configurePartsSubtitle:
+            "Задайте броя въпроси за всяка тема чрез плъзгачите, премахнете ненужни теми или се върнете, за да добавите още курсове.",
+        selectedTopicsCount: (count) =>
+            count === 1 ? "Избрана е 1 тема" : `Избрани са ${count} теми`,
+        addMoreCourses: "Добави още курсове",
+
     }
 };
 
