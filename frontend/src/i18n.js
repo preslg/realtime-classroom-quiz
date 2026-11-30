@@ -179,10 +179,24 @@ export const TRANSLATIONS = {
 
 export function getSavedLang() {
     try {
-        const saved = localStorage.getItem(STORAGE_KEY);
-        return saved === "bg" ? "bg" : "en";
-    } catch {
-        return "bg"; // Default to Bulgarian if storage is unavailable
+        // Read the previously saved language from localStorage
+        const savedLang = localStorage.getItem(STORAGE_KEY);
+
+        // Respect the user's saved language preference
+        if (savedLang === "en") {
+            return "en";
+        }
+
+        if (savedLang === "bg") {
+            return "bg";
+        }
+
+        // No valid language is saved, so default to Bulgarian
+        return "bg";
+    } catch (error) {
+        // localStorage may be unavailable or blocked.
+        // Fall back to Bulgarian in that case as well.
+        return "bg";
     }
 }
 
