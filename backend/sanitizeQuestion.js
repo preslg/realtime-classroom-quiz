@@ -1,4 +1,4 @@
-function buildStudentQuestion(question, isRevealed) {
+export function buildStudentQuestion(question, isRevealed) {
     if (!question) return null;
 
     const sanitizedOptions = (question.options || []).map((opt) => {
@@ -25,5 +25,3 @@ function buildStudentQuestion(question, isRevealed) {
         options: sanitizedOptions
     };
 }
-
-module.exports = { buildStudentQuestion };

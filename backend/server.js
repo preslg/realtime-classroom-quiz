@@ -1,14 +1,100 @@
-const express = require("express");
-const http = require("http");
-const cors = require("cors");
-const { Server } = require("socket.io");
-const { buildStudentQuestion } = require("./sanitizeQuestion");
-const { getCoursesCatalog, generateQuizFromSelections } = require("./coursesData");
+import "dotenv/config";
+import express from "express";
+import http from "http";
+import cors from "cors";
+import { Server } from "socket.io";
+import { connectDB } from "./src/db.js";
+import { Course } from "./src/models/Course.js";
+import { buildStudentQuestion } from "./sanitizeQuestion.js";
 
 const PORT = process.env.PORT || 4000;
 const CORS_ORIGIN = process.env.CORS_ORIGIN || "*";
 const ROOM_IDLE_TTL_MS = Number(process.env.ROOM_IDLE_TTL_MS) || 2 * 60 * 60 * 1000; // 2 hours
 const ROOM_CLEANUP_INTERVAL_MS = Number(process.env.ROOM_CLEANUP_INTERVAL_MS) || 5 * 60 * 1000; // 5 minutes
+
+async function getCoursesCatalog() {
+    const docs = await Course.find(
+        {},
+        "slug title subject topics.title topics.questions._id"
+    ).lean();
+
+    return docs.map((doc) => ({
+        id: doc.slug,
+        title: doc.title,
+        subject: doc.subject,
+        topics: (doc.topics || []).map((topic, idx) => ({
+            id: topic._id ? topic._id.toString() : String(idx),
+            title: topic.title,
+            questionCount: Array.isArray(topic.questions) ? topic.questions.length : 0
+        }))
+    }));
+}
+
+async function generateQuizFromSelections(selections = [], { randomize = true } = {}) {
+    if (!Array.isArray(selections) || selections.length === 0) {
+        return { title: "", subject: "", questions: [] };
+    }
+
+    const courseIds = [...new Set(selections.map((s) => s.courseId).filter(Boolean))];
+    const courseDocs = await Course.find({ slug: { $in: courseIds } }).lean();
+    const courseMap = new Map(courseDocs.map((c) => [c.slug, c]));
+
+    const assembled = [];
+
+    for (const sel of selections) {
+        const course = courseMap.get(sel.courseId);
+        if (!course || !Array.isArray(course.topics)) continue;
+
+        const topicIndex = Number(sel.topicIndex);
+        if (!Number.isInteger(topicIndex) || topicIndex < 0 || topicIndex >= course.topics.length) {
+            continue;
+        }
+
+        const topic = course.topics[topicIndex];
+        if (!topic || !Array.isArray(topic.questions) || topic.questions.length === 0) {
+            continue;
+        }
+
+        const pool = [...topic.questions];
+        if (randomize) {
+            for (let i = pool.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [pool[i], pool[j]] = [pool[j], pool[i]];
+            }
+        }
+
+        const requestedCount = Number(sel.questionCount);
+        const count =
+            Number.isFinite(requestedCount) && requestedCount > 0
+                ? Math.max(1, Math.min(Math.floor(requestedCount), pool.length))
+                : pool.length;
+
+        const picked = pool.slice(0, count).map((q, qIdx) => ({
+            id: q._id ? q._id.toString() : `q_${topicIndex}_${qIdx}`,
+            courseId: course.slug,
+            courseTitle: course.title,
+            subject: course.subject,
+            topicTitle: topic.title,
+            question: q.question,
+            options: q.options
+        }));
+
+        assembled.push(...picked);
+    }
+
+    if (assembled.length === 0) {
+        return { title: "", subject: "", questions: [] };
+    }
+
+    const uniqueCourses = [...new Set(assembled.map((q) => q.courseTitle).filter(Boolean))];
+    const uniqueSubjects = [...new Set(assembled.map((q) => q.subject).filter(Boolean))];
+
+    return {
+        title: uniqueCourses.length === 1 ? uniqueCourses[0] : "Multi-Course Quiz",
+        subject: uniqueSubjects.join(", "),
+        questions: assembled
+    };
+}
 
 const app = express();
 app.use(cors({ origin: CORS_ORIGIN }));
@@ -18,35 +104,46 @@ app.get("/health", (req, res) => {
     res.json({ status: "ok", activeRooms: rooms.size });
 });
 
-app.get("/api/courses", (req, res) => {
-    res.json({ courses: getCoursesCatalog() });
+app.get("/api/courses", async (req, res) => {
+    try {
+        const courses = await getCoursesCatalog();
+        return res.json({ courses });
+    } catch (err) {
+        console.error("Error fetching courses:", err);
+        return res.status(500).json({ error: "Failed to load courses" });
+    }
 });
 
-app.post("/api/solo-quiz", (req, res) => {
-    const { selections, randomize = true } = req.body || {};
+app.post("/api/solo-quiz", async (req, res) => {
+    try {
+        const { selections, randomize = true } = req.body || {};
 
-    if (!Array.isArray(selections) || selections.length === 0) {
-        return res.status(400).json({
-            error: "Course selections are required to generate a practice quiz"
+        if (!Array.isArray(selections) || selections.length === 0) {
+            return res.status(400).json({
+                error: "Course selections are required to generate a practice quiz"
+            });
+        }
+
+        const generatedQuiz = await generateQuizFromSelections(selections, {
+            randomize: Boolean(randomize)
         });
-    }
 
-    const generatedQuiz = generateQuizFromSelections(selections, {
-        randomize: Boolean(randomize)
-    });
+        if (!generatedQuiz.questions || generatedQuiz.questions.length === 0) {
+            return res.status(404).json({
+                error: "No questions generated for the selected courses"
+            });
+        }
 
-    if (!generatedQuiz.questions || generatedQuiz.questions.length === 0) {
-        return res.status(404).json({
-            error: "No questions generated for the selected courses"
+        return res.json({
+            title: generatedQuiz.title,
+            subject: generatedQuiz.subject,
+            totalQuestions: generatedQuiz.questions.length,
+            questions: generatedQuiz.questions
         });
+    } catch (err) {
+        console.error("Error generating solo quiz:", err);
+        return res.status(500).json({ error: "Failed to generate practice quiz" });
     }
-
-    return res.json({
-        title: generatedQuiz.title,
-        subject: generatedQuiz.subject,
-        totalQuestions: generatedQuiz.questions.length,
-        questions: generatedQuiz.questions
-    });
 });
 
 const server = http.createServer(app);
@@ -58,21 +155,21 @@ const io = new Server(server, {
 });
 
 /**
- * In-memory store of active quiz rooms:
- * roomId -> {
- *   roomId,
- *   teacherSocketId,
- *   title,
- *   subject,
- *   questions,
- *   totalQuestions,
- *   currentQuestionIndex,
- *   isRevealed,
- *   currentStudentQuestion,
- *   lastActiveAt,
- *   students: { [studentId]: { socketId } },
- *   answers: { [questionIndex]: { [studentId]: { selectedOptionId, timestamp } } }
- * }
+- In-memory store of active quiz rooms:
+- roomId -> {
+-   roomId,
+-   teacherSocketId,
+-   title,
+-   subject,
+-   questions,
+-   totalQuestions,
+-   currentQuestionIndex,
+-   isRevealed,
+-   currentStudentQuestion,
+-   lastActiveAt,
+-   students: { [studentId]: { socketId } },
+-   answers: { [questionIndex]: { [studentId]: { selectedOptionId, timestamp } } }
+- }
  */
 const rooms = new Map();
 
@@ -212,8 +309,6 @@ if (typeof cleanupTimer.unref === "function") {
     cleanupTimer.unref();
 }
 
-
-
 app.get("/api/rooms/:roomId", (req, res) => {
     const room = rooms.get(req.params.roomId);
     if (!room) {
@@ -232,61 +327,72 @@ app.get("/api/rooms/:roomId", (req, res) => {
 
 io.on("connection", (socket) => {
     // Teacher creates a new room or reconnects to an existing one
-    socket.on("teacher:initRoom", ({ roomId, selections }, callback) => {
-        let targetRoomId = roomId;
-        let room = targetRoomId ? rooms.get(targetRoomId) : null;
+    socket.on("teacher:initRoom", async ({ roomId, selections }, callback) => {
+        try {
+            let targetRoomId = roomId;
+            let room = targetRoomId ? rooms.get(targetRoomId) : null;
 
-        if (!room) {
-            if (!Array.isArray(selections) || selections.length === 0) {
-                if (typeof callback === "function") {
-                    callback({ ok: false, error: "Course selections are required to create a room" });
+            if (!room) {
+                if (!Array.isArray(selections) || selections.length === 0) {
+                    if (typeof callback === "function") {
+                        callback({
+                            ok: false,
+                            error: "Course selections are required to create a room"
+                        });
+                    }
+                    return;
                 }
-                return;
+
+                const generatedQuiz = await generateQuizFromSelections(selections);
+                if (!generatedQuiz.questions || generatedQuiz.questions.length === 0) {
+                    if (typeof callback === "function") {
+                        callback({
+                            ok: false,
+                            error: "No questions generated for the selected courses"
+                        });
+                    }
+                    return;
+                }
+
+                targetRoomId = targetRoomId || generateUniqueRoomId();
+                const firstQuestion = generatedQuiz.questions[0];
+
+                room = {
+                    roomId: targetRoomId,
+                    teacherSocketId: socket.id,
+                    title: generatedQuiz.title,
+                    subject: generatedQuiz.subject,
+                    questions: generatedQuiz.questions,
+                    totalQuestions: generatedQuiz.questions.length,
+                    currentQuestionIndex: 0,
+                    isRevealed: false,
+                    currentStudentQuestion: buildStudentQuestion(firstQuestion, false),
+                    lastActiveAt: Date.now(),
+                    students: {},
+                    answers: {}
+                };
+                rooms.set(targetRoomId, room);
+            } else {
+                room.teacherSocketId = socket.id;
+                room.lastActiveAt = Date.now();
             }
 
-            // console.log(selections);
+            socket.join(targetRoomId);
+            const teacherState = getTeacherInitialState(room);
+            socket.emit("teacher:state", teacherState);
 
-            const generatedQuiz = generateQuizFromSelections(selections);
-            if (!generatedQuiz.questions || generatedQuiz.questions.length === 0) {
-                if (typeof callback === "function") {
-                    callback({ ok: false, error: "No questions generated for the selected courses" });
-                }
-                return;
+            if (typeof callback === "function") {
+                callback({
+                    ok: true,
+                    roomId: targetRoomId,
+                    state: teacherState
+                });
             }
-
-            targetRoomId = targetRoomId || generateUniqueRoomId();
-            const firstQuestion = generatedQuiz.questions[0];
-
-            room = {
-                roomId: targetRoomId,
-                teacherSocketId: socket.id,
-                title: generatedQuiz.title,
-                subject: generatedQuiz.subject,
-                questions: generatedQuiz.questions,
-                totalQuestions: generatedQuiz.questions.length,
-                currentQuestionIndex: 0,
-                isRevealed: false,
-                currentStudentQuestion: buildStudentQuestion(firstQuestion, false),
-                lastActiveAt: Date.now(),
-                students: {},
-                answers: {}
-            };
-            rooms.set(targetRoomId, room);
-        } else {
-            room.teacherSocketId = socket.id;
-            room.lastActiveAt = Date.now();
-        }
-
-        socket.join(targetRoomId);
-        const teacherState = getTeacherInitialState(room);
-        socket.emit("teacher:state", teacherState);
-
-        if (typeof callback === "function") {
-            callback({
-                ok: true,
-                roomId: targetRoomId,
-                state: teacherState
-            });
+        } catch (err) {
+            console.error("Error initializing room:", err);
+            if (typeof callback === "function") {
+                callback({ ok: false, error: "Failed to initialize quiz room" });
+            }
         }
     });
 
@@ -472,6 +578,14 @@ io.on("connection", (socket) => {
     });
 });
 
-server.listen(PORT, () => {
-    console.log(`Classroom Quiz Socket.io server running on http://localhost:${PORT}`);
+async function startServer() {
+    await connectDB();
+    server.listen(PORT, () => {
+        console.log(`Classroom Quiz Socket.io server running on port ${PORT}`);
+    });
+}
+
+startServer().catch((err) => {
+    console.error("Failed to start server:", err);
+    process.exit(1);
 });
