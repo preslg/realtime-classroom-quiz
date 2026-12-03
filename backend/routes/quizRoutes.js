@@ -53,6 +53,7 @@ export function createQuizRouter({ getRoom, getActiveRoomCount, getStudentCount 
         }
     });
 
+    // Optional HTTP room lookup (currently unused by the frontend; useful for debugging or pre-join room validation)
     router.get("/api/rooms/:roomId", (req, res) => {
         const room = typeof getRoom === "function" ? getRoom(req.params.roomId) : null;
         if (!room) {
