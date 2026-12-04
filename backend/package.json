@@ -1,13 +1,13 @@
 {
     "name": "classroom-quiz-backend",
-    
     "version": "1.0.0",
     "type": "module",
     "description": "Node.js + Express + Socket.io backend for Classroom Quiz App",
     "main": "server.js",
     "scripts": {
         "start": "node server.js",
-        "seed": "node src/seed.js",
+        "seed": "node data/seed.js",
+        "seed-reset": "node data/seed.js --reset",
         "dev": "node --watch server.js"
     },
     "dependencies": {

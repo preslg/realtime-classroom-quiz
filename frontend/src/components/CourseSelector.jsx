@@ -1,11 +1,10 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
     Alert,
     Button,
     Card,
     Modal,
-    Segmented,
     Select,
     Space,
     Spin,
@@ -15,6 +14,7 @@ import {
 import { useLanguage } from "../App";
 import { TRANSLATIONS } from "../i18n";
 import { useQuizSelections } from "../context/QuizSelectionsContext";
+import { useUserProfile } from "../context/UserProfileContext";
 
 const { Title, Text } = Typography;
 
@@ -33,9 +33,10 @@ function getTopicQuestionCount(course, topicIndex) {
 
 export default function CourseSelector({ onProceedToSetup }) {
     const navigate = useNavigate();
-    const { lang, setLang } = useLanguage();
+    const { lang } = useLanguage();
     const t = TRANSLATIONS[lang];
     const { selections: addedSelections, addTopicSelections } = useQuizSelections();
+    const { userId, loading: profileLoading } = useUserProfile();
 
     const [courses, setCourses] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -45,38 +46,45 @@ export default function CourseSelector({ onProceedToSetup }) {
     const [stagedTopicIndices, setStagedTopicIndices] = useState([]);
     const [isTopicModalOpen, setIsTopicModalOpen] = useState(false);
 
-    useEffect(() => {
-        let active = true;
+    const loadCatalog = useCallback(async (signal) => {
+        setLoading(true);
+        setError(null);
+        try {
+            const url = new URL(`${API_BASE}/api/courses`);
+            if (userId) {
+                url.searchParams.set("userId", userId);
+            }
 
-        async function loadCatalog() {
-            setLoading(true);
-            setError(null);
-            try {
-                const res = await fetch(`${API_BASE}/api/courses`);
-                if (!res.ok) {
-                    throw new Error(`Failed to load courses (${res.status})`);
-                }
-                const data = await res.json();
-                const list = Array.isArray(data.courses) ? data.courses : [];
-                if (active) {
-                    setCourses(list);
-                }
-            } catch (err) {
-                if (active) {
-                    setError(err.message || "Could not load courses from server.");
-                }
-            } finally {
-                if (active) {
-                    setLoading(false);
-                }
+            const res = await fetch(url.toString(), { signal });
+            if (!res.ok) {
+                throw new Error(`Failed to load courses (${res.status})`);
+            }
+            const data = await res.json();
+            const list = Array.isArray(data.courses) ? data.courses : [];
+            if (!signal?.aborted) {
+                setCourses(list);
+            }
+        } catch (err) {
+            if (err?.name === "AbortError") return;
+            if (!signal?.aborted) {
+                setError(err.message || "Could not load courses from server.");
+            }
+        } finally {
+            if (!signal?.aborted) {
+                setLoading(false);
             }
         }
+    }, [userId]);
 
-        loadCatalog();
+    useEffect(() => {
+        if (profileLoading) return;
+
+        const controller = new AbortController();
+        loadCatalog(controller.signal);
         return () => {
-            active = false;
+            controller.abort();
         };
-    }, []);
+    }, [profileLoading, loadCatalog]);
 
     const currentCourse = useMemo(
         () => courses.find((course) => course.id === currentCourseId) || null,
@@ -101,6 +109,49 @@ export default function CourseSelector({ onProceedToSetup }) {
     const isAllStaged =
         allTopicIndices.length > 0 &&
         allTopicIndices.every((idx) => stagedTopicSet.has(idx));
+
+    const courseOptions = useMemo(() => {
+        return courses.map((course) => {
+            const isOwner = Boolean(course.isCustom && userId && course.createdBy === userId);
+            const isSharedPublic = Boolean(course.isCustom && !isOwner && course.isPublic);
+
+            let badge = null;
+            if (isOwner) {
+                badge = (
+                    <Tag color="purple" style={{ marginInlineStart: 8, marginInlineEnd: 0 }}>
+                        {lang === "bg" ? "Мой курс" : "My Course"}
+                    </Tag>
+                );
+            } else if (isSharedPublic) {
+                badge = (
+                    <Tag color="cyan" style={{ marginInlineStart: 8, marginInlineEnd: 0 }}>
+                        {lang === "bg" ? "Публичен" : "Public"}
+                    </Tag>
+                );
+            }
+
+            return {
+                value: course.id,
+                label: `${course.title} (${course.subject})`,
+                searchText: `${course.title} ${course.subject} ${course.creatorName || ""}`,
+                renderLabel: (
+                    <div
+                        style={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            alignItems: "center",
+                            gap: 8
+                        }}
+                    >
+                        <span>
+                            {course.title} <Text type="secondary">({course.subject})</Text>
+                        </span>
+                        {badge}
+                    </div>
+                )
+            };
+        });
+    }, [courses, userId, lang]);
 
     const handleCourseChange = (courseId) => {
         setCurrentCourseId(courseId);
@@ -161,31 +212,18 @@ export default function CourseSelector({ onProceedToSetup }) {
 
     const cancelLabel = t.cancel || (lang === "bg" ? "Отказ" : "Cancel");
 
-    const languageSwitcher = (
-        <Segmented
-            size="small"
-            value={lang}
-            onChange={setLang}
-            options={[
-                { label: "EN", value: "en" },
-                { label: "БГ", value: "bg" }
-            ]}
-        />
-    );
-
     return (
         <div
             style={{
                 display: "flex",
                 justifyContent: "center",
                 alignItems: "center",
-                minHeight: "100vh",
-                padding: 24,
-                background: "#f0f2f5"
+                flex: 1,
+                padding: 24
             }}
         >
             <Card style={{ width: "100%", maxWidth: 640 }}>
-                {loading ? (
+                {loading || profileLoading ? (
                     <div style={{ padding: 36, textAlign: "center" }}>
                         <Spin size="large" />
                         <div style={{ marginTop: 12 }}>
@@ -208,23 +246,13 @@ export default function CourseSelector({ onProceedToSetup }) {
                     />
                 ) : (
                     <Space direction="vertical" style={{ width: "100%" }} size="large">
-                        <div
-                            style={{
-                                display: "flex",
-                                justifyContent: "space-between",
-                                alignItems: "flex-start",
-                                gap: 12
-                            }}
-                        >
-                            <div>
-                                <Title level={3} style={{ margin: 0 }}>
-                                    {t.buildQuiz}
-                                </Title>
-                                <Text type="secondary" style={{ display: "block", marginTop: 4 }}>
-                                    {t.buildQuizSubtitle}
-                                </Text>
-                            </div>
-                            {languageSwitcher}
+                        <div>
+                            <Title level={3} style={{ margin: 0 }}>
+                                {t.buildQuiz}
+                            </Title>
+                            <Text type="secondary" style={{ display: "block", marginTop: 4 }}>
+                                {t.buildQuizSubtitle}
+                            </Text>
                         </div>
 
                         {/* Course Selector */}
@@ -236,14 +264,19 @@ export default function CourseSelector({ onProceedToSetup }) {
                                 size="large"
                                 showSearch
                                 allowClear
-                                optionFilterProp="label"
+                                filterOption={(input, option) =>
+                                    (option?.searchText || option?.label || "")
+                                        .toLowerCase()
+                                        .includes(input.toLowerCase())
+                                }
                                 placeholder={t.chooseCoursePlaceholder}
                                 value={currentCourseId}
                                 onChange={handleCourseChange}
                                 style={{ width: "100%" }}
-                                options={courses.map((course) => ({
-                                    value: course.id,
-                                    label: `${course.title} (${course.subject})`
+                                options={courseOptions.map((opt) => ({
+                                    value: opt.value,
+                                    label: opt.renderLabel,
+                                    searchText: opt.searchText
                                 }))}
                             />
                         </div>

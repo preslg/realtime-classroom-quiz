@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState } from "react";
 import {
     BrowserRouter,
     Navigate,
+    Outlet,
     Route,
     Routes,
     useLocation,
@@ -19,11 +20,12 @@ import QuizSetupScreen from "./components/QuizSetupScreen";
 import TeacherScreen from "./components/TeacherScreen";
 import StudentScreen from "./components/StudentScreen";
 import PracticeScreen from "./components/PracticeScreen";
+import TopHeader from "./components/TopHeader";
 import { QuizSelectionsProvider } from "./context/QuizSelectionsContext";
-
+import { UserProfileProvider } from "./context/UserProfileContext";
 
 const LanguageContext = createContext({
-    lang: "bg",// Default to Bulgarian 
+    lang: "bg", // Default to Bulgarian
     setLang: () => { }
 });
 
@@ -67,22 +69,48 @@ function StudentRoute() {
     return <StudentScreen roomId={roomId} />;
 }
 
+function AppLayout() {
+    const { pathname } = useLocation();
+    const hideHeader =
+        pathname.startsWith("/teacher") || pathname.startsWith("/student");
+
+    return (
+        <div
+            style={{
+                minHeight: "100vh",
+                display: "flex",
+                flexDirection: "column",
+                background: "#f0f2f5"
+            }}
+        >
+            {!hideHeader && <TopHeader />}
+            <main style={{ flex: 1, display: "flex", flexDirection: "column" }}>
+                <Outlet />
+            </main>
+        </div>
+    );
+}
+
 export default function App() {
     return (
-        <QuizSelectionsProvider>
-            <LanguageProvider>
-                <BrowserRouter>
-                    <Routes>
-                        <Route path="/" element={<CourseSelector />} />
-                        <Route path="/setup" element={<QuizSetupScreen />} />
-                        <Route path="/teacher/:roomId" element={<TeacherRoute />} />
-                        <Route path="/student" element={<StudentRoute />} />
-                        <Route path="/student/:roomId" element={<StudentRoute />} />
-                        <Route path="*" element={<Navigate to="/" replace />} />
-                        <Route path="/practice" element={<PracticeScreen />} />
-                    </Routes>
-                </BrowserRouter>
-            </LanguageProvider>
-        </QuizSelectionsProvider>
+        <UserProfileProvider>
+            <QuizSelectionsProvider>
+                <LanguageProvider>
+                    <BrowserRouter>
+                        <Routes>
+                            <Route element={<AppLayout />}>
+                                <Route path="/" element={<CourseSelector />} />
+                                <Route path="/setup" element={<QuizSetupScreen />} />
+                                <Route path="/teacher/:roomId" element={<TeacherRoute />} />
+                                <Route path="/student" element={<StudentRoute />} />
+                                <Route path="/student/:roomId" element={<StudentRoute />} />
+                                <Route path="/practice" element={<PracticeScreen />} />
+                                <Route path="*" element={<Navigate to="/" replace />} />
+                            </Route>
+                        </Routes>
+                    </BrowserRouter>
+                </LanguageProvider>
+            </QuizSelectionsProvider>
+        </UserProfileProvider>
     );
 }

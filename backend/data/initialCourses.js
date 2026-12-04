@@ -1,4 +1,42 @@
-const COURSES = [
+// const INITIAL_COURSES = [
+//     {
+//         slug: "web-dev-101",
+//         title: "Web Development Fundamentals",
+//         subject: "Computer Science",
+//         topics: [
+//             {
+//                 title: "HTML & Semantic Markup",
+//                 questions: [
+//                     {
+//                         question: "Which HTML element represents the dominant content of a document?",
+//                         options: [
+//                             {
+//                                 id: "a",
+//                                 text: "<main>",
+//                                 isCorrect: true,
+//                                 explanation: "<main> wraps the primary unique content of the page."
+//                             },
+//                             {
+//                                 id: "b",
+//                                 text: "<section>",
+//                                 isCorrect: false,
+//                                 explanation: "<section> groups thematic content, not necessarily the primary body."
+//                             },
+//                             {
+//                                 id: "c",
+//                                 text: "<article>",
+//                                 isCorrect: false,
+//                                 explanation: "<article> is for self-contained compositions."
+//                             }
+//                         ]
+//                     }
+//                 ]
+//             }
+//         ]
+//     }
+// ];
+
+const INITIAL_COURSES = [
     {
         id: "choveshki-mozak",
         title: "Човешкия Мозък",
@@ -4393,186 +4431,4 @@ const COURSES = [
     }
 ];
 
-function getCoursesCatalog() {
-    return COURSES.map((course) => ({
-        id: course.id,
-        title: course.title,
-        subject: course.subject,
-        topics: (course.topics || []).map((topic) => ({
-            id: topic.id,
-            title: topic.title,
-            questionCount: (topic.questions || []).length
-        }))
-    }));
-}
-
-function normalizeSelectionTokens(selections = []) {
-    const tokens = new Set();
-
-    for (const sel of selections) {
-        if (!sel) continue;
-        if (typeof sel === "string") {
-            tokens.add(sel.trim());
-        } else if (typeof sel === "object") {
-            if (sel.topicId) tokens.add(String(sel.topicId).trim());
-            if (sel.courseId && sel.topicId) {
-                tokens.add(`${String(sel.courseId).trim()}:${String(sel.topicId).trim()}`);
-            }
-            if (!sel.topicId && sel.courseId) {
-                tokens.add(String(sel.courseId).trim());
-            }
-        }
-    }
-
-    return tokens;
-}
-
-function shuffleArray(items) {
-    const copy = [...items];
-    for (let i = copy.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [copy[i], copy[j]] = [copy[j], copy[i]];
-    }
-    return copy;
-}
-
-function resolveRequestedCount(requested, availableCount) {
-    if (requested == null) return availableCount;
-    const num = Number(requested);
-    if (!Number.isFinite(num)) return availableCount;
-    return Math.max(1, Math.min(Math.floor(num), availableCount));
-}
-
-function getSelectionCountForTopic(selections, tokens, course, topic, topicIndex) {
-    const compositeKey = `${course.id}:${topic.id}`;
-    const matchedSelection = Array.isArray(selections)
-        ? selections.find((sel) => {
-            if (!sel || typeof sel !== "object") return false;
-            if (sel.courseId === course.id && Number(sel.topicIndex) === topicIndex) {
-                return true;
-            }
-            if (sel.courseId === course.id && sel.topicId === topic.id) {
-                return true;
-            }
-            return false;
-        })
-        : null;
-
-    if (matchedSelection && matchedSelection.questionCount != null) {
-        return matchedSelection.questionCount;
-    }
-
-    const courseMatched = tokens.has(course.id);
-    if (
-        courseMatched ||
-        tokens.has(topic.id) ||
-        tokens.has(compositeKey) ||
-        tokens.has(String(topicIndex))
-    ) {
-        return undefined; // Default to full topic length
-    }
-
-    return null; // Not matched
-}
-
-function generateQuizFromSelections(selections = [], options = {}) {
-    const { randomize = false } = options;
-    const matchedQuestions = [];
-    const matchedCourseTitles = new Set();
-    const matchedSubjects = new Set();
-    const seenQuestionIds = new Set();
-
-    if (!Array.isArray(selections)) {
-        return { title: "Classroom Quiz", subject: "General", questions: [] };
-    }
-
-    for (const sel of selections) {
-        if (!sel) continue;
-
-        // Support legacy string tokens as well as selection objects
-        const isStringToken = typeof sel === "string";
-        const courseId = isStringToken ? sel.split(":")[0] : sel.courseId;
-        const course = COURSES.find((c) => c.id === courseId);
-        if (!course) continue;
-
-        const topics = course.topics || [];
-        let targetTopics = [];
-
-        if (isStringToken) {
-            const [, rawTopicId] = sel.split(":");
-            targetTopics = rawTopicId
-                ? topics.filter((t) => t.id === rawTopicId)
-                : topics;
-        } else if (sel.topicIndex != null && Number.isInteger(Number(sel.topicIndex))) {
-            const topic = topics[Number(sel.topicIndex)];
-            if (topic) targetTopics = [topic];
-        } else if (sel.topicId != null) {
-            const topic = topics.find((t) => t.id === sel.topicId);
-            if (topic) targetTopics = [topic];
-        } else {
-            // Only include all topics if no specific topicIndex or topicId was given
-            targetTopics = topics;
-        }
-
-        for (const topic of targetTopics) {
-            const topicQuestions = topic.questions || [];
-            if (topicQuestions.length === 0) continue;
-
-            const limit = resolveRequestedCount(
-                isStringToken ? undefined : sel.questionCount,
-                topicQuestions.length
-            );
-
-            matchedCourseTitles.add(course.title);
-            if (course.subject) matchedSubjects.add(course.subject);
-
-            const pool = randomize ? shuffleArray(topicQuestions) : topicQuestions;
-            let addedForTopic = 0;
-
-            for (const q of pool) {
-                if (addedForTopic >= limit) break;
-                if (seenQuestionIds.has(q.id)) continue;
-
-                seenQuestionIds.add(q.id);
-                addedForTopic += 1;
-
-                matchedQuestions.push({
-                    ...q,
-                    courseId: course.id,
-                    courseTitle: course.title,
-                    topicId: topic.id,
-                    topicTitle: topic.title,
-                    options: (q.options || []).map((opt) => ({ ...opt }))
-                });
-            }
-        }
-    }
-
-    const courseList = Array.from(matchedCourseTitles);
-    const title =
-        courseList.length === 1
-            ? `${courseList[0]} Quiz`
-            : courseList.length > 1
-                ? `${courseList.join(" & ")} Quiz`
-                : "Classroom Quiz";
-
-    const subjectList = Array.from(matchedSubjects);
-    const subject =
-        subjectList.length === 1
-            ? subjectList[0]
-            : subjectList.length > 1
-                ? subjectList.join(", ")
-                : "General";
-
-    return {
-        title,
-        subject,
-        questions: matchedQuestions
-    };
-}
-
-module.exports = {
-    COURSES,
-    getCoursesCatalog,
-    generateQuizFromSelections
-};
+export default INITIAL_COURSES;

@@ -1,4 +1,3 @@
-
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -7,7 +6,6 @@ import {
     Card,
     Divider,
     Modal,
-    Segmented,
     Slider,
     Space,
     Spin,
@@ -17,6 +15,7 @@ import {
 import { useLanguage } from "../App";
 import { TRANSLATIONS } from "../i18n";
 import { useQuizSelections } from "../context/QuizSelectionsContext";
+import { useUserProfile } from "../context/UserProfileContext";
 
 const { Title, Text } = Typography;
 
@@ -60,8 +59,9 @@ function formatSelectionLabel(course, selection) {
 
 export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
     const navigate = useNavigate();
-    const { lang, setLang } = useLanguage();
+    const { lang } = useLanguage();
     const t = TRANSLATIONS[lang];
+    const { userId, loading: profileLoading } = useUserProfile();
 
     const {
         selections,
@@ -75,6 +75,8 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
     const [startModalOpen, setStartModalOpen] = useState(false);
 
     useEffect(() => {
+        if (profileLoading) return;
+
         let active = true;
 
         async function loadCatalog() {
@@ -82,7 +84,12 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
             setError(null);
 
             try {
-                const res = await fetch(`${API_BASE}/api/courses`);
+                const url = new URL(`${API_BASE}/api/courses`);
+                if (userId) {
+                    url.searchParams.set("userId", userId);
+                }
+
+                const res = await fetch(url.toString());
 
                 if (!res.ok) {
                     throw new Error(`Failed to load courses (${res.status})`);
@@ -112,7 +119,7 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
         return () => {
             active = false;
         };
-    }, []);
+    }, [userId, profileLoading]);
 
     const totalEstimatedQuestions = useMemo(() => {
         return selections.reduce((sum, sel) => {
@@ -206,31 +213,18 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
         }
     };
 
-    const languageSwitcher = (
-        <Segmented
-            size="small"
-            value={lang}
-            onChange={setLang}
-            options={[
-                { label: "EN", value: "en" },
-                { label: "БГ", value: "bg" }
-            ]}
-        />
-    );
-
     return (
         <div
             style={{
                 display: "flex",
                 justifyContent: "center",
                 alignItems: "center",
-                minHeight: "100vh",
-                padding: 24,
-                background: "#f0f2f5"
+                flex: 1,
+                padding: 24
             }}
         >
             <Card style={{ width: "100%", maxWidth: 640 }}>
-                {loading ? (
+                {loading || profileLoading ? (
                     <div style={{ padding: 36, textAlign: "center" }}>
                         <Spin size="large" />
 
@@ -254,31 +248,20 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
                         size="large"
                     >
                         {/* Header */}
-                        <div
-                            style={{
-                                display: "flex",
-                                justifyContent: "space-between",
-                                alignItems: "flex-start",
-                                gap: 12
-                            }}
-                        >
-                            <div>
-                                <Title level={3} style={{ margin: 0 }}>
-                                    {t.configurePartsTitle}
-                                </Title>
+                        <div>
+                            <Title level={3} style={{ margin: 0 }}>
+                                {t.configurePartsTitle}
+                            </Title>
 
-                                <Text
-                                    type="secondary"
-                                    style={{
-                                        display: "block",
-                                        marginTop: 4
-                                    }}
-                                >
-                                    {t.configurePartsSubtitle}
-                                </Text>
-                            </div>
-
-                            {languageSwitcher}
+                            <Text
+                                type="secondary"
+                                style={{
+                                    display: "block",
+                                    marginTop: 4
+                                }}
+                            >
+                                {t.configurePartsSubtitle}
+                            </Text>
                         </div>
 
                         {/* Add courses and total questions */}
@@ -432,29 +415,31 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
                     type="secondary"
                     style={{
                         display: "block",
-                        marginBottom: 24
+                        marginBottom: 16
                     }}
                 >
                     {t.startTestModalDescription}
                 </Text>
 
-                <Space
-                    direction="vertical"
-                    size="large"
-                    style={{ width: "100%" }}
-                >
-                    {/* Create a Room */}
-                    <div style={{ width: "100%" }}>
+                <Space direction="vertical" style={{ width: "100%" }} size="middle">
+                    <div
+                        style={{
+                            padding: 12,
+                            borderRadius: 8,
+                            border: "1px solid #d9d9d9",
+                            background: "#fafafa"
+                        }}
+                    >
                         <Text
                             type="secondary"
                             style={{
                                 display: "block",
-                                marginBottom: 8
+                                marginBottom: 8,
+                                fontSize: 13
                             }}
                         >
                             {t.startBigScreenHint}
                         </Text>
-
                         <Button
                             type="primary"
                             block
@@ -468,22 +453,28 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
                         </Button>
                     </div>
 
-                    {/* Take it Alone */}
-                    <div style={{ width: "100%" }}>
+                    <div
+                        style={{
+                            padding: 12,
+                            borderRadius: 8,
+                            border: "1px solid #d9d9d9",
+                            background: "#fafafa"
+                        }}
+                    >
                         <Text
                             type="secondary"
                             style={{
                                 display: "block",
-                                marginBottom: 8
+                                marginBottom: 8,
+                                fontSize: 13
                             }}
                         >
                             {t.startSoloPracticeHint}
                         </Text>
-
                         <Button
+                            type="primary"
                             block
                             size="large"
-                            type="primary"
                             onClick={() => {
                                 setStartModalOpen(false);
                                 handleStartSoloPractice();

@@ -227,7 +227,3 @@ export function saveLang(lang) {
 export function getAntdLocale(lang) {
     return lang === "bg" ? bgAntd : enAntd;
 }
-
-export function getMobileLocale(lang) {
-    return lang === "bg" ? bgMobile : enMobile;
-}

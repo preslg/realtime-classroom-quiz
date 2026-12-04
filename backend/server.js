@@ -6,6 +6,10 @@ import { Server } from "socket.io";
 import { connectDB } from "./data/db.js";
 import { initRoomManager } from "./sockets/roomManager.js";
 import { createQuizRouter } from "./routes/quizRoutes.js";
+import { createProfileRouter } from "./routes/profileRoutes.js";
+import { createCourseRouter } from "./routes/courseRoutes.js";
+
+
 
 const PORT = process.env.PORT || 4000;
 const CORS_ORIGIN = process.env.CORS_ORIGIN || "*";
@@ -29,7 +33,9 @@ const roomManager = initRoomManager(io, {
     roomCleanupIntervalMs: ROOM_CLEANUP_INTERVAL_MS
 });
 
+app.use("/", createProfileRouter());
 app.use("/", createQuizRouter(roomManager));
+app.use("/", createCourseRouter());
 
 async function startServer() {
     await connectDB();

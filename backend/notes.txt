@@ -1,2 +1,6 @@
 pptx extractor:
 https://www.slidesai.io/free-tools/powerpoint-to-text
+
+Upsert / update without wiping: npm run seed
+
+Delete all courses and reseed from scratch: npm run seed:reset

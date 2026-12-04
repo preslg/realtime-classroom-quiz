@@ -18,6 +18,28 @@ export async function getCoursesCatalog() {
     }));
 }
 
+export async function getAvailableCourses({ userId } = {}) {
+    const cleanUserId = typeof userId === "string" ? userId.trim() : "";
+
+    const visibilityClauses = [{ isCustom: { $ne: true } }, { isCustom: true, isPublic: true }];
+    if (cleanUserId) {
+        visibilityClauses.push({ isCustom: true, createdBy: cleanUserId });
+    }
+
+    const docs = await Course.find({ $or: visibilityClauses }).sort({ isCustom: 1, title: 1 });
+    const seenSlugs = new Set();
+    const courses = [];
+
+    for (const doc of docs) {
+        const course = normalizeCourse(doc);
+        if (!course.slug || seenSlugs.has(course.slug)) continue;
+        seenSlugs.add(course.slug);
+        courses.push(course);
+    }
+
+    return courses;
+}
+
 export async function generateQuizFromSelections(selections = [], { randomize = true } = {}) {
     if (!Array.isArray(selections) || selections.length === 0) {
         return { title: "", subject: "", questions: [] };

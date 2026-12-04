@@ -1,40 +1,124 @@
 import mongoose from "mongoose";
 
-const OptionSchema = new mongoose.Schema(
+const optionSchema = new mongoose.Schema(
     {
-        id: { type: String, required: true },
-        text: { type: String, required: true },
-        isCorrect: { type: Boolean, default: false },
-        explanation: { type: String, default: "" }
+        id: {
+            type: String,
+            required: true,
+            trim: true
+        },
+        text: {
+            type: String,
+            required: true,
+            trim: true
+        },
+        isCorrect: {
+            type: Boolean,
+            required: true,
+            default: false
+        },
+        explanation: {
+            type: String,
+            default: ""
+        }
     },
     { _id: false }
 );
 
-const QuestionSchema = new mongoose.Schema(
+const questionSchema = new mongoose.Schema(
     {
-        question: { type: String, required: true },
+        id: {
+            type: String,
+            trim: true
+        },
+        question: {
+            type: String,
+            required: true,
+            trim: true
+        },
         options: {
-            type: [OptionSchema],
-            validate: [(arr) => arr.length >= 2, "At least 2 options are required."]
+            type: [optionSchema],
+            validate: {
+                validator(options) {
+                    return (
+                        Array.isArray(options) &&
+                        options.length >= 2 &&
+                        options.some((opt) => opt.isCorrect === true)
+                    );
+                },
+                message: "Each question must have at least 2 options and at least 1 correct answer"
+            }
         }
     },
     { _id: true }
 );
 
-const TopicSchema = new mongoose.Schema(
+const topicSchema = new mongoose.Schema(
     {
-        title: { type: String, required: true },
-        questions: { type: [QuestionSchema], default: [] }
+        id: {
+            type: String,
+            trim: true
+        },
+        title: {
+            type: String,
+            required: true,
+            trim: true
+        },
+        createdBy: {
+            type: String,
+            default: null,
+            index: true
+        },
+        isCustom: {
+            type: Boolean,
+            default: false
+        },
+        questions: {
+            type: [questionSchema],
+            default: []
+        }
     },
     { _id: true }
 );
 
-const CourseSchema = new mongoose.Schema(
+const courseSchema = new mongoose.Schema(
     {
-        slug: { type: String, required: true, unique: true, index: true },
-        title: { type: String, required: true },
-        subject: { type: String, required: true },
-        topics: { type: [TopicSchema], default: [] }
+        slug: {
+            type: String,
+            required: true,
+            unique: true,
+            index: true,
+            trim: true
+        },
+        title: {
+            type: String,
+            required: true,
+            trim: true
+        },
+        subject: {
+            type: String,
+            required: true,
+            trim: true
+        },
+        createdBy: {
+            type: String,
+            default: null,
+            index: true
+        },
+        isCustom: {
+            type: Boolean,
+            default: false,
+            index: true
+        },
+        isPublic: {
+            type: Boolean,
+            default: false,
+            index: true
+        },
+        topics: {
+            type: [topicSchema],
+            default: []
+        }
     },
     {
         timestamps: true,
@@ -44,19 +128,13 @@ const CourseSchema = new mongoose.Schema(
                 ret.id = ret.slug;
                 delete ret._id;
                 delete ret.__v;
-                if (Array.isArray(ret.topics)) {
-                    ret.topics = ret.topics.map((topic) => ({
-                        id: topic._id?.toString(),
-                        title: topic.title,
-                        questionCount: Array.isArray(topic.questions)
-                            ? topic.questions.length
-                            : 0
-                    }));
-                }
                 return ret;
             }
         }
     }
 );
 
-export const Course = mongoose.model("Course", CourseSchema);
+
+courseSchema.index({ isCustom: 1, isPublic: 1, updatedAt: -1 });
+
+export const Course = mongoose.model("Course", courseSchema);
