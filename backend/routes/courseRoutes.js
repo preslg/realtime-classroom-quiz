@@ -208,8 +208,21 @@ function evaluateProposalMajority(course, proposal) {
     }
 }
 
-export function createCourseRouter({ getRoom, getActiveRoomCount, getStudentCount } = {}) {
+export function createCourseRouter({
+    getRoom,
+    getActiveRoomCount,
+    getStudentCount,
+    emitCourseUpdated
+} = {}) {
     const router = Router();
+
+    function broadcastCourseUpdate(courseDoc, actorUserId, reason) {
+        if (typeof emitCourseUpdated !== "function" || !courseDoc) return;
+        emitCourseUpdated(serializeCourse(courseDoc), {
+            actorUserId,
+            reason
+        });
+    }
 
     router.get("/health", (_req, res) => {
         res.json({
@@ -417,6 +430,7 @@ export function createCourseRouter({ getRoom, getActiveRoomCount, getStudentCoun
                 }
 
                 await course.save();
+                broadcastCourseUpdate(course, userId, "member_joined");
             }
 
             return res.json({
@@ -495,10 +509,12 @@ export function createCourseRouter({ getRoom, getActiveRoomCount, getStudentCoun
 
                 course.proposals.push(proposal);
                 await course.save();
+                broadcastCourseUpdate(course, userId, "proposal_created");
 
+                const serialized = serializeCourse(course);
                 return res.status(201).json({
-                    proposal: serializeCourse(course).proposals.find((p) => p.id === proposal.id),
-                    course: serializeCourse(course)
+                    proposal: serialized.proposals.find((p) => p.id === proposal.id),
+                    course: serialized
                 });
             }
 
@@ -589,6 +605,7 @@ export function createCourseRouter({ getRoom, getActiveRoomCount, getStudentCoun
             // Auto-resolve immediately if 1-member course
             evaluateProposalMajority(course, savedProposal);
             await course.save();
+            broadcastCourseUpdate(course, userId, "proposal_created");
 
             const serialized = serializeCourse(course);
             return res.status(201).json({
@@ -650,6 +667,7 @@ export function createCourseRouter({ getRoom, getActiveRoomCount, getStudentCoun
 
             evaluateProposalMajority(course, proposal);
             await course.save();
+            broadcastCourseUpdate(course, userId, "proposal_voted");
 
             const serialized = serializeCourse(course);
             return res.json({
@@ -831,6 +849,7 @@ export function createCourseRouter({ getRoom, getActiveRoomCount, getStudentCoun
             }
 
             await course.save();
+            broadcastCourseUpdate(course, userId, "course_updated");
             return res.json(serializeCourse(course));
         } catch (err) {
             if (err?.name === "ValidationError") {
@@ -879,6 +898,7 @@ export function createCourseRouter({ getRoom, getActiveRoomCount, getStudentCoun
             }
 
             await course.save();
+            broadcastCourseUpdate(course, userId, "member_left");
             return res.json({
                 deleted: false,
                 left: true,
@@ -939,6 +959,7 @@ export function createCourseRouter({ getRoom, getActiveRoomCount, getStudentCoun
 
             course.topics.push(newTopic);
             await course.save();
+            broadcastCourseUpdate(course, userId, "topic_created");
 
             const createdTopic = course.topics[course.topics.length - 1];
             return res.status(201).json({
@@ -1009,6 +1030,7 @@ export function createCourseRouter({ getRoom, getActiveRoomCount, getStudentCoun
 
             topic.questions.push(...stampedQuestions);
             await course.save();
+            broadcastCourseUpdate(course, userId, "questions_added");
 
             return res.status(201).json({
                 addedQuestions: stampedQuestions,
@@ -1127,6 +1149,7 @@ export function createCourseRouter({ getRoom, getActiveRoomCount, getStudentCoun
             }
 
             await course.save();
+            broadcastCourseUpdate(course, userId, "topic_updated");
             return res.json({
                 topic: topic.toJSON ? topic.toJSON() : topic,
                 course: serializeCourse(course)
@@ -1180,6 +1203,7 @@ export function createCourseRouter({ getRoom, getActiveRoomCount, getStudentCoun
 
             course.topics.splice(index, 1);
             await course.save();
+            broadcastCourseUpdate(course, userId, "topic_deleted");
 
             return res.json({
                 deleted: true,

@@ -21,6 +21,7 @@ import {
 } from "antd";
 import {
     ArrowLeftOutlined,
+    AuditOutlined,
     CheckOutlined,
     CloseOutlined,
     CopyOutlined,
@@ -33,15 +34,19 @@ import {
     SearchOutlined,
     TeamOutlined,
     UserAddOutlined,
-    UserOutlined,
-    AuditOutlined
+    UserOutlined
 } from "@ant-design/icons";
 import { useLanguage } from "../App";
 import { useUserProfile } from "../context/UserProfileContext";
+import { socket } from "../socket";
 
 const { Title, Text } = Typography;
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:4000";
+
+function normalizeSlug(rawSlug) {
+    return typeof rawSlug === "string" ? rawSlug.trim().toLowerCase() : "";
+}
 
 function getCourseSlug(course) {
     return course?.slug || course?.id;
@@ -203,9 +208,9 @@ export default function ProfilePage() {
                 if (!signal?.aborted) {
                     setFetchError(
                         err.message ||
-                        (isBg
-                            ? "Неуспешно зареждане на курсовете."
-                            : "Could not load your courses.")
+                            (isBg
+                                ? "Неуспешно зареждане на курсовете."
+                                : "Could not load your courses.")
                     );
                 }
             } finally {
@@ -223,6 +228,70 @@ export default function ProfilePage() {
         loadUserCourses(controller.signal);
         return () => controller.abort();
     }, [profileLoading, loadUserCourses]);
+
+    const subscribedSlugsKey = useMemo(
+        () =>
+            courses
+                .map((c) => normalizeSlug(getCourseSlug(c)))
+                .filter(Boolean)
+                .sort()
+                .join(","),
+        [courses]
+    );
+
+    // Real-time Socket.io sync for open votes, members, and course updates
+    useEffect(() => {
+        if (!subscribedSlugsKey) return;
+        const slugs = subscribedSlugsKey.split(",");
+
+        const subscribeAll = () => {
+            for (const s of slugs) {
+                socket.emit("course:subscribe", { slug: s });
+            }
+        };
+
+        subscribeAll();
+        socket.on("connect", subscribeAll);
+
+        const handleCourseUpdated = (payload = {}) => {
+            const updatedSlug = normalizeSlug(payload.slug);
+            const incoming = payload.course;
+            if (!updatedSlug || !incoming) return;
+
+            setCourses((prev) => {
+                // If the current user is no longer a member (e.g. left on another tab), remove it
+                if (userId && !isUserMemberOfCourse(incoming, userId)) {
+                    return prev.filter(
+                        (c) => normalizeSlug(getCourseSlug(c)) !== updatedSlug
+                    );
+                }
+
+                return prev.map((existing) => {
+                    if (normalizeSlug(getCourseSlug(existing)) !== updatedSlug) {
+                        return existing;
+                    }
+                    return {
+                        ...existing,
+                        ...incoming,
+                        // Preserve inviteCode since socket broadcasts omit it
+                        inviteCode: incoming.inviteCode || existing.inviteCode || ""
+                    };
+                });
+            });
+
+            resolveProfileNames([incoming]);
+        };
+
+        socket.on("course:updated", handleCourseUpdated);
+
+        return () => {
+            socket.off("connect", subscribeAll);
+            socket.off("course:updated", handleCourseUpdated);
+            for (const s of slugs) {
+                socket.emit("course:unsubscribe", { slug: s });
+            }
+        };
+    }, [subscribedSlugsKey, userId, resolveProfileNames]);
 
     const getUserLabel = useCallback(
         (targetId) => {
@@ -339,7 +408,7 @@ export default function ProfilePage() {
         } catch (err) {
             message.error(
                 err.message ||
-                (isBg ? "Невалиден код за възстановяване." : "Invalid recovery code.")
+                    (isBg ? "Невалиден код за възстановяване." : "Invalid recovery code.")
             );
         } finally {
             setRecovering(false);
@@ -398,7 +467,7 @@ export default function ProfilePage() {
         } catch (err) {
             message.error(
                 err.message ||
-                (isBg ? "Невалиден код за покана." : "Invalid or expired invite code.")
+                    (isBg ? "Невалиден код за покана." : "Invalid or expired invite code.")
             );
         } finally {
             setJoiningCourse(false);
@@ -429,7 +498,13 @@ export default function ProfilePage() {
             if (data.course) {
                 setCourses((prev) =>
                     prev.map((c) =>
-                        getCourseSlug(c) === slug ? { ...c, ...data.course } : c
+                        getCourseSlug(c) === slug
+                            ? {
+                                ...c,
+                                ...data.course,
+                                inviteCode: data.course.inviteCode || c.inviteCode || ""
+                            }
+                            : c
                     )
                 );
                 resolveProfileNames([data.course]);
@@ -510,7 +585,13 @@ export default function ProfilePage() {
 
                     setCourses((prev) =>
                         prev.map((c) =>
-                            getCourseSlug(c) === slug ? { ...c, ...data } : c
+                            getCourseSlug(c) === slug
+                                ? {
+                                    ...c,
+                                    ...data,
+                                    inviteCode: data.inviteCode || c.inviteCode || ""
+                                }
+                                : c
                         )
                     );
                     message.success(isBg ? "Курсът е обновен." : "Course updated.");
@@ -536,7 +617,13 @@ export default function ProfilePage() {
                     if (data.course) {
                         setCourses((prev) =>
                             prev.map((c) =>
-                                getCourseSlug(c) === slug ? { ...c, ...data.course } : c
+                                getCourseSlug(c) === slug
+                                    ? {
+                                        ...c,
+                                        ...data.course,
+                                        inviteCode: data.course.inviteCode || c.inviteCode || ""
+                                    }
+                                    : c
                             )
                         );
                     }
@@ -1204,8 +1291,8 @@ export default function ProfilePage() {
                 destroyOnClose
             >
                 {!activeVotesCourse ||
-                    !Array.isArray(activeVotesCourse.proposals) ||
-                    activeVotesCourse.proposals.filter((p) => p?.status === "open").length ===
+                !Array.isArray(activeVotesCourse.proposals) ||
+                activeVotesCourse.proposals.filter((p) => p?.status === "open").length ===
                     0 ? (
                     <Empty
                         image={Empty.PRESENTED_IMAGE_SIMPLE}
