@@ -5,11 +5,9 @@ import cors from "cors";
 import { Server } from "socket.io";
 import { connectDB } from "./data/db.js";
 import { initRoomManager } from "./sockets/roomManager.js";
-import { createQuizRouter } from "./routes/quizRoutes.js";
 import { createProfileRouter } from "./routes/profileRoutes.js";
 import { createCourseRouter } from "./routes/courseRoutes.js";
-
-
+import { createRoomRouter } from "./routes/roomRoutes.js";
 
 const PORT = process.env.PORT || 4000;
 const CORS_ORIGIN = process.env.CORS_ORIGIN || "*";
@@ -19,6 +17,8 @@ const ROOM_CLEANUP_INTERVAL_MS = Number(process.env.ROOM_CLEANUP_INTERVAL_MS) ||
 const app = express();
 app.use(cors({ origin: CORS_ORIGIN }));
 app.use(express.json());
+
+
 
 const server = http.createServer(app);
 const io = new Server(server, {
@@ -34,8 +34,8 @@ const roomManager = initRoomManager(io, {
 });
 
 app.use("/", createProfileRouter());
-app.use("/", createQuizRouter(roomManager));
 app.use("/", createCourseRouter());
+app.use("/", createRoomRouter(roomManager));
 
 async function startServer() {
     await connectDB();

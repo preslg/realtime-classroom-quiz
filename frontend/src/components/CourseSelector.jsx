@@ -20,6 +20,10 @@ const { Title, Text } = Typography;
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:4000";
 
+function getCourseSlug(course) {
+    return course?.slug || course?.id;
+}
+
 function getTopicQuestionCount(course, topicIndex) {
     if (!course || !Array.isArray(course.topics) || course.topics.length === 0) {
         return 0;
@@ -42,7 +46,7 @@ export default function CourseSelector({ onProceedToSetup }) {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
 
-    const [currentCourseId, setCurrentCourseId] = useState(undefined);
+    const [currentCourseSlug, setCurrentCourseSlug] = useState(undefined);
     const [stagedTopicIndices, setStagedTopicIndices] = useState([]);
     const [isTopicModalOpen, setIsTopicModalOpen] = useState(false);
 
@@ -87,8 +91,8 @@ export default function CourseSelector({ onProceedToSetup }) {
     }, [profileLoading, loadCatalog]);
 
     const currentCourse = useMemo(
-        () => courses.find((course) => course.id === currentCourseId) || null,
-        [courses, currentCourseId]
+        () => courses.find((course) => getCourseSlug(course) === currentCourseSlug) || null,
+        [courses, currentCourseSlug]
     );
 
     const topics = currentCourse?.topics || [];
@@ -112,8 +116,9 @@ export default function CourseSelector({ onProceedToSetup }) {
 
     const courseOptions = useMemo(() => {
         return courses.map((course) => {
-            const isOwner = Boolean(course.isCustom && userId && course.createdBy === userId);
-            const isSharedPublic = Boolean(course.isCustom && !isOwner && course.isPublic);
+            const slug = getCourseSlug(course);
+            const isOwner = Boolean(userId && course.createdBy === userId);
+            const isSharedPublic = Boolean(!isOwner && course.isPublic);
 
             let badge = null;
             if (isOwner) {
@@ -131,7 +136,7 @@ export default function CourseSelector({ onProceedToSetup }) {
             }
 
             return {
-                value: course.id,
+                value: slug,
                 label: `${course.title} (${course.subject})`,
                 searchText: `${course.title} ${course.subject} ${course.creatorName || ""}`,
                 renderLabel: (
@@ -153,15 +158,15 @@ export default function CourseSelector({ onProceedToSetup }) {
         });
     }, [courses, userId, lang]);
 
-    const handleCourseChange = (courseId) => {
-        setCurrentCourseId(courseId);
-        if (!courseId) {
+    const handleCourseChange = (courseSlug) => {
+        setCurrentCourseSlug(courseSlug);
+        if (!courseSlug) {
             setStagedTopicIndices([]);
             setIsTopicModalOpen(false);
             return;
         }
         const preselected = addedSelections
-            .filter((sel) => sel.courseId === courseId)
+            .filter((sel) => sel.courseId === courseSlug)
             .map((sel) => Number(sel.topicIndex));
         setStagedTopicIndices(preselected);
         setIsTopicModalOpen(true);
@@ -169,7 +174,7 @@ export default function CourseSelector({ onProceedToSetup }) {
 
     const handleCloseTopicModal = () => {
         setIsTopicModalOpen(false);
-        setCurrentCourseId(undefined);
+        setCurrentCourseSlug(undefined);
         setStagedTopicIndices([]);
     };
 
@@ -190,11 +195,12 @@ export default function CourseSelector({ onProceedToSetup }) {
     };
 
     const handleAddTopicsAndRedirect = () => {
-        if (!currentCourse || stagedTopicIndices.length === 0) return;
+        const slug = getCourseSlug(currentCourse);
+        if (!currentCourse || !slug || stagedTopicIndices.length === 0) return;
 
-        addTopicSelections(currentCourse.id, stagedTopicIndices, topics);
+        addTopicSelections(slug, stagedTopicIndices, topics);
         setIsTopicModalOpen(false);
-        setCurrentCourseId(undefined);
+        setCurrentCourseSlug(undefined);
         setStagedTopicIndices([]);
 
         if (typeof onProceedToSetup === "function") {
@@ -270,7 +276,7 @@ export default function CourseSelector({ onProceedToSetup }) {
                                         .includes(input.toLowerCase())
                                 }
                                 placeholder={t.chooseCoursePlaceholder}
-                                value={currentCourseId}
+                                value={currentCourseSlug}
                                 onChange={handleCourseChange}
                                 style={{ width: "100%" }}
                                 options={courseOptions.map((opt) => ({

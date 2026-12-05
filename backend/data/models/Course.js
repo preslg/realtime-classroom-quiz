@@ -2,83 +2,91 @@ import mongoose from "mongoose";
 
 const optionSchema = new mongoose.Schema(
     {
-        id: {
-            type: String,
-            required: true,
-            trim: true
-        },
-        text: {
-            type: String,
-            required: true,
-            trim: true
-        },
-        isCorrect: {
-            type: Boolean,
-            required: true,
-            default: false
-        },
-        explanation: {
-            type: String,
-            default: ""
-        }
+        id: { type: String, required: true, trim: true },
+        text: { type: String, required: true, trim: true },
+        isCorrect: { type: Boolean, default: false },
+        explanation: { type: String, default: "", trim: true }
     },
     { _id: false }
 );
 
 const questionSchema = new mongoose.Schema(
     {
-        id: {
-            type: String,
-            trim: true
-        },
-        question: {
-            type: String,
-            required: true,
-            trim: true
-        },
+        id: { type: String, trim: true },
+        question: { type: String, required: true, trim: true },
+        createdBy: { type: String, trim: true, default: "" },
         options: {
             type: [optionSchema],
             validate: {
-                validator(options) {
-                    return (
-                        Array.isArray(options) &&
-                        options.length >= 2 &&
-                        options.some((opt) => opt.isCorrect === true)
-                    );
-                },
-                message: "Each question must have at least 2 options and at least 1 correct answer"
+                validator: (opts) => Array.isArray(opts) && opts.length >= 2,
+                message: "A question must have at least 2 options"
             }
         }
     },
-    { _id: true }
+    { _id: false }
 );
 
 const topicSchema = new mongoose.Schema(
     {
-        id: {
-            type: String,
-            trim: true
-        },
-        title: {
-            type: String,
-            required: true,
-            trim: true
-        },
-        createdBy: {
-            type: String,
-            default: null,
-            index: true
-        },
-        isCustom: {
-            type: Boolean,
-            default: false
-        },
-        questions: {
-            type: [questionSchema],
-            default: []
-        }
+        id: { type: String, required: true, trim: true },
+        title: { type: String, required: true, trim: true },
+        createdBy: { type: String, trim: true, default: "" },
+        questions: { type: [questionSchema], default: [] }
+    }
+);
+
+const memberSchema = new mongoose.Schema(
+    {
+        userId: { type: String, required: true, trim: true },
+        joinedAt: { type: Date, default: Date.now }
     },
-    { _id: true }
+    { _id: false }
+);
+
+const voteSchema = new mongoose.Schema(
+    {
+        userId: { type: String, required: true, trim: true },
+        choice: {
+            type: String,
+            enum: ["yes", "no"],
+            required: true
+        },
+        votedAt: { type: Date, default: Date.now }
+    },
+    { _id: false }
+);
+
+const proposalSchema = new mongoose.Schema(
+    {
+        id: { type: String, required: true, trim: true },
+        type: {
+            type: String,
+            enum: [
+                "join_course",
+                "edit_question",
+                "delete_question",
+                "delete_topic",
+                "edit_course"
+            ],
+            required: true
+        },
+        proposedBy: { type: String, required: true, trim: true },
+        targetUserId: { type: String, trim: true, default: "" },
+        topicId: { type: String, trim: true, default: "" },
+        questionId: { type: String, trim: true, default: "" },
+        proposedQuestion: { type: mongoose.Schema.Types.Mixed, default: null },
+        proposedCourseMeta: { type: mongoose.Schema.Types.Mixed, default: null },
+        reason: { type: String, trim: true, default: "" },
+        votes: { type: [voteSchema], default: [] },
+        status: {
+            type: String,
+            enum: ["open", "approved", "rejected", "expired"],
+            default: "open"
+        },
+        createdAt: { type: Date, default: Date.now },
+        resolvedAt: { type: Date }
+    },
+    { _id: false }
 );
 
 const courseSchema = new mongoose.Schema(
@@ -87,8 +95,8 @@ const courseSchema = new mongoose.Schema(
             type: String,
             required: true,
             unique: true,
-            index: true,
-            trim: true
+            trim: true,
+            lowercase: true
         },
         title: {
             type: String,
@@ -100,41 +108,35 @@ const courseSchema = new mongoose.Schema(
             required: true,
             trim: true
         },
+        // Kept for historical attribution of who originally created the course
         createdBy: {
             type: String,
-            default: null,
+            required: true,
+            trim: true,
             index: true
         },
-        isCustom: {
-            type: Boolean,
-            default: false,
-            index: true
+        inviteCode: {
+            type: String,
+            required: true,
+            unique: true,
+            trim: true,
+            uppercase: true
         },
-        isPublic: {
-            type: Boolean,
-            default: false,
-            index: true
+        // All equal co-owners of the course
+        members: {
+            type: [memberSchema],
+            default: []
+        },
+        proposals: {
+            type: [proposalSchema],
+            default: []
         },
         topics: {
             type: [topicSchema],
             default: []
         }
     },
-    {
-        timestamps: true,
-        toJSON: {
-            virtuals: true,
-            transform(_doc, ret) {
-                ret.id = ret.slug;
-                delete ret._id;
-                delete ret.__v;
-                return ret;
-            }
-        }
-    }
+    { timestamps: true }
 );
 
-
-courseSchema.index({ isCustom: 1, isPublic: 1, updatedAt: -1 });
-
-export const Course = mongoose.model("Course", courseSchema);
+export const Course = mongoose.models.Course || mongoose.model("Course", courseSchema);

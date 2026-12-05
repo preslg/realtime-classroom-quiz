@@ -2,6 +2,9 @@ import crypto from "crypto";
 import { Router } from "express";
 import { UserProfile, generateRecoveryCode } from "../data/models/UserProfile.js";
 import { Course } from "../data/models/Course.js";
+import {
+    serializeCourse,
+} from "../services/quizCatalog.js";
 
 const MAX_CODE_ATTEMPTS = 8;
 
@@ -24,15 +27,6 @@ async function createUniqueGuestProfile(displayName) {
     }
 
     throw new Error("Unable to generate a unique recovery code");
-}
-
-function serializeCourseForClient(courseDoc) {
-    const plain = typeof courseDoc.toJSON === "function" ? courseDoc.toJSON() : { ...courseDoc };
-    const { _id, __v, ...rest } = plain;
-    return {
-        ...rest,
-        id: rest.id ?? rest.slug
-    };
 }
 
 export function createProfileRouter() {
@@ -87,7 +81,7 @@ export function createProfileRouter() {
                 userId: profile.userId,
                 recoveryCode: profile.recoveryCode,
                 displayName: profile.displayName,
-                courses: createdCourses.map(serializeCourseForClient)
+                courses: createdCourses.map(serializeCourse)
             });
         } catch (err) {
             console.error("Failed to recover profile:", err);

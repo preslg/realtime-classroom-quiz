@@ -23,6 +23,9 @@ import PracticeScreen from "./components/PracticeScreen";
 import TopHeader from "./components/TopHeader";
 import { QuizSelectionsProvider } from "./context/QuizSelectionsContext";
 import { UserProfileProvider } from "./context/UserProfileContext";
+import ProfilePage from "./components/ProfilePage";
+import CourseEditorPage from "./components/CourseEditorPage";
+import JoinCoursePage from "./components/JoinCoursePage";
 
 const LanguageContext = createContext({
     lang: "bg", // Default to Bulgarian
@@ -72,7 +75,7 @@ function StudentRoute() {
 function AppLayout() {
     const { pathname } = useLocation();
     const hideHeader =
-        pathname.startsWith("/teacher") || pathname.startsWith("/student");
+        pathname.startsWith("/teacher") || pathname.startsWith("/student") || pathname.startsWith("/practice");
 
     return (
         <div
@@ -84,7 +87,7 @@ function AppLayout() {
             }}
         >
             {!hideHeader && <TopHeader />}
-            <main style={{ flex: 1, display: "flex", flexDirection: "column" }}>
+            <main >
                 <Outlet />
             </main>
         </div>
@@ -105,7 +108,11 @@ export default function App() {
                                 <Route path="/student" element={<StudentRoute />} />
                                 <Route path="/student/:roomId" element={<StudentRoute />} />
                                 <Route path="/practice" element={<PracticeScreen />} />
+                                <Route path="/profile" element={<ProfilePage />} />
+                                <Route path="/join/:inviteCode" element={<JoinCoursePage />} />
+                                <Route path="/profile/courses/:slug" element={<CourseEditorPage />} />
                                 <Route path="*" element={<Navigate to="/" replace />} />
+
                             </Route>
                         </Routes>
                     </BrowserRouter>
