@@ -1,1 +1,57 @@
 This is a great pivot—shifting from a single-owner model to a peer-governed, DAO-style study group fits an interactive student app really well. Every member has skin in the game, nobody can unilaterally hijack or wipe out a shared question bank, and resolving disputes becomes a collaborative interaction rather than a support ticket.
+
+
+How the Governance & Voting Rules Work in Code
+Shared Membership (members): Every course starts with the creator as the first member (members: [{ userId, joinedAt }]). Anyone in members has equal rights—there is no special owner override.
+
+Instant Majority Resolution (evaluateAndResolveProposal):
+
+requiredYes = Math.floor(memberCount / 2) + 1
+
+When a member opens a proposal (join_course, edit_question, delete_question, delete_topic, or leave_course / edit_course), the proposer automatically casts a "yes" vote (except for join_course, where an external student requests to join and existing members vote).
+
+In a 1-member course, proposing a question edit/delete isn't needed (since you own all questions), and a join request resolves the instant that single member votes "yes".
+
+In a multi-member course, the moment yesCount >= requiredYes, the proposal status becomes "approved" and executes immediately (applyProposalEffect). The moment noCount > memberCount - requiredYes (meaning "yes" can no longer reach majority), it immediately resolves as "rejected".
+
+Invite Link (/join/:inviteCode): Still lets invited classmates join directly into members so sharing a link with your study group stays frictionless, while anyone discovering the course publicly submits a join_course proposal for members to vote on.
+
+
+Interactive UX in CourseEditorPage & ProfilePage
+Live "Community Votes" Banner / Drawer: When a course has open proposals, show a prominent badge at the top of CourseEditorPage (e.g., "2 Active Votes"). Clicking it shows:
+
+Join Request: "Alex wants to join this course" → [Approve] / [Reject] + live progress bar (1 / 2 votes needed).
+
+Edit Question Proposal: Side-by-side diff highlighting the old vs. proposed question text, answers, and explanations → [Approve Edit] / [Keep Original].
+
+Delete Question Proposal: Shows the question flagged for removal and why → [Approve Delete] / [Keep Question].
+
+Seamless Editor Flow: When a member clicks Edit or Delete on someone else's question, the exact same modal opens—except the primary button says "Propose Edit (Starts Vote)" or "Propose Deletion (Starts Vote)" instead of saving immediately.
+
+Real-Time Socket.io Fit: This is actually the best reason to turn on Socket.io for courses—when a teammate casts a vote or opens a proposal, a live toast pops up ("Maria voted to approve your question edit — 2/2 passed!") and the UI updates immediately.
+
+
+
+How to Make Voting Smooth (No Deadlocks!)
+With small student groups (2, 3, or 4 people), naive voting can stall if one person goes offline for two days. Three simple rules prevent deadlocks:
+
+Instant Majority Early-Close:
+Calculate requiredYes = Math.floor(memberCount / 2) + 1.
+
+2 members: Math.floor(2/2) + 1 = 2 votes needed (unanimous).
+
+3 members: Math.floor(3/2) + 1 = 2 votes needed.
+
+4 members: Math.floor(4/2) + 1 = 3 votes needed.
+
+5 members: Math.floor(5/2) + 1 = 3 votes needed.
+The moment yesVotes >= requiredYes (or noVotes > memberCount - requiredYes), the proposal resolves immediately and applies the edit/deletion/admission!
+
+Proposer Auto-Votes "Yes":
+Whoever proposes editing/deleting a question or admitting a new member automatically casts the first yes vote. In a 2-person group, the other person just clicks Approve once and it executes right away.
+
+Optional 24-Hour Expiration:
+If a proposal doesn't reach majority within 24–48 hours, it expires cleanly ("expired") so stale proposals don't clutter the course.
+
+
+
