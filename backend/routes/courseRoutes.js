@@ -680,6 +680,65 @@ export function createCourseRouter({
         }
     });
 
+    // Cancel an open proposal created by the current user
+    router.delete("/api/courses/:slug/proposals/:proposalId", async (req, res) => {
+        try {
+            const { slug, proposalId } = req.params;
+            const userId = typeof req.body?.userId === "string"
+                ? req.body.userId.trim()
+                : typeof req.query?.userId === "string"
+                    ? req.query.userId.trim()
+                    : "";
+
+            if (!userId) {
+                return res.status(400).json({ error: "userId is required" });
+            }
+
+            const course = await Course.findOne({ slug });
+            if (!course) {
+                return res.status(404).json({ error: "Course not found" });
+            }
+
+            if (!isCourseMember(course, userId)) {
+                return res.status(403).json({
+                    error: "Only course members can cancel proposals"
+                });
+            }
+
+            const proposals = Array.isArray(course.proposals) ? course.proposals : [];
+            const propIndex = proposals.findIndex((p) => p.id === proposalId);
+            if (propIndex === -1) {
+                return res.status(404).json({ error: "Proposal not found" });
+            }
+
+            const proposal = proposals[propIndex];
+            if (proposal.proposedBy !== userId) {
+                return res.status(403).json({
+                    error: "Only the proposer can cancel this proposal"
+                });
+            }
+
+            if (proposal.status !== "open") {
+                return res.status(409).json({
+                    error: `Cannot cancel a proposal that is already ${proposal.status}`
+                });
+            }
+
+            proposals.splice(propIndex, 1);
+            await course.save();
+            broadcastCourseUpdate(course, userId, "proposal_cancelled");
+
+            return res.json({
+                cancelled: true,
+                cancelledProposalId: proposalId,
+                course: serializeCourse(course)
+            });
+        } catch (err) {
+            console.error("Failed to cancel proposal:", err);
+            return res.status(500).json({ error: "Failed to cancel proposal" });
+        }
+    });
+
     // Create a new collaborative course (creator becomes Member #1)
     router.post("/api/courses", async (req, res) => {
         try {

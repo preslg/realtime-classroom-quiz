@@ -49,6 +49,17 @@ function normalizeSlug(rawSlug) {
     return typeof rawSlug === "string" ? rawSlug.trim().toLowerCase() : "";
 }
 
+async function parseJsonSafe(res) {
+    const text = await res.text();
+    try {
+        return text ? JSON.parse(text) : {};
+    } catch {
+        throw new Error(
+            `Server returned non-JSON (${res.status}). Check that the API route exists on ${API_BASE}.`
+        );
+    }
+}
+
 function createEmptyQuestionFormValues() {
     return {
         question: "",
@@ -118,23 +129,20 @@ export default function CourseEditorPage() {
     const [questionForm] = Form.useForm();
 
     // Proposal confirmation / reason modal for deleting another member's question/topic
-    const [deleteProposalTarget, setDeleteProposalTarget] = useState(null); // { kind: "question" | "topic", topicId, questionId?, label }
+    const [deleteProposalTarget, setDeleteProposalTarget] = useState(null);
     const [proposalReason, setProposalReason] = useState("");
     const [submittingProposal, setSubmittingProposal] = useState(false);
 
-    // Separate modal for cancelling a proposal created by the current user
-    const [cancelProposalTarget, setCancelProposalTarget] = useState(null);
-    const [cancellingProposal, setCancellingProposal] = useState(false);
+    // Direct cancel state per proposal id (no confirmation modal)
+    const [cancellingProposalId, setCancellingProposalId] = useState(null);
 
     // Voting & Leave Course states
     const [votingKey, setVotingKey] = useState(null);
     const [leavingCourse, setLeavingCourse] = useState(false);
 
-    // Refs so socket listener always sees latest modal state without re-subscribing
     const isQuestionModalOpenRef = useRef(isQuestionModalOpen);
     const isTopicModalOpenRef = useRef(isTopicModalOpen);
     const deleteProposalTargetRef = useRef(deleteProposalTarget);
-    const cancelProposalTargetRef = useRef(cancelProposalTarget);
 
     useEffect(() => {
         isQuestionModalOpenRef.current = isQuestionModalOpen;
@@ -147,10 +155,6 @@ export default function CourseEditorPage() {
     useEffect(() => {
         deleteProposalTargetRef.current = deleteProposalTarget;
     }, [deleteProposalTarget]);
-
-    useEffect(() => {
-        cancelProposalTargetRef.current = cancelProposalTarget;
-    }, [cancelProposalTarget]);
 
     const resolveContributorNames = useCallback(async (courseData, signal) => {
         if (!courseData) return;
@@ -184,7 +188,7 @@ export default function CourseEditorPage() {
             const res = await fetch(url.toString(), { signal });
             if (!res.ok) return;
 
-            const data = await res.json();
+            const data = await parseJsonSafe(res);
             const map = {};
             if (Array.isArray(data.profiles)) {
                 for (const p of data.profiles) {
@@ -217,7 +221,7 @@ export default function CourseEditorPage() {
                 }
 
                 const res = await fetch(url.toString(), { signal });
-                const data = await res.json();
+                const data = await parseJsonSafe(res);
                 if (!res.ok) {
                     throw new Error(data.error || `Failed to load course (${res.status})`);
                 }
@@ -282,8 +286,7 @@ export default function CourseEditorPage() {
             const hasOpenModal =
                 isQuestionModalOpenRef.current ||
                 isTopicModalOpenRef.current ||
-                Boolean(deleteProposalTargetRef.current) ||
-                Boolean(cancelProposalTargetRef.current);
+                Boolean(deleteProposalTargetRef.current);
 
             const stillMember = Boolean(
                 userId &&
@@ -298,11 +301,27 @@ export default function CourseEditorPage() {
             }));
 
             if (isSelfUpdate) {
-                message.success(
-                    isBg
-                        ? "Вие обновихте курса."
-                        : "You have updated the course."
-                );
+                if (payload.reason === "proposal_cancelled") {
+                    // Handled by handleCancelOwnProposal toast
+                } else if (payload.reason === "proposal_created") {
+                    message.success(
+                        isBg
+                            ? "Предложението беше изпратено за гласуване."
+                            : "You have submitted a proposal."
+                    );
+                } else if (payload.reason === "proposal_voted") {
+                    message.success(
+                        isBg
+                            ? "Вашият глас беше отчетен."
+                            : "Your vote has been recorded."
+                    );
+                } else {
+                    message.success(
+                        isBg
+                            ? "Вие обновихте курса."
+                            : "You have updated the course."
+                    );
+                }
             } else if (hasOpenModal) {
                 message.info(
                     isBg
@@ -419,7 +438,7 @@ export default function CourseEditorPage() {
                     body: JSON.stringify({ userId })
                 }
             );
-            const data = await res.json();
+            const data = await parseJsonSafe(res);
             if (!res.ok) throw new Error(data.error || "Failed to leave course");
 
             message.success(
@@ -442,12 +461,14 @@ export default function CourseEditorPage() {
     // --- Topic Handlers ---
     const openCreateTopicModal = () => {
         setEditingTopic(null);
+        topicForm.resetFields();
         topicForm.setFieldsValue({ title: "" });
         setIsTopicModalOpen(true);
     };
 
     const openRenameTopicModal = (topic) => {
         setEditingTopic(topic);
+        topicForm.resetFields();
         topicForm.setFieldsValue({ title: topic.title });
         setIsTopicModalOpen(true);
     };
@@ -469,7 +490,7 @@ export default function CourseEditorPage() {
                         body: JSON.stringify({ userId, title })
                     }
                 );
-                const data = await res.json();
+                const data = await parseJsonSafe(res);
                 if (!res.ok) throw new Error(data.error || "Failed to rename topic");
 
                 applyCoursePayload(data.course);
@@ -485,7 +506,7 @@ export default function CourseEditorPage() {
                         body: JSON.stringify({ userId, title, questions: [] })
                     }
                 );
-                const data = await res.json();
+                const data = await parseJsonSafe(res);
                 if (!res.ok) throw new Error(data.error || "Failed to create topic");
 
                 applyCoursePayload(data.course);
@@ -512,7 +533,7 @@ export default function CourseEditorPage() {
                     body: JSON.stringify({ userId })
                 }
             );
-            const data = await res.json();
+            const data = await parseJsonSafe(res);
             if (!res.ok) throw new Error(data.error || "Failed to delete topic");
 
             applyCoursePayload(data.course);
@@ -526,6 +547,7 @@ export default function CourseEditorPage() {
         setQuestionModalMode("create");
         setQuestionTargetTopicId(topicId);
         setEditingQuestion(null);
+        questionForm.resetFields();
         questionForm.setFieldsValue(createEmptyQuestionFormValues());
         setIsQuestionModalOpen(true);
     };
@@ -535,6 +557,7 @@ export default function CourseEditorPage() {
         setQuestionModalMode(isOwnQuestion ? "edit" : "propose");
         setQuestionTargetTopicId(topicId);
         setEditingQuestion(question);
+        questionForm.resetFields();
         questionForm.setFieldsValue({
             ...questionToFormValues(question),
             reason: ""
@@ -575,7 +598,7 @@ export default function CourseEditorPage() {
                         })
                     }
                 );
-                const data = await res.json();
+                const data = await parseJsonSafe(res);
                 if (!res.ok) throw new Error(data.error || "Failed to add question");
 
                 applyCoursePayload(data.course);
@@ -598,7 +621,7 @@ export default function CourseEditorPage() {
                         })
                     }
                 );
-                const data = await res.json();
+                const data = await parseJsonSafe(res);
                 if (!res.ok) throw new Error(data.error || "Failed to update question");
 
                 applyCoursePayload(data.course);
@@ -618,7 +641,7 @@ export default function CourseEditorPage() {
                         })
                     }
                 );
-                const data = await res.json();
+                const data = await parseJsonSafe(res);
                 if (!res.ok) {
                     throw new Error(data.error || "Failed to submit edit proposal");
                 }
@@ -659,7 +682,7 @@ export default function CourseEditorPage() {
                     })
                 }
             );
-            const data = await res.json();
+            const data = await parseJsonSafe(res);
             if (!res.ok) throw new Error(data.error || "Failed to delete question");
 
             applyCoursePayload(data.course);
@@ -690,7 +713,7 @@ export default function CourseEditorPage() {
                     })
                 }
             );
-            const data = await res.json();
+            const data = await parseJsonSafe(res);
             if (!res.ok) {
                 throw new Error(data.error || "Failed to submit deletion proposal");
             }
@@ -705,20 +728,21 @@ export default function CourseEditorPage() {
         }
     };
 
-    const handleCancelOwnProposal = async () => {
-        if (!cancelProposalTarget?.id || !slug || !userId) return;
+    // Direct cancel without a confirmation modal
+    const handleCancelOwnProposal = async (proposalId) => {
+        if (!proposalId || !slug || !userId) return;
 
-        setCancellingProposal(true);
+        setCancellingProposalId(proposalId);
         try {
             const res = await fetch(
-                `${API_BASE}/api/courses/${encodeURIComponent(slug)}/proposals/${encodeURIComponent(cancelProposalTarget.id)}`,
+                `${API_BASE}/api/courses/${encodeURIComponent(slug)}/proposals/${encodeURIComponent(proposalId)}`,
                 {
                     method: "DELETE",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ userId })
                 }
             );
-            const data = await res.json();
+            const data = await parseJsonSafe(res);
             if (!res.ok) {
                 throw new Error(
                     data.error ||
@@ -736,7 +760,7 @@ export default function CourseEditorPage() {
                     return {
                         ...prev,
                         proposals: (prev.proposals || []).filter(
-                            (p) => p.id !== cancelProposalTarget.id
+                            (p) => p.id !== proposalId
                         )
                     };
                 });
@@ -745,9 +769,8 @@ export default function CourseEditorPage() {
             message.success(
                 isBg
                     ? "Предложението беше отменено."
-                    : "Your proposal has been cancelled."
+                    : "Proposal cancelled."
             );
-            setCancelProposalTarget(null);
         } catch (err) {
             message.error(
                 err.message ||
@@ -756,7 +779,7 @@ export default function CourseEditorPage() {
                     : "Could not cancel proposal.")
             );
         } finally {
-            setCancellingProposal(false);
+            setCancellingProposalId(null);
         }
     };
 
@@ -774,7 +797,7 @@ export default function CourseEditorPage() {
                     body: JSON.stringify({ userId, choice })
                 }
             );
-            const data = await res.json();
+            const data = await parseJsonSafe(res);
             if (!res.ok) throw new Error(data.error || "Failed to record vote");
 
             applyCoursePayload(data.course);
@@ -783,6 +806,235 @@ export default function CourseEditorPage() {
         } finally {
             setVotingKey(null);
         }
+    };
+
+    const renderQuestionEditDiff = (proposal, targetTopic) => {
+        const nextQ = proposal.proposedQuestion;
+        if (!nextQ) return null;
+
+        const existingQ =
+            (Array.isArray(targetTopic?.questions)
+                ? targetTopic.questions.find(
+                    (q) =>
+                        q.id === proposal.questionId ||
+                        q.id === nextQ.id
+                )
+                : null) || null;
+
+        const oldPrompt = existingQ?.question || "";
+        const newPrompt = nextQ.question || "";
+        const promptChanged = existingQ ? oldPrompt !== newPrompt : Boolean(newPrompt);
+
+        const oldOpts = Array.isArray(existingQ?.options) ? existingQ.options : [];
+        const newOpts = Array.isArray(nextQ.options) ? nextQ.options : [];
+        const maxLen = Math.max(oldOpts.length, newOpts.length);
+
+        const optionChanges = [];
+        for (let i = 0; i < maxLen; i += 1) {
+            const o = oldOpts[i];
+            const n = newOpts[i];
+            if (!o && n) {
+                optionChanges.push({
+                    index: i,
+                    type: "added",
+                    newText: n.text,
+                    newCorrect: Boolean(n.isCorrect),
+                    newExplanation: n.explanation || ""
+                });
+            } else if (o && !n) {
+                optionChanges.push({
+                    index: i,
+                    type: "removed",
+                    oldText: o.text,
+                    oldCorrect: Boolean(o.isCorrect)
+                });
+            } else if (o && n) {
+                const textChanged = (o.text || "") !== (n.text || "");
+                const correctChanged = Boolean(o.isCorrect) !== Boolean(n.isCorrect);
+                const explanationChanged = (o.explanation || "") !== (n.explanation || "");
+
+                if (textChanged || correctChanged || explanationChanged) {
+                    optionChanges.push({
+                        index: i,
+                        type: "modified",
+                        textChanged,
+                        correctChanged,
+                        explanationChanged,
+                        oldText: o.text,
+                        newText: n.text,
+                        oldCorrect: Boolean(o.isCorrect),
+                        newCorrect: Boolean(n.isCorrect),
+                        oldExplanation: o.explanation || "",
+                        newExplanation: n.explanation || ""
+                    });
+                }
+            }
+        }
+
+        return (
+            <div
+                style={{
+                    marginTop: 8,
+                    padding: "8px 12px",
+                    borderRadius: 6,
+                    background: "#fafafa",
+                    border: "1px solid #f0f0f0"
+                }}
+            >
+                {existingQ ? (
+                    <>
+                        {promptChanged ? (
+                            <div style={{ marginBottom: 6 }}>
+                                <Text type="secondary" style={{ fontSize: 12 }}>
+                                    {isBg ? "Въпрос:" : "Prompt:"}
+                                </Text>
+                                <div>
+                                    <Text delete type="secondary" style={{ fontSize: 12 }}>
+                                        {oldPrompt}
+                                    </Text>
+                                </div>
+                                <div>
+                                    <Text strong style={{ color: "#389e0d" }}>
+                                        {newPrompt}
+                                    </Text>
+                                </div>
+                            </div>
+                        ) : (
+                            <div style={{ marginBottom: 6 }}>
+                                <Text type="secondary" style={{ fontSize: 12 }}>
+                                    {isBg ? "Въпрос (без промяна):" : "Prompt (unchanged):"}{" "}
+                                </Text>
+                                <Text>{newPrompt}</Text>
+                            </div>
+                        )}
+
+                        {optionChanges.length === 0 ? (
+                            <Text type="secondary" style={{ fontSize: 12 }}>
+                                {isBg
+                                    ? "Няма промени по отговорите."
+                                    : "No changes to answer options."}
+                            </Text>
+                        ) : (
+                            <Space direction="vertical" size={4} style={{ width: "100%" }}>
+                                {optionChanges.map((ch) => (
+                                    <div key={ch.index} style={{ fontSize: 12 }}>
+                                        <Tag
+                                            color={
+                                                ch.type === "added"
+                                                    ? "green"
+                                                    : ch.type === "removed"
+                                                        ? "red"
+                                                        : ch.correctChanged && !ch.textChanged
+                                                            ? "gold"
+                                                            : "blue"
+                                            }
+                                        >
+                                            {isBg
+                                                ? `Опция ${ch.index + 1}`
+                                                : `Option ${ch.index + 1}`}
+                                        </Tag>
+                                        {ch.type === "added" && (
+                                            <Text strong style={{ color: "#389e0d" }}>
+                                                + {ch.newText}
+                                                {ch.newCorrect
+                                                    ? isBg
+                                                        ? " (верен)"
+                                                        : " (correct)"
+                                                    : ""}
+                                                {ch.newExplanation
+                                                    ? ` — ${ch.newExplanation}`
+                                                    : ""}
+                                            </Text>
+                                        )}
+                                        {ch.type === "removed" && (
+                                            <Text delete type="secondary">
+                                                - {ch.oldText}
+                                            </Text>
+                                        )}
+                                        {ch.type === "modified" && (
+                                            <span>
+                                                {ch.textChanged ? (
+                                                    <>
+                                                        <Text delete type="secondary">
+                                                            {ch.oldText}
+                                                            {ch.oldCorrect ? " ✓" : ""}
+                                                        </Text>
+                                                        {" → "}
+                                                        <Text strong style={{ color: "#1677ff" }}>
+                                                            {ch.newText}
+                                                            {ch.newCorrect
+                                                                ? isBg
+                                                                    ? " (верен)"
+                                                                    : " (correct)"
+                                                                : ""}
+                                                        </Text>
+                                                    </>
+                                                ) : (
+                                                    <Text strong>{ch.newText}</Text>
+                                                )}
+
+                                                {ch.correctChanged && (
+                                                    <Tag
+                                                        color={ch.newCorrect ? "green" : "default"}
+                                                        style={{ marginLeft: 6 }}
+                                                    >
+                                                        {ch.newCorrect
+                                                            ? isBg
+                                                                ? "Маркиран като верен"
+                                                                : "Marked as correct"
+                                                            : isBg
+                                                                ? "Вече не е верен"
+                                                                : "Unmarked as correct"}
+                                                    </Tag>
+                                                )}
+
+                                                {ch.explanationChanged && (
+                                                    <div style={{ paddingLeft: 12, marginTop: 2 }}>
+                                                        <Text type="secondary" style={{ fontSize: 11 }}>
+                                                            {isBg ? "Обяснение:" : "Explanation:"}{" "}
+                                                        </Text>
+                                                        {ch.oldExplanation && (
+                                                            <>
+                                                                <Text delete type="secondary" style={{ fontSize: 11 }}>
+                                                                    {ch.oldExplanation}
+                                                                </Text>
+                                                                {" → "}
+                                                            </>
+                                                        )}
+                                                        <Text style={{ fontSize: 11 }}>
+                                                            {ch.newExplanation || (isBg ? "(премахнато)" : "(removed)")}
+                                                        </Text>
+                                                    </div>
+                                                )}
+                                            </span>
+                                        )}
+                                    </div>
+                                ))}
+                            </Space>
+                        )}
+                    </>
+                ) : (
+                    <Space direction="vertical" size={4} style={{ width: "100%" }}>
+                        <Text strong>{newPrompt}</Text>
+                        {newOpts.map((opt, idx) => (
+                            <Text
+                                key={opt.id || idx}
+                                strong={Boolean(opt.isCorrect)}
+                                type={opt.isCorrect ? undefined : "secondary"}
+                                style={{ fontSize: 12 }}
+                            >
+                                {idx + 1}. {opt.text}{" "}
+                                {opt.isCorrect
+                                    ? isBg
+                                        ? "(верен)"
+                                        : "(correct)"
+                                    : ""}
+                            </Text>
+                        ))}
+                    </Space>
+                )}
+            </div>
+        );
     };
 
     const renderProposalBody = (proposal) => {
@@ -818,16 +1070,10 @@ export default function CourseEditorPage() {
                         <Text strong>{proposer}</Text>{" "}
                         <Text type="secondary">
                             {isBg
-                                ? `предлага редакция на въпрос в „${targetTopic?.title || "тема"}“:`
-                                : `proposes editing a question in "${targetTopic?.title || "topic"}":`}
+                                ? `предлага промени по въпрос в „${targetTopic?.title || "тема"}“:`
+                                : `proposes changes to a question in "${targetTopic?.title || "topic"}":`}
                         </Text>
-                        {proposal.proposedQuestion?.question && (
-                            <div style={{ marginTop: 6 }}>
-                                <Text strong>
-                                    {proposal.proposedQuestion.question}
-                                </Text>
-                            </div>
-                        )}
+                        {renderQuestionEditDiff(proposal, targetTopic)}
                     </div>
                 );
 
@@ -1053,7 +1299,6 @@ export default function CourseEditorPage() {
                             </Text>
                         </div>
 
-                        {/* Co-owners */}
                         <div style={{ marginTop: 12 }}>
                             <Space size={[6, 6]} wrap align="center">
                                 <TeamOutlined style={{ color: "#722ed1" }} />
@@ -1108,7 +1353,6 @@ export default function CourseEditorPage() {
                         />
                     ) : (
                         <>
-                            {/* Your Own Open Proposals */}
                             {myOpenProposals.length > 0 && (
                                 <div style={{ marginBottom: 20 }}>
                                     <Text
@@ -1180,9 +1424,16 @@ export default function CourseEditorPage() {
                                                         danger
                                                         size="small"
                                                         icon={<CloseOutlined />}
+                                                        loading={
+                                                            cancellingProposalId ===
+                                                            proposal.id
+                                                        }
+                                                        disabled={Boolean(
+                                                            cancellingProposalId
+                                                        )}
                                                         onClick={() =>
-                                                            setCancelProposalTarget(
-                                                                proposal
+                                                            handleCancelOwnProposal(
+                                                                proposal.id
                                                             )
                                                         }
                                                     >
@@ -1199,7 +1450,6 @@ export default function CourseEditorPage() {
                                 </div>
                             )}
 
-                            {/* Incoming Co-Owner Proposals to Vote On */}
                             {incomingOpenProposals.length > 0 && (
                                 <Space
                                     direction="vertical"
@@ -1972,61 +2222,6 @@ export default function CourseEditorPage() {
                         onChange={(e) => setProposalReason(e.target.value)}
                     />
                 </Space>
-            </Modal>
-
-            {/* Separate Modal: Cancel Own Proposal */}
-            <Modal
-                open={Boolean(cancelProposalTarget)}
-                width={520}
-                title={
-                    <Space>
-                        <ExclamationCircleOutlined style={{ color: "#ff4d4f" }} />
-                        <span>
-                            {isBg
-                                ? "Отменяне на вашето предложение"
-                                : "Cancel Your Proposal"}
-                        </span>
-                    </Space>
-                }
-                okText={
-                    isBg ? "Да, отмени предложението" : "Yes, Cancel Proposal"
-                }
-                okButtonProps={{ danger: true }}
-                cancelText={isBg ? "Запази" : "Keep Open"}
-                confirmLoading={cancellingProposal}
-                onOk={handleCancelOwnProposal}
-                onCancel={() => setCancelProposalTarget(null)}
-                destroyOnClose
-            >
-                {cancelProposalTarget && (
-                    <Space
-                        direction="vertical"
-                        style={{ width: "100%", marginTop: 8 }}
-                        size="middle"
-                    >
-                        <Alert
-                            type="warning"
-                            showIcon
-                            message={
-                                isBg
-                                    ? "След отмяна предложението ще бъде премахнато и съсобствениците вече няма да могат да гласуват за него."
-                                    : "Cancelling removes this proposal so co-owners can no longer vote on it."
-                            }
-                        />
-
-                        <Card size="small">
-                            {renderProposalBody(cancelProposalTarget)}
-                            {cancelProposalTarget.reason && (
-                                <div style={{ marginTop: 6 }}>
-                                    <Text type="secondary" style={{ fontSize: 12 }}>
-                                        {isBg ? "Причина:" : "Reason:"}{" "}
-                                        {cancelProposalTarget.reason}
-                                    </Text>
-                                </div>
-                            )}
-                        </Card>
-                    </Space>
-                )}
             </Modal>
         </div>
     );
