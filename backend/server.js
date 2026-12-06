@@ -8,6 +8,7 @@ import { initRoomManager } from "./sockets/roomManager.js";
 import { initCourseSocket } from "./sockets/courseSocket.js";
 import { createProfileRouter } from "./routes/profileRoutes.js";
 import { createCourseRouter } from "./routes/courseRoutes.js";
+import { createProposalRouter } from "./routes/proposalRoutes.js";
 import { createRoomRouter } from "./routes/roomRoutes.js";
 
 const PORT = process.env.PORT || 4000;
@@ -35,6 +36,12 @@ const roomManager = initRoomManager(io, {
 const courseSocket = initCourseSocket(io);
 
 app.use("/", createProfileRouter());
+app.use(
+    "/",
+    createProposalRouter({
+        emitCourseUpdated: courseSocket.emitCourseUpdated
+    })
+);
 app.use(
     "/",
     createCourseRouter({
