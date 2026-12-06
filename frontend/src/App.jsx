@@ -24,7 +24,7 @@ import TopHeader from "./components/TopHeader";
 import { QuizSelectionsProvider } from "./context/QuizSelectionsContext";
 import { UserProfileProvider } from "./context/UserProfileContext";
 import ProfilePage from "./components/ProfilePage";
-import CourseEditorPage from "./components/CourseEditorPage";
+import CourseEditorPage from "./pages/CourseEditorPage";
 import JoinCoursePage from "./components/JoinCoursePage";
 import PublicCoursesPage from "./components/PublicCoursesPage";
 import MyCoursesPage from "./components/MyCoursesPage";
