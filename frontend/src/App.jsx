@@ -27,6 +27,7 @@ import ProfilePage from "./components/ProfilePage";
 import CourseEditorPage from "./components/CourseEditorPage";
 import JoinCoursePage from "./components/JoinCoursePage";
 import PublicCoursesPage from "./components/PublicCoursesPage";
+import MyCoursesPage from "./components/MyCoursesPage";
 
 const LanguageContext = createContext({
     lang: "bg", // Default to Bulgarian
@@ -111,6 +112,7 @@ export default function App() {
                                 <Route path="/practice" element={<PracticeScreen />} />
                                 <Route path="/profile" element={<ProfilePage />} />
                                 <Route path="/join/:inviteCode" element={<JoinCoursePage />} />
+                                <Route path="/profile/courses" element={<MyCoursesPage />} />
                                 <Route path="/profile/courses/:slug" element={<CourseEditorPage />} />
                                 <Route path="/public-courses" element={<PublicCoursesPage />} />
                                 <Route path="*" element={<Navigate to="/" replace />} />

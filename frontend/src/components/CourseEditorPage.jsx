@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
     Alert,
@@ -122,9 +122,35 @@ export default function CourseEditorPage() {
     const [proposalReason, setProposalReason] = useState("");
     const [submittingProposal, setSubmittingProposal] = useState(false);
 
+    // Separate modal for cancelling a proposal created by the current user
+    const [cancelProposalTarget, setCancelProposalTarget] = useState(null);
+    const [cancellingProposal, setCancellingProposal] = useState(false);
+
     // Voting & Leave Course states
     const [votingKey, setVotingKey] = useState(null);
     const [leavingCourse, setLeavingCourse] = useState(false);
+
+    // Refs so socket listener always sees latest modal state without re-subscribing
+    const isQuestionModalOpenRef = useRef(isQuestionModalOpen);
+    const isTopicModalOpenRef = useRef(isTopicModalOpen);
+    const deleteProposalTargetRef = useRef(deleteProposalTarget);
+    const cancelProposalTargetRef = useRef(cancelProposalTarget);
+
+    useEffect(() => {
+        isQuestionModalOpenRef.current = isQuestionModalOpen;
+    }, [isQuestionModalOpen]);
+
+    useEffect(() => {
+        isTopicModalOpenRef.current = isTopicModalOpen;
+    }, [isTopicModalOpen]);
+
+    useEffect(() => {
+        deleteProposalTargetRef.current = deleteProposalTarget;
+    }, [deleteProposalTarget]);
+
+    useEffect(() => {
+        cancelProposalTargetRef.current = cancelProposalTarget;
+    }, [cancelProposalTarget]);
 
     const resolveContributorNames = useCallback(async (courseData, signal) => {
         if (!courseData) return;
@@ -211,9 +237,9 @@ export default function CourseEditorPage() {
                 if (!signal?.aborted) {
                     setErrorMsg(
                         err.message ||
-                            (isBg
-                                ? "Неуспешно зареждане на курса."
-                                : "Could not load course.")
+                        (isBg
+                            ? "Неуспешно зареждане на курса."
+                            : "Could not load course.")
                     );
                 }
             } finally {
@@ -250,10 +276,19 @@ export default function CourseEditorPage() {
             }
 
             const incoming = payload.course;
+            const isSelfUpdate = Boolean(
+                payload.actorUserId && userId && payload.actorUserId === userId
+            );
+            const hasOpenModal =
+                isQuestionModalOpenRef.current ||
+                isTopicModalOpenRef.current ||
+                Boolean(deleteProposalTargetRef.current) ||
+                Boolean(cancelProposalTargetRef.current);
+
             const stillMember = Boolean(
                 userId &&
-                    Array.isArray(incoming.members) &&
-                    incoming.members.some((m) => m?.userId === userId)
+                Array.isArray(incoming.members) &&
+                incoming.members.some((m) => m?.userId === userId)
             );
 
             setPermissions((prev) => ({
@@ -262,17 +297,21 @@ export default function CourseEditorPage() {
                 canContribute: stillMember
             }));
 
-            // Avoid clobbering active modal edits while a user is typing
-            if (
-                isQuestionModalOpen ||
-                isTopicModalOpen ||
-                Boolean(deleteProposalTarget)
-            ) {
+            if (isSelfUpdate) {
+                message.success(
+                    isBg
+                        ? "Вие обновихте курса."
+                        : "You have updated the course."
+                );
+            } else if (hasOpenModal) {
                 message.info(
                     isBg
                         ? "Курсът беше обновен от друг участник. Затворете прозореца за новите данни."
                         : "Course updated by a co-owner. Close your open modal to see latest changes."
                 );
+            }
+
+            if (hasOpenModal) {
                 return;
             }
 
@@ -293,15 +332,7 @@ export default function CourseEditorPage() {
             socket.off("course:updated", handleCourseUpdated);
             socket.emit("course:unsubscribe", { slug: normalizedSlug });
         };
-    }, [
-        slug,
-        userId,
-        isBg,
-        isQuestionModalOpen,
-        isTopicModalOpen,
-        deleteProposalTarget,
-        resolveContributorNames
-    ]);
+    }, [slug, userId, isBg, resolveContributorNames]);
 
     const applyCoursePayload = useCallback(
         (nextCourse) => {
@@ -337,12 +368,24 @@ export default function CourseEditorPage() {
         ? course.members.length
         : 1;
 
-    const openProposals = useMemo(
+    const incomingOpenProposals = useMemo(
         () =>
             Array.isArray(course?.proposals)
-                ? course.proposals.filter((p) => p?.status === "open")
+                ? course.proposals.filter(
+                    (p) => p?.status === "open" && p?.proposedBy !== userId
+                )
                 : [],
-        [course]
+        [course, userId]
+    );
+
+    const myOpenProposals = useMemo(
+        () =>
+            Array.isArray(course?.proposals)
+                ? course.proposals.filter(
+                    (p) => p?.status === "open" && p?.proposedBy === userId
+                )
+                : [],
+        [course, userId]
     );
 
     const handleCopyInviteLink = async () => {
@@ -388,7 +431,7 @@ export default function CourseEditorPage() {
                         ? "Напуснахте съвместния курс."
                         : "Left collaborative course."
             );
-            navigate("/profile");
+            navigate("/profile/courses");
         } catch (err) {
             message.error(err.message || "Failed to leave course");
         } finally {
@@ -430,9 +473,9 @@ export default function CourseEditorPage() {
                 if (!res.ok) throw new Error(data.error || "Failed to rename topic");
 
                 applyCoursePayload(data.course);
-                message.success(
-                    isBg ? "Темата е преименувана." : "Topic renamed."
-                );
+                setIsTopicModalOpen(false);
+                setEditingTopic(null);
+                topicForm.resetFields();
             } else {
                 const res = await fetch(
                     `${API_BASE}/api/courses/${encodeURIComponent(slug)}/topics`,
@@ -446,14 +489,10 @@ export default function CourseEditorPage() {
                 if (!res.ok) throw new Error(data.error || "Failed to create topic");
 
                 applyCoursePayload(data.course);
-                message.success(
-                    isBg ? "Темата е добавена." : "Topic created."
-                );
+                setIsTopicModalOpen(false);
+                setEditingTopic(null);
+                topicForm.resetFields();
             }
-
-            setIsTopicModalOpen(false);
-            setEditingTopic(null);
-            topicForm.resetFields();
         } catch (err) {
             if (err?.errorFields) return;
             message.error(err.message || "Failed to save topic");
@@ -477,7 +516,6 @@ export default function CourseEditorPage() {
             if (!res.ok) throw new Error(data.error || "Failed to delete topic");
 
             applyCoursePayload(data.course);
-            message.success(isBg ? "Темата е изтрита." : "Topic deleted.");
         } catch (err) {
             message.error(err.message || "Failed to delete topic");
         }
@@ -541,9 +579,6 @@ export default function CourseEditorPage() {
                 if (!res.ok) throw new Error(data.error || "Failed to add question");
 
                 applyCoursePayload(data.course);
-                message.success(
-                    isBg ? "Въпросът е добавен." : "Question added."
-                );
             } else if (questionModalMode === "edit") {
                 const topic = (course?.topics || []).find(
                     (t) => t.id === questionTargetTopicId
@@ -567,9 +602,6 @@ export default function CourseEditorPage() {
                 if (!res.ok) throw new Error(data.error || "Failed to update question");
 
                 applyCoursePayload(data.course);
-                message.success(
-                    isBg ? "Въпросът е обновен." : "Question updated."
-                );
             } else if (questionModalMode === "propose") {
                 const res = await fetch(
                     `${API_BASE}/api/courses/${encodeURIComponent(slug)}/proposals`,
@@ -592,15 +624,6 @@ export default function CourseEditorPage() {
                 }
 
                 applyCoursePayload(data.course);
-                message.success(
-                    data.proposal?.status === "approved"
-                        ? isBg
-                            ? "Промяната беше приложена."
-                            : "Edit applied."
-                        : isBg
-                            ? "Предложението за редакция е изпратено за гласуване!"
-                            : "Edit proposal submitted for majority vote!"
-                );
             }
 
             setIsQuestionModalOpen(false);
@@ -640,9 +663,6 @@ export default function CourseEditorPage() {
             if (!res.ok) throw new Error(data.error || "Failed to delete question");
 
             applyCoursePayload(data.course);
-            message.success(
-                isBg ? "Въпросът е изтрит." : "Question deleted."
-            );
         } catch (err) {
             message.error(err.message || "Failed to delete question");
         }
@@ -676,17 +696,67 @@ export default function CourseEditorPage() {
             }
 
             applyCoursePayload(data.course);
-            message.success(
-                isBg
-                    ? "Предложението за изтриване е пуснато за гласуване!"
-                    : "Deletion proposal submitted for majority vote!"
-            );
             setDeleteProposalTarget(null);
             setProposalReason("");
         } catch (err) {
             message.error(err.message || "Failed to submit deletion proposal");
         } finally {
             setSubmittingProposal(false);
+        }
+    };
+
+    const handleCancelOwnProposal = async () => {
+        if (!cancelProposalTarget?.id || !slug || !userId) return;
+
+        setCancellingProposal(true);
+        try {
+            const res = await fetch(
+                `${API_BASE}/api/courses/${encodeURIComponent(slug)}/proposals/${encodeURIComponent(cancelProposalTarget.id)}`,
+                {
+                    method: "DELETE",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ userId })
+                }
+            );
+            const data = await res.json();
+            if (!res.ok) {
+                throw new Error(
+                    data.error ||
+                    (isBg
+                        ? "Неуспешно отменяне на предложението."
+                        : "Failed to cancel proposal.")
+                );
+            }
+
+            if (data.course) {
+                applyCoursePayload(data.course);
+            } else {
+                setCourse((prev) => {
+                    if (!prev) return prev;
+                    return {
+                        ...prev,
+                        proposals: (prev.proposals || []).filter(
+                            (p) => p.id !== cancelProposalTarget.id
+                        )
+                    };
+                });
+            }
+
+            message.success(
+                isBg
+                    ? "Предложението беше отменено."
+                    : "Your proposal has been cancelled."
+            );
+            setCancelProposalTarget(null);
+        } catch (err) {
+            message.error(
+                err.message ||
+                (isBg
+                    ? "Грешка при отменяне на предложението."
+                    : "Could not cancel proposal.")
+            );
+        } finally {
+            setCancellingProposal(false);
         }
     };
 
@@ -708,30 +778,6 @@ export default function CourseEditorPage() {
             if (!res.ok) throw new Error(data.error || "Failed to record vote");
 
             applyCoursePayload(data.course);
-
-            if (data.proposal?.status === "approved") {
-                message.success(
-                    isBg
-                        ? "Мнозинството одобри предложението — промяната е приложена!"
-                        : "Majority approved — change applied!"
-                );
-            } else if (data.proposal?.status === "rejected") {
-                message.info(
-                    isBg
-                        ? "Предложението беше отхвърлено с мнозинство."
-                        : "Proposal rejected by majority vote."
-                );
-            } else {
-                message.success(
-                    choice === "yes"
-                        ? isBg
-                            ? "Гласувахте „За“."
-                            : "Voted Yes."
-                        : isBg
-                            ? "Гласувахте „Против“."
-                            : "Voted No."
-                );
-            }
         } catch (err) {
             message.error(err.message || "Failed to submit vote");
         } finally {
@@ -873,10 +919,12 @@ export default function CourseEditorPage() {
                 <Button
                     type="text"
                     icon={<ArrowLeftOutlined />}
-                    onClick={() => navigate("/profile")}
+                    onClick={() => navigate("/profile/courses")}
                     style={{ marginBottom: 16, paddingInline: 0 }}
                 >
-                    {isBg ? "Обратно към профила" : "Back to Profile"}
+                    {isBg
+                        ? "Обратно към моите курсове"
+                        : "Back to My Courses"}
                 </Button>
                 <Alert
                     type="error"
@@ -889,6 +937,7 @@ export default function CourseEditorPage() {
     }
 
     const topics = Array.isArray(course.topics) ? course.topics : [];
+    const totalOpenCount = incomingOpenProposals.length + myOpenProposals.length;
 
     return (
         <div
@@ -913,10 +962,12 @@ export default function CourseEditorPage() {
                 <Button
                     type="text"
                     icon={<ArrowLeftOutlined />}
-                    onClick={() => navigate("/profile")}
+                    onClick={() => navigate("/profile/courses")}
                     style={{ paddingInline: 0 }}
                 >
-                    {isBg ? "Обратно към профила" : "Back to Profile"}
+                    {isBg
+                        ? "Обратно към моите курсове"
+                        : "Back to My Courses"}
                 </Button>
 
                 <Space wrap>
@@ -1042,11 +1093,11 @@ export default function CourseEditorPage() {
                                     ? "Отворени предложения за гласуване"
                                     : "Open Proposals (Majority Vote)"}
                             </span>
-                            <Badge count={openProposals.length} size="small" />
+                            <Badge count={totalOpenCount} size="small" />
                         </Space>
                     }
                 >
-                    {openProposals.length === 0 ? (
+                    {totalOpenCount === 0 ? (
                         <Empty
                             image={Empty.PRESENTED_IMAGE_SIMPLE}
                             description={
@@ -1056,111 +1107,228 @@ export default function CourseEditorPage() {
                             }
                         />
                     ) : (
-                        <Space
-                            direction="vertical"
-                            style={{ width: "100%" }}
-                            size="middle"
-                        >
-                            {openProposals.map((proposal) => {
-                                const myVote = Array.isArray(proposal.votes)
-                                    ? proposal.votes.find((v) => v.userId === userId)
-                                        ?.choice || null
-                                    : null;
-                                const yesKey = `${proposal.id}:yes`;
-                                const noKey = `${proposal.id}:no`;
+                        <>
+                            {/* Your Own Open Proposals */}
+                            {myOpenProposals.length > 0 && (
+                                <div style={{ marginBottom: 20 }}>
+                                    <Text
+                                        strong
+                                        style={{ display: "block", marginBottom: 10 }}
+                                    >
+                                        {isBg
+                                            ? `Вашите отворени предложения (${myOpenProposals.length})`
+                                            : `Your Open Proposals (${myOpenProposals.length})`}
+                                    </Text>
 
-                                return (
-                                    <Card key={proposal.id} size="small">
-                                        {renderProposalBody(proposal)}
-
-                                        {proposal.reason && (
-                                            <div style={{ marginTop: 6 }}>
-                                                <Text
-                                                    type="secondary"
-                                                    style={{ fontSize: 12 }}
+                                    <Space
+                                        direction="vertical"
+                                        style={{ width: "100%" }}
+                                        size="small"
+                                    >
+                                        {myOpenProposals.map((proposal) => (
+                                            <Card key={proposal.id} size="small">
+                                                <div
+                                                    style={{
+                                                        display: "flex",
+                                                        justifyContent: "space-between",
+                                                        alignItems: "flex-start",
+                                                        gap: 12,
+                                                        flexWrap: "wrap"
+                                                    }}
                                                 >
-                                                    {isBg ? "Причина:" : "Reason:"}{" "}
-                                                    {proposal.reason}
-                                                </Text>
-                                            </div>
-                                        )}
+                                                    <div style={{ flex: 1, minWidth: 220 }}>
+                                                        {renderProposalBody(proposal)}
+                                                        {proposal.reason && (
+                                                            <div style={{ marginTop: 4 }}>
+                                                                <Text
+                                                                    type="secondary"
+                                                                    style={{ fontSize: 12 }}
+                                                                >
+                                                                    {isBg
+                                                                        ? "Причина:"
+                                                                        : "Reason:"}{" "}
+                                                                    {proposal.reason}
+                                                                </Text>
+                                                            </div>
+                                                        )}
+                                                        <Space
+                                                            size={6}
+                                                            style={{ marginTop: 8 }}
+                                                        >
+                                                            <Tag color="green">
+                                                                {isBg ? "За:" : "Yes:"}{" "}
+                                                                {proposal.yesCount}
+                                                            </Tag>
+                                                            <Tag color="volcano">
+                                                                {isBg
+                                                                    ? "Против:"
+                                                                    : "No:"}{" "}
+                                                                {proposal.noCount}
+                                                            </Tag>
+                                                            <Text
+                                                                type="secondary"
+                                                                style={{ fontSize: 12 }}
+                                                            >
+                                                                {isBg
+                                                                    ? `Нужни са ${proposal.requiredYes} „За“`
+                                                                    : `Needs ${proposal.requiredYes} Yes`}
+                                                            </Text>
+                                                        </Space>
+                                                    </div>
 
-                                        <Divider style={{ margin: "10px 0" }} />
+                                                    <Button
+                                                        danger
+                                                        size="small"
+                                                        icon={<CloseOutlined />}
+                                                        onClick={() =>
+                                                            setCancelProposalTarget(
+                                                                proposal
+                                                            )
+                                                        }
+                                                    >
+                                                        {isBg ? "Отмени" : "Cancel"}
+                                                    </Button>
+                                                </div>
+                                            </Card>
+                                        ))}
+                                    </Space>
 
-                                        <div
-                                            style={{
-                                                display: "flex",
-                                                justifyContent: "space-between",
-                                                alignItems: "center",
-                                                flexWrap: "wrap",
-                                                gap: 8
-                                            }}
-                                        >
-                                            <Space size={6} wrap>
-                                                <Tag color="green">
-                                                    {isBg ? "За:" : "Yes:"}{" "}
-                                                    {proposal.yesCount}
-                                                </Tag>
-                                                <Tag color="volcano">
-                                                    {isBg ? "Против:" : "No:"}{" "}
-                                                    {proposal.noCount}
-                                                </Tag>
-                                                <Text
-                                                    type="secondary"
-                                                    style={{ fontSize: 12 }}
-                                                >
-                                                    {isBg
-                                                        ? `Нужни са ${proposal.requiredYes} „За“`
-                                                        : `Needs ${proposal.requiredYes} Yes`}
-                                                </Text>
-                                            </Space>
+                                    {incomingOpenProposals.length > 0 && (
+                                        <Divider style={{ margin: "16px 0" }} />
+                                    )}
+                                </div>
+                            )}
 
-                                            <Space size="small">
-                                                <Button
-                                                    size="small"
-                                                    type={
-                                                        myVote === "yes"
-                                                            ? "primary"
-                                                            : "default"
-                                                    }
-                                                    icon={<CheckOutlined />}
-                                                    loading={votingKey === yesKey}
-                                                    disabled={Boolean(votingKey)}
-                                                    onClick={() =>
-                                                        handleVoteProposal(
-                                                            proposal.id,
-                                                            "yes"
-                                                        )
-                                                    }
+                            {/* Incoming Co-Owner Proposals to Vote On */}
+                            {incomingOpenProposals.length > 0 && (
+                                <Space
+                                    direction="vertical"
+                                    style={{ width: "100%" }}
+                                    size="middle"
+                                >
+                                    {myOpenProposals.length > 0 && (
+                                        <Text strong>
+                                            {isBg
+                                                ? `Предложения от съсобственици (${incomingOpenProposals.length})`
+                                                : `Co-Owner Proposals to Vote On (${incomingOpenProposals.length})`}
+                                        </Text>
+                                    )}
+
+                                    {incomingOpenProposals.map((proposal) => {
+                                        const myVote = Array.isArray(proposal.votes)
+                                            ? proposal.votes.find(
+                                                (v) => v.userId === userId
+                                            )?.choice || null
+                                            : null;
+                                        const yesKey = `${proposal.id}:yes`;
+                                        const noKey = `${proposal.id}:no`;
+
+                                        return (
+                                            <Card key={proposal.id} size="small">
+                                                {renderProposalBody(proposal)}
+
+                                                {proposal.reason && (
+                                                    <div style={{ marginTop: 6 }}>
+                                                        <Text
+                                                            type="secondary"
+                                                            style={{ fontSize: 12 }}
+                                                        >
+                                                            {isBg
+                                                                ? "Причина:"
+                                                                : "Reason:"}{" "}
+                                                            {proposal.reason}
+                                                        </Text>
+                                                    </div>
+                                                )}
+
+                                                <Divider style={{ margin: "10px 0" }} />
+
+                                                <div
+                                                    style={{
+                                                        display: "flex",
+                                                        justifyContent: "space-between",
+                                                        alignItems: "center",
+                                                        flexWrap: "wrap",
+                                                        gap: 8
+                                                    }}
                                                 >
-                                                    {isBg ? "За" : "Vote Yes"}
-                                                </Button>
-                                                <Button
-                                                    size="small"
-                                                    danger={myVote === "no"}
-                                                    type={
-                                                        myVote === "no"
-                                                            ? "primary"
-                                                            : "default"
-                                                    }
-                                                    icon={<CloseOutlined />}
-                                                    loading={votingKey === noKey}
-                                                    disabled={Boolean(votingKey)}
-                                                    onClick={() =>
-                                                        handleVoteProposal(
-                                                            proposal.id,
-                                                            "no"
-                                                        )
-                                                    }
-                                                >
-                                                    {isBg ? "Против" : "Vote No"}
-                                                </Button>
-                                            </Space>
-                                        </div>
-                                    </Card>
-                                );
-                            })}
-                        </Space>
+                                                    <Space size={6} wrap>
+                                                        <Tag color="green">
+                                                            {isBg ? "За:" : "Yes:"}{" "}
+                                                            {proposal.yesCount}
+                                                        </Tag>
+                                                        <Tag color="volcano">
+                                                            {isBg
+                                                                ? "Против:"
+                                                                : "No:"}{" "}
+                                                            {proposal.noCount}
+                                                        </Tag>
+                                                        <Text
+                                                            type="secondary"
+                                                            style={{ fontSize: 12 }}
+                                                        >
+                                                            {isBg
+                                                                ? `Нужни са ${proposal.requiredYes} „За“`
+                                                                : `Needs ${proposal.requiredYes} Yes`}
+                                                        </Text>
+                                                    </Space>
+
+                                                    <Space size="small">
+                                                        <Button
+                                                            size="small"
+                                                            type={
+                                                                myVote === "yes"
+                                                                    ? "primary"
+                                                                    : "default"
+                                                            }
+                                                            icon={<CheckOutlined />}
+                                                            loading={
+                                                                votingKey === yesKey
+                                                            }
+                                                            disabled={Boolean(votingKey)}
+                                                            onClick={() =>
+                                                                handleVoteProposal(
+                                                                    proposal.id,
+                                                                    "yes"
+                                                                )
+                                                            }
+                                                        >
+                                                            {isBg
+                                                                ? "За"
+                                                                : "Vote Yes"}
+                                                        </Button>
+                                                        <Button
+                                                            size="small"
+                                                            danger={myVote === "no"}
+                                                            type={
+                                                                myVote === "no"
+                                                                    ? "primary"
+                                                                    : "default"
+                                                            }
+                                                            icon={<CloseOutlined />}
+                                                            loading={
+                                                                votingKey === noKey
+                                                            }
+                                                            disabled={Boolean(votingKey)}
+                                                            onClick={() =>
+                                                                handleVoteProposal(
+                                                                    proposal.id,
+                                                                    "no"
+                                                                )
+                                                            }
+                                                        >
+                                                            {isBg
+                                                                ? "Против"
+                                                                : "Vote No"}
+                                                        </Button>
+                                                    </Space>
+                                                </div>
+                                            </Card>
+                                        );
+                                    })}
+                                </Space>
+                            )}
+                        </>
                     )}
                 </Card>
             )}
@@ -1804,6 +1972,61 @@ export default function CourseEditorPage() {
                         onChange={(e) => setProposalReason(e.target.value)}
                     />
                 </Space>
+            </Modal>
+
+            {/* Separate Modal: Cancel Own Proposal */}
+            <Modal
+                open={Boolean(cancelProposalTarget)}
+                width={520}
+                title={
+                    <Space>
+                        <ExclamationCircleOutlined style={{ color: "#ff4d4f" }} />
+                        <span>
+                            {isBg
+                                ? "Отменяне на вашето предложение"
+                                : "Cancel Your Proposal"}
+                        </span>
+                    </Space>
+                }
+                okText={
+                    isBg ? "Да, отмени предложението" : "Yes, Cancel Proposal"
+                }
+                okButtonProps={{ danger: true }}
+                cancelText={isBg ? "Запази" : "Keep Open"}
+                confirmLoading={cancellingProposal}
+                onOk={handleCancelOwnProposal}
+                onCancel={() => setCancelProposalTarget(null)}
+                destroyOnClose
+            >
+                {cancelProposalTarget && (
+                    <Space
+                        direction="vertical"
+                        style={{ width: "100%", marginTop: 8 }}
+                        size="middle"
+                    >
+                        <Alert
+                            type="warning"
+                            showIcon
+                            message={
+                                isBg
+                                    ? "След отмяна предложението ще бъде премахнато и съсобствениците вече няма да могат да гласуват за него."
+                                    : "Cancelling removes this proposal so co-owners can no longer vote on it."
+                            }
+                        />
+
+                        <Card size="small">
+                            {renderProposalBody(cancelProposalTarget)}
+                            {cancelProposalTarget.reason && (
+                                <div style={{ marginTop: 6 }}>
+                                    <Text type="secondary" style={{ fontSize: 12 }}>
+                                        {isBg ? "Причина:" : "Reason:"}{" "}
+                                        {cancelProposalTarget.reason}
+                                    </Text>
+                                </div>
+                            )}
+                        </Card>
+                    </Space>
+                )}
             </Modal>
         </div>
     );
