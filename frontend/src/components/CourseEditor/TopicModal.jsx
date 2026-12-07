@@ -1,44 +1,29 @@
-import React, { useEffect, useState } from "react";
-import { Input, Modal } from "antd";
+import React from "react";
+import { Form, Input, Modal } from "antd";
 
-// Modal for creating a new topic or renaming an existing topic owned by the current user.
 export default function TopicModal({
-    open,
-    mode = "create", // "create" | "rename"
-    initialTitle = "",
+    open = false,
+    editingTopic = null,
     isBg = false,
-    submitting = false,
-    onCancel,
-    onSubmit
+    saving = false,
+    form,
+    onOk,
+    onCancel
 }) {
-    const [title, setTitle] = useState(initialTitle || "");
-
-    useEffect(() => {
-        if (open) {
-            setTitle(initialTitle || "");
-        }
-    }, [open, initialTitle]);
-
-    const handleOk = () => {
-        const trimmed = title.trim();
-        if (!trimmed) return;
-        onSubmit?.(trimmed);
-    };
-
     return (
         <Modal
             open={open}
             title={
-                mode === "rename"
+                editingTopic
                     ? isBg
-                        ? "Преименувай тема"
+                        ? "Преименуване на тема"
                         : "Rename Topic"
                     : isBg
                         ? "Нова тема"
-                        : "New Topic"
+                        : "Create New Topic"
             }
             okText={
-                mode === "rename"
+                editingTopic
                     ? isBg
                         ? "Запази"
                         : "Save"
@@ -47,19 +32,33 @@ export default function TopicModal({
                         : "Create"
             }
             cancelText={isBg ? "Отказ" : "Cancel"}
-            confirmLoading={submitting}
-            okButtonProps={{ disabled: !title.trim() }}
-            onOk={handleOk}
+            confirmLoading={saving}
+            onOk={onOk}
             onCancel={onCancel}
             destroyOnClose
         >
-            <Input
-                placeholder={isBg ? "Заглавие на темата" : "Topic title"}
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                onPressEnter={handleOk}
-                autoFocus
-            />
+            <Form form={form} layout="vertical" style={{ marginTop: 12 }}>
+                <Form.Item
+                    name="title"
+                    label={isBg ? "Заглавие на темата" : "Topic Title"}
+                    rules={[
+                        {
+                            required: true,
+                            message: isBg
+                                ? "Въведете заглавие на темата"
+                                : "Please enter a topic title"
+                        }
+                    ]}
+                >
+                    <Input
+                        placeholder={
+                            isBg
+                                ? "напр. Променливи и типове данни"
+                                : "e.g., Variables & Data Types"
+                        }
+                    />
+                </Form.Item>
+            </Form>
         </Modal>
     );
 }

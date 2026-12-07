@@ -1,65 +1,59 @@
-import React, { useEffect, useState } from "react";
-import { Input, Modal } from "antd";
+import React from "react";
+import { Input, Modal, Space, Typography } from "antd";
+import { ExclamationCircleOutlined } from "@ant-design/icons";
 
-// Modal for entering a reason when submitting a delete_topic or delete_question proposal.
+const { Text } = Typography;
+
 export default function DeleteProposalModal({
-    target, // { kind: "topic" | "question", topicId, topicTitle, questionId, questionText } | null
+    target = null,
+    reason = "",
     isBg = false,
     submitting = false,
-    onCancel,
-    onConfirm
+    onChangeReason,
+    onOk,
+    onCancel
 }) {
-    const [reason, setReason] = useState("");
-
-    useEffect(() => {
-        if (target) {
-            setReason("");
-        }
-    }, [target]);
-
-    const isTopic = target?.kind === "topic";
-
     return (
         <Modal
             open={Boolean(target)}
             title={
-                isTopic
-                    ? isBg
-                        ? "Предложи изтриване на тема"
-                        : "Propose Topic Deletion"
-                    : isBg
-                        ? "Предложи изтриване на въпрос"
-                        : "Propose Question Deletion"
+                <Space>
+                    <ExclamationCircleOutlined style={{ color: "#ff4d4f" }} />
+                    <span>
+                        {isBg
+                            ? "Предложение за изтриване (Гласуване)"
+                            : "Propose Deletion (Majority Vote)"}
+                    </span>
+                </Space>
             }
-            okText={isBg ? "Изпрати предложение" : "Submit Proposal"}
+            okText={isBg ? "Пусни за гласуване" : "Submit Proposal"}
+            okButtonProps={{ danger: true }}
             cancelText={isBg ? "Отказ" : "Cancel"}
             confirmLoading={submitting}
-            onOk={() => onConfirm?.(reason.trim())}
+            onOk={onOk}
             onCancel={onCancel}
             destroyOnClose
         >
-            <div style={{ marginBottom: 10 }}>
-                {isTopic ? (
-                    <div>
-                        <strong>{isBg ? "Тема:" : "Topic:"}</strong> {target?.topicTitle}
-                    </div>
-                ) : (
-                    <div>
-                        <strong>{isBg ? "Въпрос:" : "Question:"}</strong> {target?.questionText}
-                    </div>
-                )}
-            </div>
-
-            <Input.TextArea
-                rows={3}
-                placeholder={
-                    isBg
-                        ? "Причина за предложението (по избор)"
-                        : "Reason for proposal (optional)"
-                }
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-            />
+            <Space direction="vertical" style={{ width: "100%", marginTop: 8 }}>
+                <Text>
+                    {target?.kind === "topic"
+                        ? isBg
+                            ? `Изтриването на чужда тема изисква одобрение с мнозинство: „${target.label}“.`
+                            : `Deleting a co-owner's topic requires a majority vote: "${target.label}".`
+                        : isBg
+                            ? `Изтриването на чужд въпрос изисква одобрение с мнозинство: „${target?.label}“.`
+                            : `Deleting a co-owner's question requires a majority vote: "${target?.label}".`}
+                </Text>
+                <Input
+                    placeholder={
+                        isBg
+                            ? "Причина за изтриването (по избор)..."
+                            : "Reason for deletion (optional)..."
+                    }
+                    value={reason}
+                    onChange={(e) => onChangeReason?.(e.target.value)}
+                />
+            </Space>
         </Modal>
     );
 }

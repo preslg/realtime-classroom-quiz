@@ -1,209 +1,250 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Button, Result, Spin, message } from "antd";
+import { Alert, Button, Form, Spin, message } from "antd";
+import { ArrowLeftOutlined } from "@ant-design/icons";
 import { useLanguage } from "../App";
 import { useUserProfile } from "../context/UserProfileContext";
 import { socket } from "../socket";
+import CourseTopBar from "../components/CourseEditor/CourseTopBar";
 import CourseHeaderCard from "../components/CourseEditor/CourseHeaderCard";
-import ProposalsPanel from "../components/CourseEditor/ProposalsPanel";
-import TopicsAccordion from "../components/CourseEditor/TopicsAccordion";
+import ProposalsSection from "../components/CourseEditor/ProposalsSection";
+import TopicsSection from "../components/CourseEditor/TopicsSection";
 import TopicModal from "../components/CourseEditor/TopicModal";
 import QuestionModal from "../components/CourseEditor/QuestionModal";
 import DeleteProposalModal from "../components/CourseEditor/DeleteProposalModal";
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:4000";
 
-const CONTENT_CHANGE_REASONS = new Set([
-    "course_updated",
-    "topic_created",
-    "topic_updated",
-    "topic_deleted",
-    "questions_added",
-    "member_joined",
-    "member_left"
-]);
-
-function normalizeSlug(value) {
-    return typeof value === "string" ? value.trim().toLowerCase() : "";
+function normalizeSlug(rawSlug) {
+    return typeof rawSlug === "string" ? rawSlug.trim().toLowerCase() : "";
 }
 
-function hasApprovedProposalChange(prevCourse, nextCourse) {
-    if (!prevCourse || !nextCourse) return false;
-    const prevMap = new Map(
-        (prevCourse.proposals || []).map((p) => [p.id, p.status])
+async function parseJsonSafe(res) {
+    const text = await res.text();
+    try {
+        return text ? JSON.parse(text) : {};
+    } catch {
+        throw new Error(
+            `Server returned non-JSON (${res.status}). Check that the API route exists on ${API_BASE}.`
+        );
+    }
+}
+
+function createEmptyQuestionFormValues() {
+    return {
+        question: "",
+        correctIndex: 0,
+        options: [
+            { text: "", explanation: "" },
+            { text: "", explanation: "" },
+            { text: "", explanation: "" },
+            { text: "", explanation: "" }
+        ]
+    };
+}
+
+function questionToFormValues(question) {
+    const rawOptions = Array.isArray(question?.options) ? question.options : [];
+    const correctIdx = Math.max(
+        0,
+        rawOptions.findIndex((o) => Boolean(o?.isCorrect))
     );
-    return (nextCourse.proposals || []).some(
-        (p) => p.status === "approved" && prevMap.get(p.id) !== "approved"
-    );
+
+    const options =
+        rawOptions.length >= 2
+            ? rawOptions.map((o) => ({
+                id: o.id,
+                text: o.text || "",
+                explanation: o.explanation || ""
+            }))
+            : createEmptyQuestionFormValues().options;
+
+    return {
+        question: question?.question || "",
+        correctIndex: correctIdx,
+        options
+    };
 }
 
 export default function CourseEditorPage() {
     const { slug } = useParams();
     const navigate = useNavigate();
     const { lang } = useLanguage();
-    const { profile } = useUserProfile();
-
     const isBg = lang === "bg";
-    const normalizedSlug = normalizeSlug(slug);
-    const userId = profile?.userId || "";
+
+    const { userId, displayName, loading: profileLoading } = useUserProfile();
 
     const [course, setCourse] = useState(null);
     const [permissions, setPermissions] = useState({
         isMember: false,
         canContribute: false
     });
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(null);
-    const [activeTopicKeys, setActiveTopicKeys] = useState([]);
-    const [contributorNames, setContributorNames] = useState({});
+    const [profileNames, setProfileNames] = useState({});
+    const [loadingCourse, setLoadingCourse] = useState(true);
+    const [errorMsg, setErrorMsg] = useState(null);
+    const [copiedInvite, setCopiedInvite] = useState(false);
 
-    // Modal state
-    const [topicModal, setTopicModal] = useState({
-        open: false,
-        mode: "create",
-        topicId: "",
-        initialTitle: ""
-    });
-    const [questionModal, setQuestionModal] = useState({
-        open: false,
-        mode: "create",
-        defaultTopicId: "",
-        initialQuestion: null
-    });
+    // Topic Modal (Create / Rename)
+    const [isTopicModalOpen, setIsTopicModalOpen] = useState(false);
+    const [editingTopic, setEditingTopic] = useState(null);
+    const [savingTopic, setSavingTopic] = useState(false);
+    const [topicForm] = Form.useForm();
+
+    // Question Modal (Create / Direct Edit / Propose Edit)
+    const [isQuestionModalOpen, setIsQuestionModalOpen] = useState(false);
+    const [questionModalMode, setQuestionModalMode] = useState("create"); // "create" | "edit" | "propose"
+    const [questionTargetTopicId, setQuestionTargetTopicId] = useState(null);
+    const [editingQuestion, setEditingQuestion] = useState(null);
+    const [savingQuestion, setSavingQuestion] = useState(false);
+    const [questionForm] = Form.useForm();
+
+    // Proposal confirmation / reason modal for deleting another member's question/topic
     const [deleteProposalTarget, setDeleteProposalTarget] = useState(null);
+    const [proposalReason, setProposalReason] = useState("");
+    const [submittingProposal, setSubmittingProposal] = useState(false);
 
-    // Loading states for actions
-    const [submittingTopic, setSubmittingTopic] = useState(false);
-    const [submittingQuestion, setSubmittingQuestion] = useState(false);
-    const [submittingDeleteProposal, setSubmittingDeleteProposal] = useState(false);
-    const [votingKey, setVotingKey] = useState(null);
+    // Direct cancel state per proposal id (no confirmation modal)
     const [cancellingProposalId, setCancellingProposalId] = useState(null);
 
-    const courseRef = useRef(null);
-    const contributorNamesRef = useRef({});
-    const isTopicModalOpenRef = useRef(false);
-    const isQuestionModalOpenRef = useRef(false);
-    const deleteProposalTargetRef = useRef(null);
+    // Voting & Leave Course states
+    const [votingKey, setVotingKey] = useState(null);
+    const [leavingCourse, setLeavingCourse] = useState(false);
+
+    const isQuestionModalOpenRef = useRef(isQuestionModalOpen);
+    const isTopicModalOpenRef = useRef(isTopicModalOpen);
+    const deleteProposalTargetRef = useRef(deleteProposalTarget);
 
     useEffect(() => {
-        courseRef.current = course;
-    }, [course]);
+        isQuestionModalOpenRef.current = isQuestionModalOpen;
+    }, [isQuestionModalOpen]);
 
     useEffect(() => {
-        contributorNamesRef.current = contributorNames;
-    }, [contributorNames]);
-
-    useEffect(() => {
-        isTopicModalOpenRef.current = topicModal.open;
-    }, [topicModal.open]);
-
-    useEffect(() => {
-        isQuestionModalOpenRef.current = questionModal.open;
-    }, [questionModal.open]);
+        isTopicModalOpenRef.current = isTopicModalOpen;
+    }, [isTopicModalOpen]);
 
     useEffect(() => {
         deleteProposalTargetRef.current = deleteProposalTarget;
     }, [deleteProposalTarget]);
 
-    const resolveContributorNames = useCallback(async (courseObj) => {
-        if (!courseObj) return;
+    const resolveContributorNames = useCallback(async (courseData, signal) => {
+        if (!courseData) return;
         const ids = new Set();
 
-        if (courseObj.createdBy) ids.add(courseObj.createdBy);
-        for (const m of courseObj.members || []) {
+        for (const m of courseData.members || []) {
             if (m?.userId) ids.add(m.userId);
         }
-        for (const p of courseObj.proposals || []) {
-            if (p?.proposedBy) ids.add(p.proposedBy);
-            if (p?.targetUserId) ids.add(p.targetUserId);
-            for (const v of p?.votes || []) {
-                if (v?.userId) ids.add(v.userId);
-            }
-        }
-        for (const t of courseObj.topics || []) {
+        if (courseData.createdBy) ids.add(courseData.createdBy);
+
+        for (const t of courseData.topics || []) {
             if (t?.createdBy) ids.add(t.createdBy);
             for (const q of t?.questions || []) {
                 if (q?.createdBy) ids.add(q.createdBy);
             }
         }
 
-        const existingNames = contributorNamesRef.current;
-        const missingIds = [...ids].filter((id) => !existingNames[id]);
-        if (missingIds.length === 0) return;
+        for (const p of courseData.proposals || []) {
+            if (p?.proposedBy) ids.add(p.proposedBy);
+            if (p?.targetUserId) ids.add(p.targetUserId);
+            for (const v of p?.votes || []) {
+                if (v?.userId) ids.add(v.userId);
+            }
+        }
+
+        if (ids.size === 0) return;
 
         try {
-            const res = await fetch(
-                `${API_BASE}/api/profiles/lookup?ids=${encodeURIComponent(missingIds.join(","))}`
-            );
+            const url = new URL(`${API_BASE}/api/profiles`);
+            url.searchParams.set("userIds", Array.from(ids).join(","));
+            const res = await fetch(url.toString(), { signal });
             if (!res.ok) return;
-            const data = await res.json();
-            if (data?.profiles && typeof data.profiles === "object") {
-                setContributorNames((prev) => {
-                    const next = { ...prev };
-                    for (const [id, info] of Object.entries(data.profiles)) {
-                        next[id] =
-                            info?.displayName || info?.name || info?.username || id;
-                    }
-                    return next;
-                });
+
+            const data = await parseJsonSafe(res);
+            const map = {};
+            if (Array.isArray(data.profiles)) {
+                for (const p of data.profiles) {
+                    if (p?.userId && p?.displayName) map[p.userId] = p.displayName;
+                }
+            } else if (data?.names && typeof data.names === "object") {
+                Object.assign(map, data.names);
+            }
+
+            if (!signal?.aborted && Object.keys(map).length > 0) {
+                setProfileNames((prev) => ({ ...prev, ...map }));
             }
         } catch {
-            // Non-blocking fallback to raw userId
+            // Optional endpoint; fallback to userId
         }
     }, []);
 
-    const resolveName = useCallback(
-        (id) => {
-            if (!id) return "";
-            if (id === userId && profile?.displayName) return profile.displayName;
-            return contributorNames[id] || id;
+    const fetchCourseDetails = useCallback(
+        async (signal) => {
+            if (!slug) return;
+            setLoadingCourse(true);
+            setErrorMsg(null);
+
+            try {
+                const url = new URL(
+                    `${API_BASE}/api/courses/${encodeURIComponent(slug)}`
+                );
+                if (userId) {
+                    url.searchParams.set("userId", userId);
+                }
+
+                const res = await fetch(url.toString(), { signal });
+                const data = await parseJsonSafe(res);
+                if (!res.ok) {
+                    throw new Error(data.error || `Failed to load course (${res.status})`);
+                }
+
+                if (!signal?.aborted) {
+                    setCourse(data.course);
+                    setPermissions(
+                        data.permissions || {
+                            isMember: false,
+                            canContribute: false
+                        }
+                    );
+                    resolveContributorNames(data.course, signal);
+                }
+            } catch (err) {
+                if (err?.name === "AbortError") return;
+                if (!signal?.aborted) {
+                    setErrorMsg(
+                        err.message ||
+                        (isBg
+                            ? "Неуспешно зареждане на курса."
+                            : "Could not load course.")
+                    );
+                }
+            } finally {
+                if (!signal?.aborted) {
+                    setLoadingCourse(false);
+                }
+            }
         },
-        [userId, profile?.displayName, contributorNames]
+        [slug, userId, isBg, resolveContributorNames]
     );
 
-    const fetchCourseDetails = useCallback(async () => {
-        if (!normalizedSlug) return;
-        setLoading(true);
-        setError(null);
-
-        try {
-            const query = userId ? `?userId=${encodeURIComponent(userId)}` : "";
-            const res = await fetch(
-                `${API_BASE}/api/courses/${encodeURIComponent(normalizedSlug)}${query}`
-            );
-            const data = await res.json();
-            if (!res.ok) {
-                throw new Error(
-                    data?.error || (isBg ? "Грешка при зареждане на курса" : "Failed to load course")
-                );
-            }
-
-            setCourse(data.course);
-            setPermissions(
-                data.permissions || {
-                    isMember: false,
-                    canContribute: false
-                }
-            );
-            if (Array.isArray(data.course?.topics) && data.course.topics.length > 0) {
-                setActiveTopicKeys((prev) =>
-                    prev.length > 0 ? prev : [data.course.topics[0].id]
-                );
-            }
-            resolveContributorNames(data.course);
-        } catch (err) {
-            setError(err.message);
-        } finally {
-            setLoading(false);
-        }
-    }, [normalizedSlug, userId, isBg, resolveContributorNames]);
-
     useEffect(() => {
-        fetchCourseDetails();
-    }, [fetchCourseDetails]);
+        if (profileLoading) return;
+        const controller = new AbortController();
+        fetchCourseDetails(controller.signal);
+        return () => controller.abort();
+    }, [profileLoading, fetchCourseDetails]);
 
-    const handleCourseUpdated = useCallback(
-        (payload = {}) => {
+    // Real-time Socket.io sync for course:subscribe and course:updated
+    useEffect(() => {
+        if (!slug) return;
+        const normalizedSlug = normalizeSlug(slug);
+
+        const subscribeToCourse = () => {
+            socket.emit("course:subscribe", { slug: normalizedSlug });
+        };
+
+        subscribeToCourse();
+        socket.on("connect", subscribeToCourse);
+
+        const handleCourseUpdated = (payload = {}) => {
             if (normalizeSlug(payload.slug) !== normalizedSlug || !payload.course) {
                 return;
             }
@@ -213,13 +254,9 @@ export default function CourseEditorPage() {
                 payload.actorUserId && userId && payload.actorUserId === userId
             );
             const hasOpenModal =
-                isTopicModalOpenRef.current ||
                 isQuestionModalOpenRef.current ||
+                isTopicModalOpenRef.current ||
                 Boolean(deleteProposalTargetRef.current);
-
-            const contentChanged =
-                CONTENT_CHANGE_REASONS.has(payload.reason) ||
-                hasApprovedProposalChange(courseRef.current, incoming);
 
             const stillMember = Boolean(
                 userId &&
@@ -233,18 +270,34 @@ export default function CourseEditorPage() {
                 canContribute: stillMember
             }));
 
-            if (contentChanged) {
-                if (hasOpenModal && !isSelfUpdate) {
-                    message.info(
+            if (isSelfUpdate) {
+                if (payload.reason === "proposal_cancelled") {
+                    // Handled by handleCancelOwnProposal toast
+                } else if (payload.reason === "proposal_created") {
+                    message.success(
                         isBg
-                            ? "Съдържанието на курса беше обновено от друг участник. Затворете прозореца за новите данни."
-                            : "Course content was updated by a co-owner. Close your open modal to see latest changes."
+                            ? "Предложението беше изпратено за гласуване."
+                            : "You have submitted a proposal."
+                    );
+                } else if (payload.reason === "proposal_voted") {
+                    message.success(
+                        isBg
+                            ? "Вашият глас беше отчетен."
+                            : "Your vote has been recorded."
                     );
                 } else {
                     message.success(
-                        isBg ? "Курсът беше обновен." : "Course updated."
+                        isBg
+                            ? "Вие обновихте курса."
+                            : "You have updated the course."
                     );
                 }
+            } else if (hasOpenModal) {
+                message.info(
+                    isBg
+                        ? "Курсът беше обновен от друг участник. Затворете прозореца за новите данни."
+                        : "Course updated by a co-owner. Close your open modal to see latest changes."
+                );
             }
 
             if (hasOpenModal) {
@@ -259,430 +312,629 @@ export default function CourseEditorPage() {
                 };
             });
             resolveContributorNames(incoming);
-        },
-        [normalizedSlug, userId, isBg, resolveContributorNames]
-    );
-
-    useEffect(() => {
-        if (!normalizedSlug) return;
-
-        const joinCourseRoom = () => {
-            socket.emit("course:join", { slug: normalizedSlug, userId });
         };
 
-        joinCourseRoom();
-        socket.on("connect", joinCourseRoom);
         socket.on("course:updated", handleCourseUpdated);
 
         return () => {
-            socket.off("connect", joinCourseRoom);
+            socket.off("connect", subscribeToCourse);
             socket.off("course:updated", handleCourseUpdated);
+            socket.emit("course:unsubscribe", { slug: normalizedSlug });
         };
-    }, [normalizedSlug, userId, handleCourseUpdated]);
+    }, [slug, userId, isBg, resolveContributorNames]);
 
-    const applyCourseResponse = useCallback(
-        (updatedCourse) => {
-            if (!updatedCourse) return;
+    const applyCoursePayload = useCallback(
+        (nextCourse) => {
+            if (!nextCourse) return;
             setCourse((prev) => ({
-                ...updatedCourse,
-                inviteCode: updatedCourse.inviteCode || prev?.inviteCode || ""
+                ...nextCourse,
+                inviteCode: nextCourse.inviteCode || prev?.inviteCode || ""
             }));
-            resolveContributorNames(updatedCourse);
+            resolveContributorNames(nextCourse);
         },
         [resolveContributorNames]
     );
 
-    // Topic create / rename
-    const handleTopicSubmit = async (title) => {
-        if (!userId || !normalizedSlug) return;
-        setSubmittingTopic(true);
+    const getUserLabel = useCallback(
+        (targetId) => {
+            if (!targetId) return isBg ? "Неизвестен" : "Unknown";
+            if (userId && targetId === userId) {
+                return displayName
+                    ? isBg
+                        ? `${displayName} (Вие)`
+                        : `${displayName} (You)`
+                    : isBg
+                        ? "Вие"
+                        : "You";
+            }
+            return profileNames[targetId] || targetId;
+        },
+        [userId, displayName, profileNames, isBg]
+    );
+
+    const isMember = Boolean(permissions?.isMember);
+    const memberCount = Array.isArray(course?.members)
+        ? course.members.length
+        : 1;
+
+    const incomingOpenProposals = useMemo(
+        () =>
+            Array.isArray(course?.proposals)
+                ? course.proposals.filter(
+                    (p) => p?.status === "open" && p?.proposedBy !== userId
+                )
+                : [],
+        [course, userId]
+    );
+
+    const myOpenProposals = useMemo(
+        () =>
+            Array.isArray(course?.proposals)
+                ? course.proposals.filter(
+                    (p) => p?.status === "open" && p?.proposedBy === userId
+                )
+                : [],
+        [course, userId]
+    );
+
+    const totalOpenCount = incomingOpenProposals.length + myOpenProposals.length;
+
+    const handleCopyInviteLink = async () => {
+        if (!course?.inviteCode) return;
+        const inviteUrl = `${window.location.origin}/join/${encodeURIComponent(course.inviteCode)}`;
         try {
-            if (topicModal.mode === "rename" && topicModal.topicId) {
+            await navigator.clipboard.writeText(inviteUrl);
+            setCopiedInvite(true);
+            message.success(
+                isBg
+                    ? "Връзката за покана е копирана!"
+                    : "Invite link copied!"
+            );
+            setTimeout(() => setCopiedInvite(false), 2000);
+        } catch {
+            message.error(
+                isBg ? "Неуспешно копиране." : "Failed to copy invite link."
+            );
+        }
+    };
+
+    const handleLeaveCourse = async () => {
+        if (!slug || !userId) return;
+        setLeavingCourse(true);
+        try {
+            const res = await fetch(
+                `${API_BASE}/api/courses/${encodeURIComponent(slug)}`,
+                {
+                    method: "DELETE",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ userId })
+                }
+            );
+            const data = await parseJsonSafe(res);
+            if (!res.ok) throw new Error(data.error || "Failed to leave course");
+
+            message.success(
+                data.deleted
+                    ? isBg
+                        ? "Напуснахте и изтрихте курса (няма други съсобственици)."
+                        : "Left and deleted course (no co-owners remained)."
+                    : isBg
+                        ? "Напуснахте съвместния курс."
+                        : "Left collaborative course."
+            );
+            navigate("/profile/courses");
+        } catch (err) {
+            message.error(err.message || "Failed to leave course");
+        } finally {
+            setLeavingCourse(false);
+        }
+    };
+
+    // --- Topic Handlers ---
+    const openCreateTopicModal = () => {
+        setEditingTopic(null);
+        topicForm.resetFields();
+        topicForm.setFieldsValue({ title: "" });
+        setIsTopicModalOpen(true);
+    };
+
+    const openRenameTopicModal = (topic) => {
+        setEditingTopic(topic);
+        topicForm.resetFields();
+        topicForm.setFieldsValue({ title: topic.title });
+        setIsTopicModalOpen(true);
+    };
+
+    const handleSaveTopic = async () => {
+        try {
+            const values = await topicForm.validateFields();
+            if (!userId || !slug) return;
+
+            setSavingTopic(true);
+            const title = values.title.trim();
+
+            if (editingTopic) {
                 const res = await fetch(
-                    `${API_BASE}/api/courses/${encodeURIComponent(normalizedSlug)}/topics/${encodeURIComponent(topicModal.topicId)}`,
+                    `${API_BASE}/api/courses/${encodeURIComponent(slug)}/topics/${encodeURIComponent(editingTopic.id)}`,
                     {
                         method: "PATCH",
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify({ userId, title })
                     }
                 );
-                const data = await res.json();
-                if (!res.ok) throw new Error(data?.error || "Failed to rename topic");
-                applyCourseResponse(data.course);
+                const data = await parseJsonSafe(res);
+                if (!res.ok) throw new Error(data.error || "Failed to rename topic");
+
+                applyCoursePayload(data.course);
+                setIsTopicModalOpen(false);
+                setEditingTopic(null);
+                topicForm.resetFields();
             } else {
                 const res = await fetch(
-                    `${API_BASE}/api/courses/${encodeURIComponent(normalizedSlug)}/topics`,
+                    `${API_BASE}/api/courses/${encodeURIComponent(slug)}/topics`,
                     {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ userId, title })
+                        body: JSON.stringify({ userId, title, questions: [] })
                     }
                 );
-                const data = await res.json();
-                if (!res.ok) throw new Error(data?.error || "Failed to create topic");
-                applyCourseResponse(data.course);
-                if (data.topic?.id) {
-                    setActiveTopicKeys((prev) => [...new Set([...prev, data.topic.id])]);
-                }
+                const data = await parseJsonSafe(res);
+                if (!res.ok) throw new Error(data.error || "Failed to create topic");
+
+                applyCoursePayload(data.course);
+                setIsTopicModalOpen(false);
+                setEditingTopic(null);
+                topicForm.resetFields();
             }
-            setTopicModal({ open: false, mode: "create", topicId: "", initialTitle: "" });
         } catch (err) {
-            message.error(err.message);
+            if (err?.errorFields) return;
+            message.error(err.message || "Failed to save topic");
         } finally {
-            setSubmittingTopic(false);
+            setSavingTopic(false);
         }
     };
 
-    // Topic delete (direct if owner, proposal if co-owner)
-    const handleRequestDeleteTopic = async (topic, isOwner) => {
-        if (!userId || !normalizedSlug) return;
-
-        if (!isOwner) {
-            setDeleteProposalTarget({
-                kind: "topic",
-                topicId: topic.id,
-                topicTitle: topic.title
-            });
-            return;
-        }
-
+    const handleDirectDeleteOwnTopic = async (topic) => {
+        if (!slug || !userId || !topic?.id) return;
         try {
             const res = await fetch(
-                `${API_BASE}/api/courses/${encodeURIComponent(normalizedSlug)}/topics/${encodeURIComponent(topic.id)}?userId=${encodeURIComponent(userId)}`,
-                { method: "DELETE" }
+                `${API_BASE}/api/courses/${encodeURIComponent(slug)}/topics/${encodeURIComponent(topic.id)}`,
+                {
+                    method: "DELETE",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ userId })
+                }
             );
-            const data = await res.json();
-            if (!res.ok) throw new Error(data?.error || "Failed to delete topic");
-            applyCourseResponse(data.course);
+            const data = await parseJsonSafe(res);
+            if (!res.ok) throw new Error(data.error || "Failed to delete topic");
+
+            applyCoursePayload(data.course);
         } catch (err) {
-            message.error(err.message);
+            message.error(err.message || "Failed to delete topic");
         }
     };
 
-    // Question create / direct edit / propose edit
-    const handleQuestionSubmit = async ({ topicId, questionId, question, options, reason }) => {
-        if (!userId || !normalizedSlug || !topicId) return;
-        setSubmittingQuestion(true);
+    // --- Question Handlers ---
+    const openCreateQuestionModal = (topicId) => {
+        setQuestionModalMode("create");
+        setQuestionTargetTopicId(topicId);
+        setEditingQuestion(null);
+        questionForm.resetFields();
+        questionForm.setFieldsValue(createEmptyQuestionFormValues());
+        setIsQuestionModalOpen(true);
+    };
 
+    const openEditOrProposeQuestionModal = (topicId, question) => {
+        const isOwnQuestion = !question?.createdBy || question.createdBy === userId;
+        setQuestionModalMode(isOwnQuestion ? "edit" : "propose");
+        setQuestionTargetTopicId(topicId);
+        setEditingQuestion(question);
+        questionForm.resetFields();
+        questionForm.setFieldsValue({
+            ...questionToFormValues(question),
+            reason: ""
+        });
+        setIsQuestionModalOpen(true);
+    };
+
+    const handleSaveQuestion = async () => {
         try {
-            if (questionModal.mode === "propose_edit") {
+            const values = await questionForm.validateFields();
+            if (!userId || !slug || !questionTargetTopicId) return;
+
+            const correctIndex = Number(values.correctIndex ?? 0);
+            const formattedOptions = (values.options || []).map((opt, idx) => ({
+                id: opt?.id || `opt-${idx + 1}`,
+                text: (opt?.text || "").trim(),
+                isCorrect: idx === correctIndex,
+                explanation: (opt?.explanation || "").trim()
+            }));
+
+            const questionPayload = {
+                ...(editingQuestion?.id ? { id: editingQuestion.id } : {}),
+                question: values.question.trim(),
+                options: formattedOptions
+            };
+
+            setSavingQuestion(true);
+
+            if (questionModalMode === "create") {
                 const res = await fetch(
-                    `${API_BASE}/api/courses/${encodeURIComponent(normalizedSlug)}/proposals`,
+                    `${API_BASE}/api/courses/${encodeURIComponent(slug)}/topics/${encodeURIComponent(questionTargetTopicId)}/questions`,
+                    {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            userId,
+                            question: questionPayload
+                        })
+                    }
+                );
+                const data = await parseJsonSafe(res);
+                if (!res.ok) throw new Error(data.error || "Failed to add question");
+
+                applyCoursePayload(data.course);
+            } else if (questionModalMode === "edit") {
+                const topic = (course?.topics || []).find(
+                    (t) => t.id === questionTargetTopicId
+                );
+                const nextQuestions = (topic?.questions || []).map((q) =>
+                    q.id === editingQuestion.id ? { ...q, ...questionPayload } : q
+                );
+
+                const res = await fetch(
+                    `${API_BASE}/api/courses/${encodeURIComponent(slug)}/topics/${encodeURIComponent(questionTargetTopicId)}`,
+                    {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            userId,
+                            questions: nextQuestions
+                        })
+                    }
+                );
+                const data = await parseJsonSafe(res);
+                if (!res.ok) throw new Error(data.error || "Failed to update question");
+
+                applyCoursePayload(data.course);
+            } else if (questionModalMode === "propose") {
+                const res = await fetch(
+                    `${API_BASE}/api/courses/${encodeURIComponent(slug)}/proposals`,
                     {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify({
                             userId,
                             type: "edit_question",
-                            topicId,
-                            questionId,
-                            proposedQuestion: { id: questionId, question, options },
-                            reason
+                            topicId: questionTargetTopicId,
+                            questionId: editingQuestion.id,
+                            proposedQuestion: questionPayload,
+                            reason: (values.reason || "").trim()
                         })
                     }
                 );
-                const data = await res.json();
-                if (!res.ok) throw new Error(data?.error || "Failed to submit edit proposal");
-                applyCourseResponse(data.course);
-            } else if (questionModal.mode === "edit") {
-                const targetTopic = (course?.topics || []).find((t) => t.id === topicId);
-                const nextQuestions = (targetTopic?.questions || []).map((q) =>
-                    q.id === questionId ? { ...q, question, options } : q
-                );
-                const res = await fetch(
-                    `${API_BASE}/api/courses/${encodeURIComponent(normalizedSlug)}/topics/${encodeURIComponent(topicId)}`,
-                    {
-                        method: "PATCH",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ userId, questions: nextQuestions })
-                    }
-                );
-                const data = await res.json();
-                if (!res.ok) throw new Error(data?.error || "Failed to update question");
-                applyCourseResponse(data.course);
-            } else {
-                const res = await fetch(
-                    `${API_BASE}/api/courses/${encodeURIComponent(normalizedSlug)}/topics/${encodeURIComponent(topicId)}/questions`,
-                    {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                            userId,
-                            question: { question, options }
-                        })
-                    }
-                );
-                const data = await res.json();
-                if (!res.ok) throw new Error(data?.error || "Failed to add question");
-                applyCourseResponse(data.course);
+                const data = await parseJsonSafe(res);
+                if (!res.ok) {
+                    throw new Error(data.error || "Failed to submit edit proposal");
+                }
+
+                applyCoursePayload(data.course);
             }
 
-            setQuestionModal({
-                open: false,
-                mode: "create",
-                defaultTopicId: "",
-                initialQuestion: null
-            });
+            setIsQuestionModalOpen(false);
+            setEditingQuestion(null);
+            setQuestionTargetTopicId(null);
+            questionForm.resetFields();
         } catch (err) {
-            message.error(err.message);
+            if (err?.errorFields) return;
+            message.error(err.message || "Failed to save question");
         } finally {
-            setSubmittingQuestion(false);
+            setSavingQuestion(false);
         }
     };
 
-    // Question delete (direct if owner, proposal if co-owner)
-    const handleDeleteOrProposeQuestion = async (topic, q, isOwner) => {
-        if (!userId || !normalizedSlug) return;
+    const handleDirectDeleteOwnQuestion = async (topicId, questionId) => {
+        if (!slug || !userId || !topicId || !questionId) return;
+        const topic = (course?.topics || []).find((t) => t.id === topicId);
+        if (!topic) return;
 
-        if (!isOwner) {
-            setDeleteProposalTarget({
-                kind: "question",
-                topicId: topic.id,
-                topicTitle: topic.title,
-                questionId: q.id,
-                questionText: q.question
-            });
-            return;
-        }
+        const remainingQuestions = (topic.questions || []).filter(
+            (q) => q.id !== questionId
+        );
 
         try {
-            const remaining = (topic.questions || []).filter((item) => item.id !== q.id);
             const res = await fetch(
-                `${API_BASE}/api/courses/${encodeURIComponent(normalizedSlug)}/topics/${encodeURIComponent(topic.id)}`,
+                `${API_BASE}/api/courses/${encodeURIComponent(slug)}/topics/${encodeURIComponent(topicId)}`,
                 {
                     method: "PATCH",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ userId, questions: remaining })
+                    body: JSON.stringify({
+                        userId,
+                        questions: remainingQuestions
+                    })
                 }
             );
-            const data = await res.json();
-            if (!res.ok) throw new Error(data?.error || "Failed to delete question");
-            applyCourseResponse(data.course);
+            const data = await parseJsonSafe(res);
+            if (!res.ok) throw new Error(data.error || "Failed to delete question");
+
+            applyCoursePayload(data.course);
         } catch (err) {
-            message.error(err.message);
+            message.error(err.message || "Failed to delete question");
         }
     };
 
-    // Submit delete proposal (topic or question)
-    const handleConfirmDeleteProposal = async (reason) => {
-        if (!deleteProposalTarget || !userId || !normalizedSlug) return;
-        setSubmittingDeleteProposal(true);
+    const handleSubmitDeleteProposal = async () => {
+        if (!deleteProposalTarget || !slug || !userId) return;
 
+        setSubmittingProposal(true);
         try {
-            const payload =
-                deleteProposalTarget.kind === "topic"
-                    ? {
-                          userId,
-                          type: "delete_topic",
-                          topicId: deleteProposalTarget.topicId,
-                          reason
-                      }
-                    : {
-                          userId,
-                          type: "delete_question",
-                          topicId: deleteProposalTarget.topicId,
-                          questionId: deleteProposalTarget.questionId,
-                          reason
-                      };
-
+            const isQuestion = deleteProposalTarget.kind === "question";
             const res = await fetch(
-                `${API_BASE}/api/courses/${encodeURIComponent(normalizedSlug)}/proposals`,
+                `${API_BASE}/api/courses/${encodeURIComponent(slug)}/proposals`,
                 {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(payload)
+                    body: JSON.stringify({
+                        userId,
+                        type: isQuestion ? "delete_question" : "delete_topic",
+                        topicId: deleteProposalTarget.topicId,
+                        ...(isQuestion
+                            ? { questionId: deleteProposalTarget.questionId }
+                            : {}),
+                        reason: proposalReason.trim()
+                    })
                 }
             );
-            const data = await res.json();
-            if (!res.ok) throw new Error(data?.error || "Failed to submit delete proposal");
-            applyCourseResponse(data.course);
+            const data = await parseJsonSafe(res);
+            if (!res.ok) {
+                throw new Error(data.error || "Failed to submit deletion proposal");
+            }
+
+            applyCoursePayload(data.course);
             setDeleteProposalTarget(null);
+            setProposalReason("");
         } catch (err) {
-            message.error(err.message);
+            message.error(err.message || "Failed to submit deletion proposal");
         } finally {
-            setSubmittingDeleteProposal(false);
+            setSubmittingProposal(false);
+        }
+    };
+
+    // Direct cancel without a confirmation modal
+    const handleCancelOwnProposal = async (proposalId) => {
+        if (!proposalId || !slug || !userId) return;
+
+        setCancellingProposalId(proposalId);
+        try {
+            const res = await fetch(
+                `${API_BASE}/api/courses/${encodeURIComponent(slug)}/proposals/${encodeURIComponent(proposalId)}`,
+                {
+                    method: "DELETE",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ userId })
+                }
+            );
+            const data = await parseJsonSafe(res);
+            if (!res.ok) {
+                throw new Error(
+                    data.error ||
+                    (isBg
+                        ? "Неуспешно отменяне на предложението."
+                        : "Failed to cancel proposal.")
+                );
+            }
+
+            if (data.course) {
+                applyCoursePayload(data.course);
+            } else {
+                setCourse((prev) => {
+                    if (!prev) return prev;
+                    return {
+                        ...prev,
+                        proposals: (prev.proposals || []).filter(
+                            (p) => p.id !== proposalId
+                        )
+                    };
+                });
+            }
+
+            message.success(
+                isBg
+                    ? "Предложението беше отменено."
+                    : "Proposal cancelled."
+            );
+        } catch (err) {
+            message.error(
+                err.message ||
+                (isBg
+                    ? "Грешка при отменяне на предложението."
+                    : "Could not cancel proposal.")
+            );
+        } finally {
+            setCancellingProposalId(null);
         }
     };
 
     const handleVoteProposal = async (proposalId, choice) => {
-        if (!userId || !normalizedSlug || !proposalId) return;
+        if (!slug || !userId || !proposalId) return;
         const key = `${proposalId}:${choice}`;
         setVotingKey(key);
 
         try {
             const res = await fetch(
-                `${API_BASE}/api/courses/${encodeURIComponent(normalizedSlug)}/proposals/${encodeURIComponent(proposalId)}/vote`,
+                `${API_BASE}/api/courses/${encodeURIComponent(slug)}/proposals/${encodeURIComponent(proposalId)}/vote`,
                 {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ userId, choice })
                 }
             );
-            const data = await res.json();
-            if (!res.ok) throw new Error(data?.error || "Failed to record vote");
-            applyCourseResponse(data.course);
+            const data = await parseJsonSafe(res);
+            if (!res.ok) throw new Error(data.error || "Failed to record vote");
+
+            applyCoursePayload(data.course);
         } catch (err) {
-            message.error(err.message);
+            message.error(err.message || "Failed to submit vote");
         } finally {
             setVotingKey(null);
         }
     };
 
-    const handleCancelOwnProposal = async (proposalId) => {
-        if (!userId || !normalizedSlug || !proposalId) return;
-        setCancellingProposalId(proposalId);
-
-        try {
-            const res = await fetch(
-                `${API_BASE}/api/courses/${encodeURIComponent(normalizedSlug)}/proposals/${encodeURIComponent(proposalId)}?userId=${encodeURIComponent(userId)}`,
-                { method: "DELETE" }
-            );
-            const data = await res.json();
-            if (!res.ok) throw new Error(data?.error || "Failed to cancel proposal");
-            applyCourseResponse(data.course);
-            message.success(
-                isBg ? "Предложението беше отменено." : "Proposal cancelled."
-            );
-        } catch (err) {
-            message.error(err.message);
-        } finally {
-            setCancellingProposalId(null);
-        }
-    };
-
-    const canContribute = useMemo(
-        () => Boolean(permissions.isMember || permissions.canContribute),
-        [permissions]
-    );
-
-    if (loading) {
+    if (profileLoading || loadingCourse) {
         return (
-            <div style={{ padding: 48, textAlign: "center" }}>
+            <div style={{ padding: 56, textAlign: "center" }}>
                 <Spin size="large" />
             </div>
         );
     }
 
-    if (error || !course) {
+    if (errorMsg || !course) {
         return (
-            <div style={{ maxWidth: 600, margin: "32px auto", padding: 16 }}>
-                <Result
-                    status="error"
-                    title={isBg ? "Курсът не може да бъде зареден" : "Unable to load course"}
-                    subTitle={error}
-                    extra={
-                        <Button type="primary" onClick={() => navigate("/")}>
-                            {isBg ? "Към курсовете" : "Back to Courses"}
-                        </Button>
-                    }
+            <div
+                style={{
+                    maxWidth: 820,
+                    margin: "0 auto",
+                    padding: "32px 16px"
+                }}
+            >
+                <Button
+                    type="text"
+                    icon={<ArrowLeftOutlined />}
+                    onClick={() => navigate("/profile/courses")}
+                    style={{ marginBottom: 16, paddingInline: 0 }}
+                >
+                    {isBg
+                        ? "Обратно към моите курсове"
+                        : "Back to My Courses"}
+                </Button>
+                <Alert
+                    type="error"
+                    showIcon
+                    message={isBg ? "Грешка" : "Unable to Load Course"}
+                    description={errorMsg || "Course not found."}
                 />
             </div>
         );
     }
 
+    const topics = Array.isArray(course.topics) ? course.topics : [];
+
     return (
-        <div style={{ maxWidth: 960, margin: "0 auto", padding: 16 }}>
+        <div
+            style={{
+                maxWidth: 980,
+                width: "100%",
+                margin: "0 auto",
+                padding: "24px 16px 56px"
+            }}
+        >
+            <CourseTopBar
+                isBg={isBg}
+                isMember={isMember}
+                inviteCode={course.inviteCode}
+                copiedInvite={copiedInvite}
+                memberCount={memberCount}
+                leavingCourse={leavingCourse}
+                onBack={() => navigate("/profile/courses")}
+                onCopyInviteLink={handleCopyInviteLink}
+                onLeaveCourse={handleLeaveCourse}
+            />
+
             <CourseHeaderCard
                 course={course}
-                userId={userId}
-                canContribute={canContribute}
+                isMember={isMember}
                 isBg={isBg}
-                onBack={() => navigate("/")}
-                onOpenNewTopic={() =>
-                    setTopicModal({
-                        open: true,
-                        mode: "create",
-                        topicId: "",
-                        initialTitle: ""
-                    })
-                }
-                resolveName={resolveName}
+                getUserLabel={getUserLabel}
+                onOpenCreateTopic={openCreateTopicModal}
             />
 
-            <ProposalsPanel
-                course={course}
-                userId={userId}
-                isBg={isBg}
-                votingKey={votingKey}
-                cancellingProposalId={cancellingProposalId}
-                onVote={handleVoteProposal}
-                onCancel={handleCancelOwnProposal}
-                resolveName={resolveName}
-            />
+            {isMember && totalOpenCount > 0 && (
+                <ProposalsSection
+                    topics={topics}
+                    myOpenProposals={myOpenProposals}
+                    incomingOpenProposals={incomingOpenProposals}
+                    userId={userId}
+                    isBg={isBg}
+                    votingKey={votingKey}
+                    cancellingProposalId={cancellingProposalId}
+                    getUserLabel={getUserLabel}
+                    onCancelProposal={handleCancelOwnProposal}
+                    onVoteProposal={handleVoteProposal}
+                />
+            )}
 
-            <TopicsAccordion
-                topics={course.topics || []}
+            <TopicsSection
+                topics={topics}
                 userId={userId}
-                canContribute={canContribute}
+                isMember={isMember}
                 isBg={isBg}
-                activeTopicKeys={activeTopicKeys}
-                onChangeActiveTopics={setActiveTopicKeys}
-                onAddQuestionToTopic={(topicId) =>
-                    setQuestionModal({
-                        open: true,
-                        mode: "create",
-                        defaultTopicId: topicId,
-                        initialQuestion: null
-                    })
-                }
-                onRenameTopic={(topic) =>
-                    setTopicModal({
-                        open: true,
-                        mode: "rename",
+                getUserLabel={getUserLabel}
+                onOpenCreateTopic={openCreateTopicModal}
+                onOpenRenameTopic={openRenameTopicModal}
+                onDeleteOwnTopic={handleDirectDeleteOwnTopic}
+                onOpenDeleteTopicProposal={(topic) => {
+                    setProposalReason("");
+                    setDeleteProposalTarget({
+                        kind: "topic",
                         topicId: topic.id,
-                        initialTitle: topic.title
-                    })
-                }
-                onRequestDeleteTopic={handleRequestDeleteTopic}
-                onEditOrProposeQuestion={(topic, q, isOwner) =>
-                    setQuestionModal({
-                        open: true,
-                        mode: isOwner ? "edit" : "propose_edit",
-                        defaultTopicId: topic.id,
-                        initialQuestion: q
-                    })
-                }
-                onDeleteOrProposeQuestion={handleDeleteOrProposeQuestion}
-                resolveName={resolveName}
+                        label: topic.title
+                    });
+                }}
+                onOpenCreateQuestion={openCreateQuestionModal}
+                onOpenEditOrProposeQuestion={openEditOrProposeQuestionModal}
+                onDeleteOwnQuestion={handleDirectDeleteOwnQuestion}
+                onOpenDeleteQuestionProposal={(topicId, q) => {
+                    setProposalReason("");
+                    setDeleteProposalTarget({
+                        kind: "question",
+                        topicId,
+                        questionId: q.id,
+                        label: q.question
+                    });
+                }}
             />
 
             <TopicModal
-                open={topicModal.open}
-                mode={topicModal.mode}
-                initialTitle={topicModal.initialTitle}
+                open={isTopicModalOpen}
+                editingTopic={editingTopic}
                 isBg={isBg}
-                submitting={submittingTopic}
-                onCancel={() =>
-                    setTopicModal({ open: false, mode: "create", topicId: "", initialTitle: "" })
-                }
-                onSubmit={handleTopicSubmit}
+                saving={savingTopic}
+                form={topicForm}
+                onOk={handleSaveTopic}
+                onCancel={() => {
+                    setIsTopicModalOpen(false);
+                    setEditingTopic(null);
+                    topicForm.resetFields();
+                }}
             />
 
             <QuestionModal
-                open={questionModal.open}
-                mode={questionModal.mode}
-                topics={course.topics || []}
-                defaultTopicId={questionModal.defaultTopicId}
-                initialQuestion={questionModal.initialQuestion}
+                open={isQuestionModalOpen}
+                mode={questionModalMode}
                 isBg={isBg}
-                submitting={submittingQuestion}
-                onCancel={() =>
-                    setQuestionModal({
-                        open: false,
-                        mode: "create",
-                        defaultTopicId: "",
-                        initialQuestion: null
-                    })
-                }
-                onSubmit={handleQuestionSubmit}
+                saving={savingQuestion}
+                form={questionForm}
+                initialValues={createEmptyQuestionFormValues()}
+                onOk={handleSaveQuestion}
+                onCancel={() => {
+                    setIsQuestionModalOpen(false);
+                    setEditingQuestion(null);
+                    setQuestionTargetTopicId(null);
+                    questionForm.resetFields();
+                }}
             />
 
             <DeleteProposalModal
                 target={deleteProposalTarget}
+                reason={proposalReason}
                 isBg={isBg}
-                submitting={submittingDeleteProposal}
-                onCancel={() => setDeleteProposalTarget(null)}
-                onConfirm={handleConfirmDeleteProposal}
+                submitting={submittingProposal}
+                onChangeReason={setProposalReason}
+                onOk={handleSubmitDeleteProposal}
+                onCancel={() => {
+                    setDeleteProposalTarget(null);
+                    setProposalReason("");
+                }}
             />
         </div>
     );
