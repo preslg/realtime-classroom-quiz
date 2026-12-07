@@ -24,7 +24,6 @@ import {
     BookOutlined,
     CheckOutlined,
     EditOutlined,
-    KeyOutlined,
     LinkOutlined,
     LogoutOutlined,
     PlayCircleOutlined,
@@ -125,10 +124,9 @@ export default function MyCoursesPage() {
     const [inviteInput, setInviteInput] = useState("");
     const [joiningCourse, setJoiningCourse] = useState(false);
 
-    // Create / Edit Course Metadata Modal
-    const [isCourseModalOpen, setIsCourseModalOpen] = useState(false);
-    const [editingCourse, setEditingCourse] = useState(null);
-    const [savingCourse, setSavingCourse] = useState(false);
+    // Create Course Modal
+    const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+    const [creatingCourse, setCreatingCourse] = useState(false);
 
     // Leaving course state
     const [leavingSlug, setLeavingSlug] = useState(null);
@@ -363,124 +361,39 @@ export default function MyCoursesPage() {
     };
 
     const openCreateModal = () => {
-        setEditingCourse(null);
+        form.resetFields();
         form.setFieldsValue({ title: "", subject: "" });
-        setIsCourseModalOpen(true);
+        setIsCreateModalOpen(true);
     };
 
-    const openEditMetadataModal = (course) => {
-        setEditingCourse(course);
-        form.setFieldsValue({
-            title: course.title,
-            subject: course.subject
-        });
-        setIsCourseModalOpen(true);
-    };
-
-    const handleSaveCourseMetadata = async () => {
+    const handleCreateCourse = async () => {
         try {
             const values = await form.validateFields();
             if (!userId) return;
 
-            setSavingCourse(true);
+            setCreatingCourse(true);
+            const res = await fetch(`${API_BASE}/api/courses`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    userId,
+                    title: values.title.trim(),
+                    subject: values.subject.trim(),
+                    topics: []
+                })
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || "Failed to create course");
 
-            if (editingCourse) {
-                const slug = getCourseSlug(editingCourse);
-                const memberCount = getCourseMemberCount(editingCourse);
-
-                if (memberCount <= 1) {
-                    const res = await fetch(
-                        `${API_BASE}/api/courses/${encodeURIComponent(slug)}`,
-                        {
-                            method: "PATCH",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({
-                                userId,
-                                title: values.title.trim(),
-                                subject: values.subject.trim()
-                            })
-                        }
-                    );
-                    const data = await res.json();
-                    if (!res.ok) throw new Error(data.error || "Failed to update course");
-
-                    setCourses((prev) =>
-                        prev.map((c) =>
-                            getCourseSlug(c) === slug
-                                ? {
-                                    ...c,
-                                    ...data,
-                                    inviteCode: data.inviteCode || c.inviteCode || ""
-                                }
-                                : c
-                        )
-                    );
-                    message.success(isBg ? "Курсът е обновен." : "Course updated.");
-                } else {
-                    const res = await fetch(
-                        `${API_BASE}/api/courses/${encodeURIComponent(slug)}/proposals`,
-                        {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({
-                                userId,
-                                type: "edit_course",
-                                title: values.title.trim(),
-                                subject: values.subject.trim()
-                            })
-                        }
-                    );
-                    const data = await res.json();
-                    if (!res.ok) {
-                        throw new Error(data.error || "Failed to propose course update");
-                    }
-
-                    if (data.course) {
-                        setCourses((prev) =>
-                            prev.map((c) =>
-                                getCourseSlug(c) === slug
-                                    ? {
-                                        ...c,
-                                        ...data.course,
-                                        inviteCode:
-                                            data.course.inviteCode || c.inviteCode || ""
-                                    }
-                                    : c
-                            )
-                        );
-                    }
-                    message.success(
-                        isBg
-                            ? "Предложението за промяна е пуснато за гласуване!"
-                            : "Course update proposed for majority vote!"
-                    );
-                }
-            } else {
-                const res = await fetch(`${API_BASE}/api/courses`, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                        userId,
-                        title: values.title.trim(),
-                        subject: values.subject.trim(),
-                        topics: []
-                    })
-                });
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.error || "Failed to create course");
-
-                setCourses((prev) => [data, ...prev]);
-                message.success(isBg ? "Курсът е създаден!" : "Course created!");
-            }
-
-            setIsCourseModalOpen(false);
-            setEditingCourse(null);
+            setCourses((prev) => [data, ...prev]);
+            message.success(isBg ? "Курсът е създаден!" : "Course created!");
+            setIsCreateModalOpen(false);
             form.resetFields();
         } catch (err) {
             if (err?.errorFields) return;
-            message.error(err.message || "Failed to save course");
+            message.error(err.message || "Failed to create course");
         } finally {
-            setSavingCourse(false);
+            setCreatingCourse(false);
         }
     };
 
@@ -527,10 +440,6 @@ export default function MyCoursesPage() {
         );
     }
 
-    const editingCourseMemberCount = editingCourse
-        ? getCourseMemberCount(editingCourse)
-        : 1;
-
     return (
         <div
             style={{
@@ -563,16 +472,16 @@ export default function MyCoursesPage() {
 
                 <Space wrap size={8}>
                     <Button
-                        icon={<KeyOutlined />}
-                        onClick={() => navigate("/profile")}
-                    >
-                        {isBg ? "Профил и код" : "Profile & Recovery"}
-                    </Button>
-                    <Button
                         icon={<BookOutlined />}
                         onClick={() => navigate("/public-courses")}
                     >
                         {isBg ? "Публични курсове" : "Public Courses"}
+                    </Button>
+                    <Button
+                        icon={<UserAddOutlined />}
+                        onClick={() => setIsJoinModalOpen(true)}
+                    >
+                        {isBg ? "Присъедини се с код" : "Join with Code"}
                     </Button>
                 </Space>
             </div>
@@ -612,12 +521,6 @@ export default function MyCoursesPage() {
                             justifyContent: isMobile ? "flex-start" : "flex-end"
                         }}
                     >
-                        <Button
-                            icon={<UserAddOutlined />}
-                            onClick={() => setIsJoinModalOpen(true)}
-                        >
-                            {isBg ? "Присъедини се с код" : "Join with Code"}
-                        </Button>
                         <Button
                             type="primary"
                             icon={<PlusOutlined />}
@@ -823,21 +726,6 @@ export default function MyCoursesPage() {
 
                                                 <Button
                                                     size="small"
-                                                    onClick={() =>
-                                                        openEditMetadataModal(course)
-                                                    }
-                                                >
-                                                    {memberCount <= 1
-                                                        ? isBg
-                                                            ? "Редактирай"
-                                                            : "Edit Info"
-                                                        : isBg
-                                                            ? "Предложи промяна"
-                                                            : "Propose Edit"}
-                                                </Button>
-
-                                                <Button
-                                                    size="small"
                                                     icon={<PlayCircleOutlined />}
                                                     disabled={questionCount === 0}
                                                     onClick={() => navigate("/")}
@@ -983,42 +871,21 @@ export default function MyCoursesPage() {
                 )}
             </Card>
 
-            {/* Create / Edit Course Metadata Modal */}
+            {/* Create Course Modal */}
             <Modal
-                open={isCourseModalOpen}
+                open={isCreateModalOpen}
                 style={{ maxWidth: "calc(100vw - 24px)" }}
                 title={
-                    editingCourse
-                        ? editingCourseMemberCount <= 1
-                            ? isBg
-                                ? "Редактиране на курс"
-                                : "Edit Course Info"
-                            : isBg
-                                ? "Предложи промяна на курса (Гласуване)"
-                                : "Propose Course Update (Majority Vote)"
-                        : isBg
-                            ? "Създаване на нов съвместен курс"
-                            : "Create New Collaborative Course"
+                    isBg
+                        ? "Създаване на нов съвместен курс"
+                        : "Create New Collaborative Course"
                 }
-                okText={
-                    editingCourse
-                        ? editingCourseMemberCount <= 1
-                            ? isBg
-                                ? "Запази"
-                                : "Save"
-                            : isBg
-                                ? "Пусни за гласуване"
-                                : "Propose Update"
-                        : isBg
-                            ? "Създай"
-                            : "Create"
-                }
+                okText={isBg ? "Създай" : "Create"}
                 cancelText={isBg ? "Отказ" : "Cancel"}
-                confirmLoading={savingCourse}
-                onOk={handleSaveCourseMetadata}
+                confirmLoading={creatingCourse}
+                onOk={handleCreateCourse}
                 onCancel={() => {
-                    setIsCourseModalOpen(false);
-                    setEditingCourse(null);
+                    setIsCreateModalOpen(false);
                     form.resetFields();
                 }}
                 destroyOnHidden
@@ -1028,19 +895,6 @@ export default function MyCoursesPage() {
                     layout="vertical"
                     style={{ marginTop: 12 }}
                 >
-                    {editingCourse && editingCourseMemberCount > 1 && (
-                        <Alert
-                            type="info"
-                            showIcon
-                            style={{ marginBottom: 14 }}
-                            message={
-                                isBg
-                                    ? "Курсът има няколко съсобственици. Промяната на заглавието или предмета изисква одобрение с мнозинство."
-                                    : "This course has multiple co-owners. Renaming or changing the subject requires a majority vote."
-                            }
-                        />
-                    )}
-
                     <Form.Item
                         name="title"
                         label={

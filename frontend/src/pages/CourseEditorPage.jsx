@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Alert, Button, Form, Spin, message } from "antd";
+import { Alert, Button, Form, Input, Modal, Spin, message } from "antd";
 import { ArrowLeftOutlined } from "@ant-design/icons";
 import { useLanguage } from "../App";
 import { useUserProfile } from "../context/UserProfileContext";
@@ -84,6 +84,11 @@ export default function CourseEditorPage() {
     const [errorMsg, setErrorMsg] = useState(null);
     const [copiedInvite, setCopiedInvite] = useState(false);
 
+    // Edit Course Info Modal
+    const [isEditCourseModalOpen, setIsEditCourseModalOpen] = useState(false);
+    const [savingCourseInfo, setSavingCourseInfo] = useState(false);
+    const [courseInfoForm] = Form.useForm();
+
     // Topic Modal (Create / Rename)
     const [isTopicModalOpen, setIsTopicModalOpen] = useState(false);
     const [editingTopic, setEditingTopic] = useState(null);
@@ -112,6 +117,7 @@ export default function CourseEditorPage() {
 
     const isQuestionModalOpenRef = useRef(isQuestionModalOpen);
     const isTopicModalOpenRef = useRef(isTopicModalOpen);
+    const isEditCourseModalOpenRef = useRef(isEditCourseModalOpen);
     const deleteProposalTargetRef = useRef(deleteProposalTarget);
 
     useEffect(() => {
@@ -121,6 +127,10 @@ export default function CourseEditorPage() {
     useEffect(() => {
         isTopicModalOpenRef.current = isTopicModalOpen;
     }, [isTopicModalOpen]);
+
+    useEffect(() => {
+        isEditCourseModalOpenRef.current = isEditCourseModalOpen;
+    }, [isEditCourseModalOpen]);
 
     useEffect(() => {
         deleteProposalTargetRef.current = deleteProposalTarget;
@@ -256,6 +266,7 @@ export default function CourseEditorPage() {
             const hasOpenModal =
                 isQuestionModalOpenRef.current ||
                 isTopicModalOpenRef.current ||
+                isEditCourseModalOpenRef.current ||
                 Boolean(deleteProposalTargetRef.current);
 
             const stillMember = Boolean(
@@ -427,6 +438,72 @@ export default function CourseEditorPage() {
             message.error(err.message || "Failed to leave course");
         } finally {
             setLeavingCourse(false);
+        }
+    };
+
+    // --- Course Info Handlers ---
+    const openEditCourseModal = () => {
+        courseInfoForm.resetFields();
+        courseInfoForm.setFieldsValue({
+            title: course?.title || "",
+            subject: course?.subject || ""
+        });
+        setIsEditCourseModalOpen(true);
+    };
+
+    const handleSaveCourseInfo = async () => {
+        try {
+            const values = await courseInfoForm.validateFields();
+            if (!slug || !userId) return;
+
+            setSavingCourseInfo(true);
+            const title = values.title.trim();
+            const subject = values.subject.trim();
+
+            if (memberCount <= 1) {
+                const res = await fetch(
+                    `${API_BASE}/api/courses/${encodeURIComponent(slug)}`,
+                    {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ userId, title, subject })
+                    }
+                );
+                const data = await parseJsonSafe(res);
+                if (!res.ok) throw new Error(data.error || "Failed to update course");
+
+                applyCoursePayload(data.course || data);
+            } else {
+                const res = await fetch(
+                    `${API_BASE}/api/courses/${encodeURIComponent(slug)}/proposals`,
+                    {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            userId,
+                            type: "edit_course",
+                            title,
+                            subject
+                        })
+                    }
+                );
+                const data = await parseJsonSafe(res);
+                if (!res.ok) {
+                    throw new Error(data.error || "Failed to propose course update");
+                }
+
+                if (data.course) {
+                    applyCoursePayload(data.course);
+                }
+            }
+
+            setIsEditCourseModalOpen(false);
+            courseInfoForm.resetFields();
+        } catch (err) {
+            if (err?.errorFields) return;
+            message.error(err.message || "Failed to save course info");
+        } finally {
+            setSavingCourseInfo(false);
         }
     };
 
@@ -825,7 +902,7 @@ export default function CourseEditorPage() {
                 maxWidth: 980,
                 width: "100%",
                 margin: "0 auto",
-                padding: "16px 12px 56px",
+                padding: "24px 16px 56px",
                 overflowX: "clip"
             }}
         >
@@ -845,8 +922,10 @@ export default function CourseEditorPage() {
                 course={course}
                 isMember={isMember}
                 isBg={isBg}
+                memberCount={memberCount}
                 getUserLabel={getUserLabel}
                 onOpenCreateTopic={openCreateTopicModal}
+                onOpenEditCourse={openEditCourseModal}
             />
 
             {isMember && totalOpenCount > 0 && (
@@ -894,6 +973,98 @@ export default function CourseEditorPage() {
                     });
                 }}
             />
+
+            <Modal
+                open={isEditCourseModalOpen}
+                style={{ maxWidth: "calc(100vw - 24px)" }}
+                title={
+                    memberCount <= 1
+                        ? isBg
+                            ? "Редактиране на курса"
+                            : "Edit Course Info"
+                        : isBg
+                            ? "Предложи промяна на курса (Гласуване)"
+                            : "Propose Course Update (Majority Vote)"
+                }
+                okText={
+                    memberCount <= 1
+                        ? isBg
+                            ? "Запази"
+                            : "Save"
+                        : isBg
+                            ? "Пусни за гласуване"
+                            : "Propose Update"
+                }
+                cancelText={isBg ? "Отказ" : "Cancel"}
+                confirmLoading={savingCourseInfo}
+                onOk={handleSaveCourseInfo}
+                onCancel={() => {
+                    setIsEditCourseModalOpen(false);
+                    courseInfoForm.resetFields();
+                }}
+                destroyOnHidden
+            >
+                <Form
+                    form={courseInfoForm}
+                    layout="vertical"
+                    style={{ marginTop: 12 }}
+                >
+                    {memberCount > 1 && (
+                        <Alert
+                            type="info"
+                            showIcon
+                            style={{ marginBottom: 14 }}
+                            message={
+                                isBg
+                                    ? "Курсът има няколко съсобственици. Промяната на заглавието или предмета изисква одобрение с мнозинство."
+                                    : "This course has multiple co-owners. Renaming or changing the subject requires a majority vote."
+                            }
+                        />
+                    )}
+
+                    <Form.Item
+                        name="title"
+                        label={isBg ? "Заглавие на курса" : "Course Title"}
+                        rules={[
+                            {
+                                required: true,
+                                message: isBg
+                                    ? "Въведете заглавие"
+                                    : "Please enter a course title"
+                            }
+                        ]}
+                    >
+                        <Input
+                            placeholder={
+                                isBg
+                                    ? "напр. Основи на уеб разработката"
+                                    : "e.g., Web Development Fundamentals"
+                            }
+                        />
+                    </Form.Item>
+
+                    <Form.Item
+                        name="subject"
+                        label={isBg ? "Предмет / Категория" : "Subject"}
+                        rules={[
+                            {
+                                required: true,
+                                message: isBg
+                                    ? "Въведете предмет"
+                                    : "Please enter a subject"
+                            }
+                        ]}
+                    >
+                        <Input
+                            placeholder={
+                                isBg
+                                    ? "напр. Информатика"
+                                    : "e.g., Computer Science"
+                            }
+                        />
+                    </Form.Item>
+                </Form>
+            </Modal>
 
             <TopicModal
                 open={isTopicModalOpen}

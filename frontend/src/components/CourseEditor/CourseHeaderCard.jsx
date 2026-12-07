@@ -1,6 +1,6 @@
 import React from "react";
 import { Button, Card, Space, Tag, Typography } from "antd";
-import { PlusOutlined, TeamOutlined } from "@ant-design/icons";
+import { EditOutlined, PlusOutlined, TeamOutlined } from "@ant-design/icons";
 
 const { Title, Text } = Typography;
 
@@ -8,8 +8,10 @@ export default function CourseHeaderCard({
     course,
     isMember = false,
     isBg = false,
+    memberCount = 1,
     getUserLabel,
-    onOpenCreateTopic
+    onOpenCreateTopic,
+    onOpenEditCourse
 }) {
     if (!course) return null;
 
@@ -48,13 +50,27 @@ export default function CourseHeaderCard({
                 </div>
 
                 {isMember && (
-                    <Button
-                        type="primary"
-                        icon={<PlusOutlined />}
-                        onClick={onOpenCreateTopic}
-                    >
-                        {isBg ? "Нова тема" : "New Topic"}
-                    </Button>
+                    <Space wrap>
+                        <Button
+                            icon={<EditOutlined />}
+                            onClick={onOpenEditCourse}
+                        >
+                            {memberCount <= 1
+                                ? isBg
+                                    ? "Редактирай курса"
+                                    : "Edit Course Info"
+                                : isBg
+                                    ? "Предложи промяна"
+                                    : "Propose Course Edit"}
+                        </Button>
+                        <Button
+                            type="primary"
+                            icon={<PlusOutlined />}
+                            onClick={onOpenCreateTopic}
+                        >
+                            {isBg ? "Нова тема" : "New Topic"}
+                        </Button>
+                    </Space>
                 )}
             </div>
         </Card>

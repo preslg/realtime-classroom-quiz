@@ -224,8 +224,10 @@ export default function CourseSelector({ onProceedToSetup }) {
                 display: "flex",
                 justifyContent: "center",
                 alignItems: "center",
-                flex: 1,
-                padding: 24
+                minHeight: "50vh",
+                width: "100%",
+                padding: 24,
+                boxSizing: "border-box"
             }}
         >
             <Card style={{ width: "100%", maxWidth: 640 }}>

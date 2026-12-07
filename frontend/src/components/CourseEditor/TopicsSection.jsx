@@ -57,7 +57,7 @@ export default function TopicsSection({
 }) {
     const isMobile = useIsMobile(576);
 
-    const renderTopicActions = (topic, isOwnTopic) => {
+    const renderTopicActions = (topic, isOwnTopic, canDirectlyDeleteTopic) => {
         if (!isMember) return null;
 
         return (
@@ -92,7 +92,7 @@ export default function TopicsSection({
                     </Button>
                 )}
 
-                {isOwnTopic ? (
+                {canDirectlyDeleteTopic ? (
                     <Popconfirm
                         title={
                             isBg
@@ -244,6 +244,22 @@ export default function TopicsSection({
                         const isOwnTopic =
                             !topic.createdBy || topic.createdBy === userId;
 
+                        const topicOwnerId = topic.createdBy || userId;
+                        const hasOtherContributorQuestions = questions.some(
+                            (q) => q?.createdBy && q.createdBy !== topicOwnerId
+                        );
+                        const canDirectlyDeleteTopic =
+                            isOwnTopic && !hasOtherContributorQuestions;
+
+                        const contributorIds = Array.from(
+                            new Set(
+                                [
+                                    topic.createdBy,
+                                    ...questions.map((q) => q?.createdBy)
+                                ].filter(Boolean)
+                            )
+                        );
+
                         return {
                             key: topic.id,
                             label: (
@@ -277,17 +293,24 @@ export default function TopicsSection({
                                                     ? "question"
                                                     : "questions"}
                                         </Tag>
-                                        {topic.createdBy && (
+                                        {contributorIds.length > 0 && (
                                             <Text
                                                 type="secondary"
                                                 style={{ fontSize: 12 }}
                                             >
-                                                · {getUserLabel(topic.createdBy)}
+                                                ·{" "}
+                                                {contributorIds
+                                                    .map((id) => getUserLabel(id))
+                                                    .join(", ")}
                                             </Text>
                                         )}
                                     </Space>
 
-                                    {renderTopicActions(topic, isOwnTopic)}
+                                    {renderTopicActions(
+                                        topic,
+                                        isOwnTopic,
+                                        canDirectlyDeleteTopic
+                                    )}
                                 </div>
                             ),
                             children:

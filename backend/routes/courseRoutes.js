@@ -757,7 +757,7 @@ export function createCourseRouter({
         }
     });
 
-    // Direct topic deletion: only allowed for the topic's own creator (otherwise use delete_topic proposal)
+    // Direct topic deletion: only allowed for the topic's creator when no other co-owner has added questions
     router.delete("/api/courses/:slug/topics/:topicId", async (req, res) => {
         try {
             const { slug, topicId } = req.params;
@@ -789,9 +789,20 @@ export function createCourseRouter({
             }
 
             const topic = course.topics[index];
+            const topicOwnerId = topic.createdBy || userId;
+
             if (topic.createdBy && topic.createdBy !== userId) {
                 return res.status(403).json({
                     error: "Deleting another member's topic requires a majority vote proposal"
+                });
+            }
+
+            const hasOtherContributorQuestions = Array.isArray(topic.questions) &&
+                topic.questions.some((q) => q?.createdBy && q.createdBy !== topicOwnerId);
+
+            if (hasOtherContributorQuestions) {
+                return res.status(403).json({
+                    error: "Another co-owner has contributed questions to this topic. Submit a deletion proposal for a majority vote."
                 });
             }
 
