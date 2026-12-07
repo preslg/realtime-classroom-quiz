@@ -40,7 +40,7 @@ export default function ProposalsSection({
             case "join_course": {
                 const applicant = getUserLabel(proposal.targetUserId);
                 return (
-                    <div>
+                    <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
                         <Tag color="cyan">
                             {isBg ? "Заявка за присъединяване" : "Join Request"}
                         </Tag>
@@ -56,7 +56,7 @@ export default function ProposalsSection({
 
             case "edit_question":
                 return (
-                    <div>
+                    <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
                         <Tag color="gold">
                             {isBg ? "Редакция на въпрос" : "Edit Question"}
                         </Tag>
@@ -76,7 +76,7 @@ export default function ProposalsSection({
 
             case "delete_question":
                 return (
-                    <div>
+                    <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
                         <Tag color="red">
                             {isBg ? "Изтриване на въпрос" : "Delete Question"}
                         </Tag>
@@ -91,7 +91,7 @@ export default function ProposalsSection({
 
             case "delete_topic":
                 return (
-                    <div>
+                    <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
                         <Tag color="red">
                             {isBg ? "Изтриване на тема" : "Delete Topic"}
                         </Tag>
@@ -106,7 +106,7 @@ export default function ProposalsSection({
 
             case "edit_course":
                 return (
-                    <div>
+                    <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
                         <Tag color="blue">
                             {isBg ? "Промяна на курса" : "Update Course Info"}
                         </Tag>
@@ -145,8 +145,9 @@ export default function ProposalsSection({
     return (
         <Card
             style={{ marginBottom: 24 }}
+            styles={{ body: { padding: "12px 12px" } }}
             title={
-                <Space size={8}>
+                <Space size={8} wrap>
                     <AuditOutlined />
                     <span>
                         {isBg
@@ -179,10 +180,13 @@ export default function ProposalsSection({
                                     : `Your Open Proposals (${myOpenProposals.length})`}
                             </Text>
 
-                            <Space
-                                direction="vertical"
-                                style={{ width: "100%" }}
-                                size="small"
+                            <div
+                                style={{
+                                    display: "flex",
+                                    flexDirection: "column",
+                                    gap: 8,
+                                    width: "100%"
+                                }}
                             >
                                 {myOpenProposals.map((proposal) => (
                                     <Card key={proposal.id} size="small">
@@ -195,10 +199,15 @@ export default function ProposalsSection({
                                                 flexWrap: "wrap"
                                             }}
                                         >
-                                            <div style={{ flex: 1, minWidth: 220 }}>
+                                            <div style={{ flex: 1, minWidth: 0 }}>
                                                 {renderProposalBody(proposal)}
                                                 {proposal.reason && (
-                                                    <div style={{ marginTop: 4 }}>
+                                                    <div
+                                                        style={{
+                                                            marginTop: 4,
+                                                            overflowWrap: "anywhere"
+                                                        }}
+                                                    >
                                                         <Text
                                                             type="secondary"
                                                             style={{ fontSize: 12 }}
@@ -210,15 +219,20 @@ export default function ProposalsSection({
                                                         </Text>
                                                     </div>
                                                 )}
-                                                <Space
-                                                    size={6}
-                                                    style={{ marginTop: 8 }}
+                                                <div
+                                                    style={{
+                                                        display: "flex",
+                                                        flexWrap: "wrap",
+                                                        alignItems: "center",
+                                                        gap: 6,
+                                                        marginTop: 8
+                                                    }}
                                                 >
-                                                    <Tag color="green">
+                                                    <Tag color="green" style={{ margin: 0 }}>
                                                         {isBg ? "За:" : "Yes:"}{" "}
                                                         {proposal.yesCount}
                                                     </Tag>
-                                                    <Tag color="volcano">
+                                                    <Tag color="volcano" style={{ margin: 0 }}>
                                                         {isBg
                                                             ? "Против:"
                                                             : "No:"}{" "}
@@ -232,30 +246,38 @@ export default function ProposalsSection({
                                                             ? `Нужни са ${proposal.requiredYes} „За“`
                                                             : `Needs ${proposal.requiredYes} Yes`}
                                                     </Text>
-                                                </Space>
+                                                </div>
                                             </div>
 
-                                            <Button
-                                                danger
-                                                size="small"
-                                                icon={<CloseOutlined />}
-                                                loading={
-                                                    cancellingProposalId ===
-                                                    proposal.id
-                                                }
-                                                disabled={Boolean(
-                                                    cancellingProposalId
-                                                )}
-                                                onClick={() =>
-                                                    onCancelProposal(proposal.id)
-                                                }
+                                            <div
+                                                style={{
+                                                    display: "flex",
+                                                    flexWrap: "wrap",
+                                                    gap: 8
+                                                }}
                                             >
-                                                {isBg ? "Отмени" : "Cancel"}
-                                            </Button>
+                                                <Button
+                                                    danger
+                                                    size="small"
+                                                    icon={<CloseOutlined />}
+                                                    loading={
+                                                        cancellingProposalId ===
+                                                        proposal.id
+                                                    }
+                                                    disabled={Boolean(
+                                                        cancellingProposalId
+                                                    )}
+                                                    onClick={() =>
+                                                        onCancelProposal(proposal.id)
+                                                    }
+                                                >
+                                                    {isBg ? "Отмени" : "Cancel"}
+                                                </Button>
+                                            </div>
                                         </div>
                                     </Card>
                                 ))}
-                            </Space>
+                            </div>
 
                             {incomingOpenProposals.length > 0 && (
                                 <Divider style={{ margin: "16px 0" }} />
@@ -264,10 +286,13 @@ export default function ProposalsSection({
                     )}
 
                     {incomingOpenProposals.length > 0 && (
-                        <Space
-                            direction="vertical"
-                            style={{ width: "100%" }}
-                            size="middle"
+                        <div
+                            style={{
+                                display: "flex",
+                                flexDirection: "column",
+                                gap: 12,
+                                width: "100%"
+                            }}
                         >
                             {myOpenProposals.length > 0 && (
                                 <Text strong>
@@ -291,7 +316,12 @@ export default function ProposalsSection({
                                         {renderProposalBody(proposal)}
 
                                         {proposal.reason && (
-                                            <div style={{ marginTop: 6 }}>
+                                            <div
+                                                style={{
+                                                    marginTop: 6,
+                                                    overflowWrap: "anywhere"
+                                                }}
+                                            >
                                                 <Text
                                                     type="secondary"
                                                     style={{ fontSize: 12 }}
@@ -315,12 +345,19 @@ export default function ProposalsSection({
                                                 gap: 8
                                             }}
                                         >
-                                            <Space size={6} wrap>
-                                                <Tag color="green">
+                                            <div
+                                                style={{
+                                                    display: "flex",
+                                                    flexWrap: "wrap",
+                                                    alignItems: "center",
+                                                    gap: 6
+                                                }}
+                                            >
+                                                <Tag color="green" style={{ margin: 0 }}>
                                                     {isBg ? "За:" : "Yes:"}{" "}
                                                     {proposal.yesCount}
                                                 </Tag>
-                                                <Tag color="volcano">
+                                                <Tag color="volcano" style={{ margin: 0 }}>
                                                     {isBg
                                                         ? "Против:"
                                                         : "No:"}{" "}
@@ -334,9 +371,15 @@ export default function ProposalsSection({
                                                         ? `Нужни са ${proposal.requiredYes} „За“`
                                                         : `Needs ${proposal.requiredYes} Yes`}
                                                 </Text>
-                                            </Space>
+                                            </div>
 
-                                            <Space size="small">
+                                            <div
+                                                style={{
+                                                    display: "flex",
+                                                    flexWrap: "wrap",
+                                                    gap: 8
+                                                }}
+                                            >
                                                 <Button
                                                     size="small"
                                                     type={
@@ -384,12 +427,12 @@ export default function ProposalsSection({
                                                         ? "Против"
                                                         : "Vote No"}
                                                 </Button>
-                                            </Space>
+                                            </div>
                                         </div>
                                     </Card>
                                 );
                             })}
-                        </Space>
+                        </div>
                     )}
                 </>
             )}

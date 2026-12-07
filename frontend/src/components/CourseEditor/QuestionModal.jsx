@@ -29,6 +29,7 @@ export default function QuestionModal({
         <Modal
             open={open}
             width={640}
+            style={{ maxWidth: "calc(100vw - 24px)" }}
             title={
                 mode === "create"
                     ? isBg
@@ -102,7 +103,7 @@ export default function QuestionModal({
                     name="correctIndex"
                     label={isBg ? "Верен отговор" : "Correct Option"}
                 >
-                    <Radio.Group>
+                    <Radio.Group style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                         {[0, 1, 2, 3].map((idx) => (
                             <Radio key={idx} value={idx}>
                                 {isBg ? `Опция ${idx + 1}` : `Option ${idx + 1}`}
@@ -120,7 +121,7 @@ export default function QuestionModal({
                                     size="small"
                                     style={{ marginBottom: 10 }}
                                     title={
-                                        <Space>
+                                        <Space wrap>
                                             <Text strong>
                                                 {isBg
                                                     ? `Отговор ${index + 1}`

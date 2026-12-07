@@ -825,7 +825,8 @@ export default function CourseEditorPage() {
                 maxWidth: 980,
                 width: "100%",
                 margin: "0 auto",
-                padding: "24px 16px 56px"
+                padding: "16px 12px 56px",
+                overflowX: "clip"
             }}
         >
             <CourseTopBar
