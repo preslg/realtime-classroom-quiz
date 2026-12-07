@@ -23,11 +23,11 @@ import PracticeScreen from "./components/PracticeScreen";
 import TopHeader from "./components/TopHeader";
 import { QuizSelectionsProvider } from "./context/QuizSelectionsContext";
 import { UserProfileProvider } from "./context/UserProfileContext";
-import ProfilePage from "./components/ProfilePage";
+import ProfilePage from "./pages/ProfilePage";
 import CourseEditorPage from "./pages/CourseEditorPage";
-import JoinCoursePage from "./components/JoinCoursePage";
-import PublicCoursesPage from "./components/PublicCoursesPage";
-import MyCoursesPage from "./components/MyCoursesPage";
+import JoinCoursePage from "./pages/JoinCoursePage";
+import PublicCoursesPage from "./pages/PublicCoursesPage";
+import MyCoursesPage from "./pages/MyCoursesPage";
 
 const LanguageContext = createContext({
     lang: "bg", // Default to Bulgarian

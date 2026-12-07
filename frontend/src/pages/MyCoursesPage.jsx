@@ -5,6 +5,7 @@ import {
     Badge,
     Button,
     Card,
+    Divider,
     Empty,
     Form,
     Input,
@@ -36,9 +37,28 @@ import { useLanguage } from "../App";
 import { useUserProfile } from "../context/UserProfileContext";
 import { socket } from "../socket";
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:4000";
+
+function useIsMobile(breakpoint = 576) {
+    const [isMobile, setIsMobile] = useState(() =>
+        typeof window !== "undefined"
+            ? window.matchMedia(`(max-width: ${breakpoint - 1}px)`).matches
+            : false
+    );
+
+    useEffect(() => {
+        if (typeof window === "undefined") return;
+        const mq = window.matchMedia(`(max-width: ${breakpoint - 1}px)`);
+        const onChange = () => setIsMobile(mq.matches);
+        onChange();
+        mq.addEventListener("change", onChange);
+        return () => mq.removeEventListener("change", onChange);
+    }, [breakpoint]);
+
+    return isMobile;
+}
 
 function normalizeSlug(rawSlug) {
     return typeof rawSlug === "string" ? rawSlug.trim().toLowerCase() : "";
@@ -89,6 +109,7 @@ export default function MyCoursesPage() {
     const navigate = useNavigate();
     const { lang } = useLanguage();
     const isBg = lang === "bg";
+    const isMobile = useIsMobile(576);
 
     const { userId, loading: profileLoading } = useUserProfile();
 
@@ -516,7 +537,8 @@ export default function MyCoursesPage() {
                 maxWidth: 980,
                 width: "100%",
                 margin: "0 auto",
-                padding: "24px 16px 48px"
+                padding: isMobile ? "16px 12px 48px" : "24px 16px 48px",
+                overflowX: "clip"
             }}
         >
             {/* Top Navigation */}
@@ -526,7 +548,7 @@ export default function MyCoursesPage() {
                     justifyContent: "space-between",
                     alignItems: "center",
                     flexWrap: "wrap",
-                    gap: 12,
+                    gap: 10,
                     marginBottom: 16
                 }}
             >
@@ -539,7 +561,7 @@ export default function MyCoursesPage() {
                     {isBg ? "Обратно към тестовете" : "Back to Quiz Builder"}
                 </Button>
 
-                <Space wrap>
+                <Space wrap size={8}>
                     <Button
                         icon={<KeyOutlined />}
                         onClick={() => navigate("/profile")}
@@ -556,15 +578,24 @@ export default function MyCoursesPage() {
             </div>
 
             {/* Co-Owned Collaborative Courses */}
-            <Card
-                title={
-                    <Space size={8}>
+            <Card styles={{ body: { padding: isMobile ? "14px 12px" : "20px 24px" } }}>
+                <div
+                    style={{
+                        display: "flex",
+                        flexDirection: isMobile ? "column" : "row",
+                        justifyContent: "space-between",
+                        alignItems: isMobile ? "stretch" : "center",
+                        gap: 12,
+                        marginBottom: 16
+                    }}
+                >
+                    <Space size={8} wrap>
                         <TeamOutlined />
-                        <span>
+                        <Text strong style={{ fontSize: 16 }}>
                             {isBg
                                 ? "Моите съвместни курсове"
                                 : "My Collaborative Courses"}
-                        </span>
+                        </Text>
                         <Tag color="blue" style={{ margin: 0 }}>
                             {courses.length}
                         </Tag>
@@ -572,9 +603,15 @@ export default function MyCoursesPage() {
                             <Badge count={openVotesTotal} size="small" />
                         )}
                     </Space>
-                }
-                extra={
-                    <Space wrap>
+
+                    <div
+                        style={{
+                            display: "flex",
+                            flexWrap: "wrap",
+                            gap: 8,
+                            justifyContent: isMobile ? "flex-start" : "flex-end"
+                        }}
+                    >
                         <Button
                             icon={<UserAddOutlined />}
                             onClick={() => setIsJoinModalOpen(true)}
@@ -588,9 +625,11 @@ export default function MyCoursesPage() {
                         >
                             {isBg ? "Нов курс" : "New Course"}
                         </Button>
-                    </Space>
-                }
-            >
+                    </div>
+                </div>
+
+                <Divider style={{ margin: "0 0 16px 0" }} />
+
                 {courses.length > 0 && (
                     <div style={{ marginBottom: 16 }}>
                         <Input
@@ -605,7 +644,7 @@ export default function MyCoursesPage() {
                             }
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            style={{ maxWidth: 360 }}
+                            style={{ maxWidth: isMobile ? "100%" : 360 }}
                         />
                     </div>
                 )}
@@ -633,7 +672,7 @@ export default function MyCoursesPage() {
                                 : "You haven't joined or created any courses yet."
                         }
                     >
-                        <Space wrap>
+                        <Space wrap style={{ justifyContent: "center" }}>
                             <Button
                                 type="primary"
                                 icon={<PlusOutlined />}
@@ -669,7 +708,6 @@ export default function MyCoursesPage() {
                     />
                 ) : (
                     <List
-                        itemLayout="vertical"
                         dataSource={filteredCourses}
                         renderItem={(course) => {
                             const slug = getCourseSlug(course);
@@ -689,97 +727,178 @@ export default function MyCoursesPage() {
                             return (
                                 <List.Item
                                     key={slug}
-                                    actions={[
-                                        <Button
-                                            key="topics"
-                                            type="link"
-                                            size="small"
-                                            icon={<EditOutlined />}
-                                            onClick={() =>
-                                                navigate(
-                                                    `/profile/courses/${encodeURIComponent(slug)}`
-                                                )
-                                            }
-                                            style={{ paddingInline: 0 }}
-                                        >
-                                            {isBg
-                                                ? "Теми и въпроси"
-                                                : "Topics & Questions"}
-                                        </Button>,
-                                        <Button
-                                            key="edit-meta"
-                                            type="link"
-                                            size="small"
-                                            onClick={() =>
-                                                openEditMetadataModal(course)
-                                            }
-                                            style={{ paddingInline: 0 }}
-                                        >
-                                            {memberCount <= 1
-                                                ? isBg
-                                                    ? "Редактирай"
-                                                    : "Edit Info"
-                                                : isBg
-                                                    ? "Предложи промяна"
-                                                    : "Propose Edit"}
-                                        </Button>,
-                                        <Button
-                                            key="practice"
-                                            type="link"
-                                            size="small"
-                                            icon={<PlayCircleOutlined />}
-                                            disabled={questionCount === 0}
-                                            onClick={() => navigate("/")}
-                                            style={{ paddingInline: 0 }}
-                                        >
-                                            {isBg ? "Тествай" : "Quiz"}
-                                        </Button>,
-                                        <Popconfirm
-                                            key="leave"
-                                            title={
-                                                memberCount <= 1
-                                                    ? isBg
-                                                        ? "Напускане и изтриване на курса?"
-                                                        : "Leave and delete this course?"
-                                                    : isBg
-                                                        ? "Напускане на съвместния курс?"
-                                                        : "Leave this collaborative course?"
-                                            }
-                                            description={
-                                                memberCount <= 1
-                                                    ? isBg
-                                                        ? "Тъй като сте единственият участник, курсът ще бъде изтрит."
-                                                        : "Since you are the only member, the course will be deleted."
-                                                    : isBg
-                                                        ? "Ще загубите права за редакция и гласуване, но вашите въпроси остават в курса."
-                                                        : "You will no longer edit or vote in this course, while your contributed questions remain."
-                                            }
-                                            okText={isBg ? "Напусни" : "Leave"}
-                                            cancelText={
-                                                isBg ? "Отказ" : "Cancel"
-                                            }
-                                            okButtonProps={{ danger: true }}
-                                            onConfirm={() =>
-                                                handleLeaveCourse(course)
-                                            }
-                                        >
-                                            <Button
-                                                type="link"
-                                                danger
-                                                size="small"
-                                                icon={<LogoutOutlined />}
-                                                loading={leavingSlug === slug}
-                                                style={{ paddingInline: 0 }}
+                                    style={{
+                                        display: "block",
+                                        paddingInline: 0
+                                    }}
+                                >
+                                    <div
+                                        style={{
+                                            display: "flex",
+                                            flexDirection: isMobile ? "column" : "row",
+                                            justifyContent: "space-between",
+                                            alignItems: isMobile
+                                                ? "stretch"
+                                                : "flex-start",
+                                            gap: 12,
+                                            minWidth: 0
+                                        }}
+                                    >
+                                        {/* Left Column: Title, Subject, Counts & Action Buttons */}
+                                        <div style={{ flex: 1, minWidth: 0 }}>
+                                            <Space
+                                                wrap
+                                                size={[6, 4]}
+                                                style={{ marginBottom: 4 }}
                                             >
-                                                {isBg ? "Напусни" : "Leave"}
-                                            </Button>
-                                        </Popconfirm>
-                                    ]}
-                                    extra={
-                                        <Space
-                                            direction="vertical"
-                                            align="end"
-                                            size={6}
+                                                <Text
+                                                    strong
+                                                    style={{
+                                                        fontSize: 15,
+                                                        cursor: "pointer",
+                                                        overflowWrap: "anywhere"
+                                                    }}
+                                                    onClick={() =>
+                                                        navigate(
+                                                            `/profile/courses/${encodeURIComponent(slug)}`
+                                                        )
+                                                    }
+                                                >
+                                                    {course.title}
+                                                </Text>
+                                                <Tag
+                                                    color="geekblue"
+                                                    style={{ margin: 0 }}
+                                                >
+                                                    {course.subject}
+                                                </Tag>
+                                            </Space>
+
+                                            <div style={{ marginBottom: 10 }}>
+                                                <Text
+                                                    type="secondary"
+                                                    style={{ fontSize: 12 }}
+                                                >
+                                                    {topicCount}{" "}
+                                                    {isBg
+                                                        ? topicCount === 1
+                                                            ? "тема"
+                                                            : "теми"
+                                                        : topicCount === 1
+                                                            ? "topic"
+                                                            : "topics"}{" "}
+                                                    · {questionCount}{" "}
+                                                    {isBg
+                                                        ? questionCount === 1
+                                                            ? "въпрос"
+                                                            : "въпроса"
+                                                        : questionCount === 1
+                                                            ? "question"
+                                                            : "questions"}
+                                                </Text>
+                                            </div>
+
+                                            <div
+                                                style={{
+                                                    display: "flex",
+                                                    flexWrap: "wrap",
+                                                    gap: 8
+                                                }}
+                                            >
+                                                <Button
+                                                    size="small"
+                                                    type="primary"
+                                                    ghost
+                                                    icon={<EditOutlined />}
+                                                    onClick={() =>
+                                                        navigate(
+                                                            `/profile/courses/${encodeURIComponent(slug)}`
+                                                        )
+                                                    }
+                                                >
+                                                    {isBg
+                                                        ? "Теми и въпроси"
+                                                        : "Topics & Questions"}
+                                                </Button>
+
+                                                <Button
+                                                    size="small"
+                                                    onClick={() =>
+                                                        openEditMetadataModal(course)
+                                                    }
+                                                >
+                                                    {memberCount <= 1
+                                                        ? isBg
+                                                            ? "Редактирай"
+                                                            : "Edit Info"
+                                                        : isBg
+                                                            ? "Предложи промяна"
+                                                            : "Propose Edit"}
+                                                </Button>
+
+                                                <Button
+                                                    size="small"
+                                                    icon={<PlayCircleOutlined />}
+                                                    disabled={questionCount === 0}
+                                                    onClick={() => navigate("/")}
+                                                >
+                                                    {isBg ? "Тествай" : "Quiz"}
+                                                </Button>
+
+                                                <Popconfirm
+                                                    title={
+                                                        memberCount <= 1
+                                                            ? isBg
+                                                                ? "Напускане и изтриване на курса?"
+                                                                : "Leave and delete this course?"
+                                                            : isBg
+                                                                ? "Напускане на съвместния курс?"
+                                                                : "Leave this collaborative course?"
+                                                    }
+                                                    description={
+                                                        memberCount <= 1
+                                                            ? isBg
+                                                                ? "Тъй като сте единственият участник, курсът ще бъде изтрит."
+                                                                : "Since you are the only member, the course will be deleted."
+                                                            : isBg
+                                                                ? "Ще загубите права за редакция и гласуване, но вашите въпроси остават в курса."
+                                                                : "You will no longer edit or vote in this course, while your contributed questions remain."
+                                                    }
+                                                    okText={isBg ? "Напусни" : "Leave"}
+                                                    cancelText={
+                                                        isBg ? "Отказ" : "Cancel"
+                                                    }
+                                                    okButtonProps={{ danger: true }}
+                                                    onConfirm={() =>
+                                                        handleLeaveCourse(course)
+                                                    }
+                                                >
+                                                    <Button
+                                                        danger
+                                                        size="small"
+                                                        icon={<LogoutOutlined />}
+                                                        loading={leavingSlug === slug}
+                                                    >
+                                                        {isBg ? "Напусни" : "Leave"}
+                                                    </Button>
+                                                </Popconfirm>
+                                            </div>
+                                        </div>
+
+                                        {/* Right Column (Desktop) / Bottom Row (Mobile): Co-owners, Votes, Invite */}
+                                        <div
+                                            style={{
+                                                display: "flex",
+                                                flexDirection: isMobile
+                                                    ? "row"
+                                                    : "column",
+                                                flexWrap: "wrap",
+                                                alignItems: isMobile
+                                                    ? "center"
+                                                    : "flex-end",
+                                                gap: 8,
+                                                flexShrink: 0
+                                            }}
                                         >
                                             <Space size={6} wrap>
                                                 <Tag
@@ -805,14 +924,12 @@ export default function MyCoursesPage() {
                                                         size="small"
                                                         icon={<AuditOutlined />}
                                                         type={
-                                                            openProposalsCount >
-                                                                0
+                                                            openProposalsCount > 0
                                                                 ? "primary"
                                                                 : "default"
                                                         }
                                                         ghost={
-                                                            openProposalsCount >
-                                                            0
+                                                            openProposalsCount > 0
                                                         }
                                                         onClick={() =>
                                                             navigate(
@@ -835,8 +952,7 @@ export default function MyCoursesPage() {
                                                             slug ? (
                                                             <CheckOutlined
                                                                 style={{
-                                                                    color:
-                                                                        "#52c41a"
+                                                                    color: "#52c41a"
                                                                 }}
                                                             />
                                                         ) : (
@@ -858,58 +974,8 @@ export default function MyCoursesPage() {
                                                             : `Copy Invite (${course.inviteCode})`}
                                                 </Button>
                                             )}
-
-                                            <Text
-                                                type="secondary"
-                                                style={{ fontSize: 12 }}
-                                            >
-                                                {topicCount}{" "}
-                                                {isBg
-                                                    ? topicCount === 1
-                                                        ? "тема"
-                                                        : "теми"
-                                                    : topicCount === 1
-                                                        ? "topic"
-                                                        : "topics"}{" "}
-                                                · {questionCount}{" "}
-                                                {isBg
-                                                    ? questionCount === 1
-                                                        ? "въпрос"
-                                                        : "въпроса"
-                                                    : questionCount === 1
-                                                        ? "question"
-                                                        : "questions"}
-                                            </Text>
-                                        </Space>
-                                    }
-                                >
-                                    <List.Item.Meta
-                                        title={
-                                            <Space wrap>
-                                                <span
-                                                    style={{ cursor: "pointer" }}
-                                                    onClick={() =>
-                                                        navigate(
-                                                            `/profile/courses/${encodeURIComponent(slug)}`
-                                                        )
-                                                    }
-                                                >
-                                                    {course.title}
-                                                </span>
-                                                <Tag color="geekblue">
-                                                    {course.subject}
-                                                </Tag>
-                                            </Space>
-                                        }
-                                        description={
-                                            <Text
-                                                type="secondary"
-                                                style={{ fontSize: 12 }}
-                                            >
-                                                /{slug}
-                                            </Text>
-                                        }
-                                    />
+                                        </div>
+                                    </div>
                                 </List.Item>
                             );
                         }}
@@ -920,6 +986,7 @@ export default function MyCoursesPage() {
             {/* Create / Edit Course Metadata Modal */}
             <Modal
                 open={isCourseModalOpen}
+                style={{ maxWidth: "calc(100vw - 24px)" }}
                 title={
                     editingCourse
                         ? editingCourseMemberCount <= 1
@@ -954,7 +1021,7 @@ export default function MyCoursesPage() {
                     setEditingCourse(null);
                     form.resetFields();
                 }}
-                destroyOnClose
+                destroyOnHidden
             >
                 <Form
                     form={form}
@@ -1025,6 +1092,7 @@ export default function MyCoursesPage() {
             {/* Join Collaborative Course Modal */}
             <Modal
                 open={isJoinModalOpen}
+                style={{ maxWidth: "calc(100vw - 24px)" }}
                 title={
                     isBg
                         ? "Присъединяване с код за покана"
@@ -1038,7 +1106,7 @@ export default function MyCoursesPage() {
                     setIsJoinModalOpen(false);
                     setInviteInput("");
                 }}
-                destroyOnClose
+                destroyOnHidden
             >
                 <Space
                     direction="vertical"
