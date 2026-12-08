@@ -6,36 +6,53 @@ import React, {
     useState
 } from "react";
 import {
+    clearStoredProfile,
+    fetchRemoteProfile,
     initGuestProfile,
     readStoredProfile,
-    recoverGuestProfile
+    recoverGuestProfile,
+    saveStoredProfile
 } from "../utils/profileStorage";
 
 const UserProfileContext = createContext({
     profile: null,
     userId: "",
     recoveryCode: "",
-    displayName: "Student",
+    displayName: "",
     loading: true,
     recovering: false,
     error: "",
     recoveredCourses: [],
     refreshInit: async () => null,
     recoverProfile: async () => null,
-    clearError: () => { }
+    setDisplayName: () => {},
+    clearError: () => {}
 });
 
 export function UserProfileProvider({ children }) {
     const [profile, setProfile] = useState(() => readStoredProfile());
     const [recoveredCourses, setRecoveredCourses] = useState([]);
-    const [loading, setLoading] = useState(() => !readStoredProfile());
+    const [loading, setLoading] = useState(true);
     const [recovering, setRecovering] = useState(false);
     const [error, setError] = useState("");
 
-    const refreshInit = useCallback(async () => {
+    const syncOrInitProfile = useCallback(async () => {
         setLoading(true);
         setError("");
         try {
+            const stored = readStoredProfile();
+            if (stored?.userId) {
+                const remote = await fetchRemoteProfile(stored.userId);
+                if (remote) {
+                    saveStoredProfile(remote);
+                    setProfile(remote);
+                    return remote;
+                }
+                // Profile was deleted from MongoDB; clear stale local storage
+                clearStoredProfile();
+                setProfile(null);
+            }
+
             const created = await initGuestProfile();
             setProfile(created);
             return created;
@@ -48,16 +65,15 @@ export function UserProfileProvider({ children }) {
     }, []);
 
     useEffect(() => {
-        if (!profile) {
-            refreshInit();
-        }
-    }, [profile, refreshInit]);
+        syncOrInitProfile();
+    }, [syncOrInitProfile]);
 
     const recoverProfile = useCallback(async (recoveryCode) => {
         const trimmed = String(recoveryCode || "").trim().toUpperCase();
         if (!trimmed) {
-            setError("Please enter a recovery code.");
-            return null;
+            const msg = "Please enter a recovery code.";
+            setError(msg);
+            throw new Error(msg);
         }
 
         setRecovering(true);
@@ -68,11 +84,27 @@ export function UserProfileProvider({ children }) {
             setRecoveredCourses(result.courses);
             return result;
         } catch (err) {
-            setError(err?.message || "Failed to recover profile");
-            return null;
+            const msg = err?.message || "Failed to recover profile";
+            setError(msg);
+            throw new Error(msg);
         } finally {
             setRecovering(false);
         }
+    }, []);
+
+    const setDisplayName = useCallback((nextName) => {
+        const cleanName = String(nextName || "").trim();
+        if (!cleanName) return;
+        setProfile((prev) => {
+            const current = prev || readStoredProfile();
+            if (!current) return prev;
+            const updated = {
+                ...current,
+                displayName: cleanName
+            };
+            saveStoredProfile(updated);
+            return updated;
+        });
     }, []);
 
     return (
@@ -81,13 +113,14 @@ export function UserProfileProvider({ children }) {
                 profile,
                 userId: profile?.userId || "",
                 recoveryCode: profile?.recoveryCode || "",
-                displayName: profile?.displayName || "Student",
+                displayName: profile?.displayName || "",
                 loading,
                 recovering,
                 error,
                 recoveredCourses,
-                refreshInit,
+                refreshInit: syncOrInitProfile,
                 recoverProfile,
+                setDisplayName,
                 clearError: () => setError("")
             }}
         >

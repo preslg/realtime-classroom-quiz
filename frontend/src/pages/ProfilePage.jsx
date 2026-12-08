@@ -103,9 +103,9 @@ export default function ProfilePage() {
             if (err?.errorFields) return;
             message.error(
                 err.message ||
-                    (isBg
-                        ? "Неуспешно запазване на името."
-                        : "Could not save display name.")
+                (isBg
+                    ? "Неуспешно запазване на името."
+                    : "Could not save display name.")
             );
         } finally {
             setSavingName(false);
@@ -126,7 +126,8 @@ export default function ProfilePage() {
         setRecovering(true);
         try {
             if (typeof recoverProfile === "function") {
-                await recoverProfile(code);
+                const result = await recoverProfile(code);
+                if (!result) return;
             } else {
                 const res = await fetch(`${API_BASE}/api/profile/recover`, {
                     method: "POST",
@@ -147,9 +148,9 @@ export default function ProfilePage() {
         } catch (err) {
             message.error(
                 err.message ||
-                    (isBg
-                        ? "Невалиден код за възстановяване."
-                        : "Invalid recovery code.")
+                (isBg
+                    ? "Невалиден код за възстановяване."
+                    : "Invalid recovery code.")
             );
         } finally {
             setRecovering(false);

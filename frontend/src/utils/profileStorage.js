@@ -10,7 +10,7 @@ export function readStoredProfile() {
         return {
             userId: parsed.userId,
             recoveryCode: parsed.recoveryCode,
-            displayName: parsed.displayName || "Student"
+            displayName: parsed.displayName || ""
         };
     } catch {
         return null;
@@ -24,13 +24,34 @@ export function saveStoredProfile(profile) {
         JSON.stringify({
             userId: profile.userId,
             recoveryCode: profile.recoveryCode,
-            displayName: profile.displayName || "Student"
+            displayName: profile.displayName || ""
         })
     );
 }
 
 export function clearStoredProfile() {
     localStorage.removeItem(STORAGE_KEY);
+}
+
+export async function fetchRemoteProfile(userId, apiBase = DEFAULT_API_BASE) {
+    const cleanId = String(userId || "").trim();
+    if (!cleanId) return null;
+
+    const res = await fetch(`${apiBase}/api/profile/${encodeURIComponent(cleanId)}`);
+    if (res.status === 404) {
+        return null;
+    }
+
+    const data = await res.json();
+    if (!res.ok) {
+        throw new Error(data.error || `Failed to verify profile (${res.status})`);
+    }
+
+    return {
+        userId: data.userId,
+        recoveryCode: data.recoveryCode,
+        displayName: data.displayName || ""
+    };
 }
 
 export async function initGuestProfile(displayName = "", apiBase = DEFAULT_API_BASE) {
@@ -48,7 +69,7 @@ export async function initGuestProfile(displayName = "", apiBase = DEFAULT_API_B
     const profile = {
         userId: data.userId,
         recoveryCode: data.recoveryCode,
-        displayName: data.displayName || "Student"
+        displayName: data.displayName || ""
     };
     saveStoredProfile(profile);
     return profile;
@@ -70,7 +91,7 @@ export async function recoverGuestProfile(recoveryCode, apiBase = DEFAULT_API_BA
     const profile = {
         userId: data.userId,
         recoveryCode: data.recoveryCode,
-        displayName: data.displayName || "Student"
+        displayName: data.displayName || ""
     };
     saveStoredProfile(profile);
 

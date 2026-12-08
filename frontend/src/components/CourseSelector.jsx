@@ -2,15 +2,20 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
     Alert,
+    Badge,
     Button,
     Card,
+    Divider,
     Modal,
+    Popover,
+    Segmented,
     Select,
     Space,
     Spin,
     Tag,
     Typography
 } from "antd";
+import { FilterOutlined } from "@ant-design/icons";
 import { useLanguage } from "../App";
 import { TRANSLATIONS } from "../i18n";
 import { useQuizSelections } from "../context/QuizSelectionsContext";
@@ -35,9 +40,18 @@ function getTopicQuestionCount(course, topicIndex) {
     return course.topics[safeIdx]?.questionCount || 0;
 }
 
+function isCollaborativeMemberCourse(course, userId) {
+    if (!course || !userId) return false;
+    if (Array.isArray(course.members) && course.members.some((m) => m?.userId === userId)) {
+        return true;
+    }
+    return Boolean(course.createdBy && course.createdBy === userId);
+}
+
 export default function CourseSelector({ onProceedToSetup }) {
     const navigate = useNavigate();
     const { lang } = useLanguage();
+    const isBg = lang === "bg";
     const t = TRANSLATIONS[lang];
     const { selections: addedSelections, addTopicSelections } = useQuizSelections();
     const { userId, loading: profileLoading } = useUserProfile();
@@ -45,6 +59,10 @@ export default function CourseSelector({ onProceedToSetup }) {
     const [courses, setCourses] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
+
+    const [onlyCollaborativeCourses, setOnlyCollaborativeCourses] = useState(false);
+    const [selectedSubject, setSelectedSubject] = useState(undefined);
+    const [isFilterOpen, setIsFilterOpen] = useState(false);
 
     const [currentCourseSlug, setCurrentCourseSlug] = useState(undefined);
     const [stagedTopicIndices, setStagedTopicIndices] = useState([]);
@@ -90,10 +108,94 @@ export default function CourseSelector({ onProceedToSetup }) {
         };
     }, [profileLoading, loadCatalog]);
 
+    const subjectOptions = useMemo(() => {
+        const baseList = onlyCollaborativeCourses
+            ? courses.filter((c) => isCollaborativeMemberCourse(c, userId))
+            : courses;
+
+        const uniqueSubjects = Array.from(
+            new Set(
+                baseList
+                    .map((c) => (typeof c.subject === "string" ? c.subject.trim() : ""))
+                    .filter(Boolean)
+            )
+        ).sort((a, b) => a.localeCompare(b));
+
+        return uniqueSubjects.map((subj) => ({
+            value: subj,
+            label: subj
+        }));
+    }, [courses, onlyCollaborativeCourses, userId]);
+
+    const visibleCourses = useMemo(() => {
+        return courses.filter((course) => {
+            if (
+                onlyCollaborativeCourses &&
+                !isCollaborativeMemberCourse(course, userId)
+            ) {
+                return false;
+            }
+            if (
+                selectedSubject &&
+                (course.subject || "").trim().toLowerCase() !==
+                    selectedSubject.trim().toLowerCase()
+            ) {
+                return false;
+            }
+            return true;
+        });
+    }, [courses, onlyCollaborativeCourses, selectedSubject, userId]);
+
     const currentCourse = useMemo(
-        () => courses.find((course) => getCourseSlug(course) === currentCourseSlug) || null,
-        [courses, currentCourseSlug]
+        () =>
+            visibleCourses.find(
+                (course) => getCourseSlug(course) === currentCourseSlug
+            ) || null,
+        [visibleCourses, currentCourseSlug]
     );
+
+    const clearIncompatibleSelection = (nextOnlyCollab, nextSubject) => {
+        if (!currentCourseSlug) return;
+        const stillMatches = courses.some((course) => {
+            if (getCourseSlug(course) !== currentCourseSlug) return false;
+            if (nextOnlyCollab && !isCollaborativeMemberCourse(course, userId)) {
+                return false;
+            }
+            if (
+                nextSubject &&
+                (course.subject || "").trim().toLowerCase() !==
+                    nextSubject.trim().toLowerCase()
+            ) {
+                return false;
+            }
+            return true;
+        });
+
+        if (!stillMatches) {
+            setCurrentCourseSlug(undefined);
+            setStagedTopicIndices([]);
+            setIsTopicModalOpen(false);
+        }
+    };
+
+    const handleScopeChange = (val) => {
+        const nextOnlyCollab = val === "mine";
+        setOnlyCollaborativeCourses(nextOnlyCollab);
+        clearIncompatibleSelection(nextOnlyCollab, selectedSubject);
+    };
+
+    const handleSubjectFilterChange = (val) => {
+        setSelectedSubject(val || undefined);
+        clearIncompatibleSelection(onlyCollaborativeCourses, val || undefined);
+    };
+
+    const handleResetFilters = () => {
+        setOnlyCollaborativeCourses(false);
+        setSelectedSubject(undefined);
+    };
+
+    const activeFilterCount =
+        (onlyCollaborativeCourses ? 1 : 0) + (selectedSubject ? 1 : 0);
 
     const topics = currentCourse?.topics || [];
 
@@ -115,48 +217,21 @@ export default function CourseSelector({ onProceedToSetup }) {
         allTopicIndices.every((idx) => stagedTopicSet.has(idx));
 
     const courseOptions = useMemo(() => {
-        return courses.map((course) => {
+        return visibleCourses.map((course) => {
             const slug = getCourseSlug(course);
-            const isOwner = Boolean(userId && course.createdBy === userId);
-            const isSharedPublic = Boolean(!isOwner && course.isPublic);
-
-            let badge = null;
-            if (isOwner) {
-                badge = (
-                    <Tag color="purple" style={{ marginInlineStart: 8, marginInlineEnd: 0 }}>
-                        {lang === "bg" ? "Мой курс" : "My Course"}
-                    </Tag>
-                );
-            } else if (isSharedPublic) {
-                badge = (
-                    <Tag color="cyan" style={{ marginInlineStart: 8, marginInlineEnd: 0 }}>
-                        {lang === "bg" ? "Публичен" : "Public"}
-                    </Tag>
-                );
-            }
-
             return {
                 value: slug,
                 label: `${course.title} (${course.subject})`,
                 searchText: `${course.title} ${course.subject} ${course.creatorName || ""}`,
                 renderLabel: (
-                    <div
-                        style={{
-                            display: "flex",
-                            justifyContent: "space-between",
-                            alignItems: "center",
-                            gap: 8
-                        }}
-                    >
-                        <span>
-                            {course.title} <Text type="secondary">({course.subject})</Text>
-                        </span>
-                        {badge}
-                    </div>
+                    <span>
+                        {course.title}{" "}
+                        <Text type="secondary">({course.subject})</Text>
+                    </span>
                 )
             };
         });
-    }, [courses, userId, lang]);
+    }, [visibleCourses]);
 
     const handleCourseChange = (courseSlug) => {
         setCurrentCourseSlug(courseSlug);
@@ -213,10 +288,76 @@ export default function CourseSelector({ onProceedToSetup }) {
     const stagedCount = stagedTopicIndices.length;
     const addTopicButtonLabel =
         stagedCount > 1
-            ? t.addTopics || (lang === "bg" ? "Добави теми" : "Add Topics")
-            : t.addTopic || (lang === "bg" ? "Добави тема" : "Add Topic");
+            ? t.addTopics || (isBg ? "Добави теми" : "Add Topics")
+            : t.addTopic || (isBg ? "Добави тема" : "Add Topic");
 
-    const cancelLabel = t.cancel || (lang === "bg" ? "Отказ" : "Cancel");
+    const cancelLabel = t.cancel || (isBg ? "Отказ" : "Cancel");
+
+    const filterPopoverContent = (
+        <div style={{ width: 290, maxWidth: "calc(100vw - 48px)" }}>
+            <Space direction="vertical" style={{ width: "100%" }} size={12}>
+                <div>
+                    <Text
+                        strong
+                        style={{ display: "block", fontSize: 13, marginBottom: 6 }}
+                    >
+                        {isBg ? "Курсове" : "Course scope"}
+                    </Text>
+                    <Segmented
+                        block
+                        size="small"
+                        disabled={!userId}
+                        value={onlyCollaborativeCourses ? "mine" : "all"}
+                        onChange={handleScopeChange}
+                        options={[
+                            {
+                                label: isBg ? "Всички" : "All courses",
+                                value: "all"
+                            },
+                            {
+                                label: isBg ? "Моите съвместни" : "My collaborative",
+                                value: "mine"
+                            }
+                        ]}
+                    />
+                </div>
+
+                <Divider style={{ margin: 0 }} />
+
+                <div>
+                    <Text
+                        strong
+                        style={{ display: "block", fontSize: 13, marginBottom: 6 }}
+                    >
+                        {isBg ? "Предмет" : "Subject"}
+                    </Text>
+                    <Select
+                        allowClear
+                        showSearch
+                        size="middle"
+                        style={{ width: "100%" }}
+                        placeholder={isBg ? "Всички предмети" : "All subjects"}
+                        value={selectedSubject}
+                        onChange={handleSubjectFilterChange}
+                        options={subjectOptions}
+                    />
+                </div>
+
+                {activeFilterCount > 0 && (
+                    <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                        <Button
+                            type="link"
+                            size="small"
+                            onClick={handleResetFilters}
+                            style={{ padding: 0, height: "auto" }}
+                        >
+                            {isBg ? "Изчисти филтрите" : "Reset filters"}
+                        </Button>
+                    </div>
+                )}
+            </Space>
+        </div>
+    );
 
     return (
         <div
@@ -224,7 +365,7 @@ export default function CourseSelector({ onProceedToSetup }) {
                 display: "flex",
                 justifyContent: "center",
                 alignItems: "center",
-                minHeight: "50vh",
+                minHeight: "30vh",
                 width: "100%",
                 padding: 24,
                 boxSizing: "border-box"
@@ -263,11 +404,44 @@ export default function CourseSelector({ onProceedToSetup }) {
                             </Text>
                         </div>
 
-                        {/* Course Selector */}
+                        {/* Course Selector + Filter Popover */}
                         <div>
-                            <Text strong style={{ display: "block", marginBottom: 8 }}>
-                                {t.selectCourse}
-                            </Text>
+                            <div
+                                style={{
+                                    display: "flex",
+                                    justifyContent: "space-between",
+                                    alignItems: "center",
+                                    flexWrap: "wrap",
+                                    gap: 8,
+                                    marginBottom: 8
+                                }}
+                            >
+                                <Text strong>{t.selectCourse}</Text>
+
+                                <Popover
+                                    content={filterPopoverContent}
+                                    trigger="click"
+                                    placement="bottomRight"
+                                    open={isFilterOpen}
+                                    onOpenChange={setIsFilterOpen}
+                                >
+                                    <Badge count={activeFilterCount} size="small">
+                                        <Button
+                                            size="small"
+                                            icon={<FilterOutlined />}
+                                            type={
+                                                activeFilterCount > 0
+                                                    ? "primary"
+                                                    : "default"
+                                            }
+                                            ghost={activeFilterCount > 0}
+                                        >
+                                            {isBg ? "Филтри" : "Filters"}
+                                        </Button>
+                                    </Badge>
+                                </Popover>
+                            </div>
+
                             <Select
                                 size="large"
                                 showSearch
@@ -287,6 +461,17 @@ export default function CourseSelector({ onProceedToSetup }) {
                                     searchText: opt.searchText
                                 }))}
                             />
+
+                            {activeFilterCount > 0 && visibleCourses.length === 0 && (
+                                <Text
+                                    type="secondary"
+                                    style={{ display: "block", marginTop: 8, fontSize: 12 }}
+                                >
+                                    {isBg
+                                        ? "Няма намерени курсове с избраните филтри."
+                                        : "No courses match the selected filters."}
+                                </Text>
+                            )}
                         </div>
                     </Space>
                 )}
@@ -297,7 +482,8 @@ export default function CourseSelector({ onProceedToSetup }) {
                 open={isTopicModalOpen && Boolean(currentCourse)}
                 onCancel={handleCloseTopicModal}
                 centered
-                destroyOnClose
+                destroyOnHidden
+                style={{ maxWidth: "calc(100vw - 24px)" }}
                 title={
                     currentCourse ? (
                         <div>
@@ -344,7 +530,7 @@ export default function CourseSelector({ onProceedToSetup }) {
                                     style={{ padding: 0, height: "auto" }}
                                 >
                                     {isAllStaged
-                                        ? lang === "bg"
+                                        ? isBg
                                             ? "Изчисти всички"
                                             : "Clear all"
                                         : t.allTopics(topics.length)}
