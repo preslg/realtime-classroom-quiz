@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Button, Card, NoticeBar, ProgressBar, Result, Space, Tag } from "antd-mobile";
 import {
@@ -11,6 +11,131 @@ import { TRANSLATIONS } from "../i18n";
 import { useQuizSelections } from "../context/QuizSelectionsContext";
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:4000";
+
+const REVEAL_STYLES = `
+@keyframes practiceBadgeFadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(4px) scale(0.96);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes practiceNextFadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.practice-option-card {
+    transition:
+        background-color 320ms ease,
+        border-color 320ms ease,
+        box-shadow 320ms ease,
+        transform 200ms ease,
+        opacity 320ms ease;
+    will-change: transform, background-color, border-color;
+}
+
+.practice-option-card--picked {
+    transition-delay: 0ms;
+}
+
+.practice-option-card--correct-reveal {
+    transition-delay: 160ms;
+}
+
+.practice-option-card--dimmed {
+    transition-delay: 120ms;
+}
+
+.practice-option-card--interactive:active {
+    transform: scale(0.988);
+}
+
+.practice-badge--picked {
+    animation: practiceBadgeFadeIn 240ms cubic-bezier(0.22, 1, 0.36, 1) 40ms both;
+}
+
+.practice-badge--correct {
+    animation: practiceBadgeFadeIn 260ms cubic-bezier(0.22, 1, 0.36, 1) 200ms both;
+}
+
+/* Gradual height + text reveal for explanations */
+.practice-explanation-collapse {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    margin-top: 0;
+    transition:
+        grid-template-rows 380ms cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 340ms ease,
+        margin-top 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.practice-explanation-collapse--open {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    margin-top: 10px;
+}
+
+.practice-explanation-collapse--instant,
+.practice-explanation-collapse--instant .practice-explanation-inner {
+    transition: none !important;
+    transition-delay: 0ms !important;
+    animation: none !important;
+}
+
+.practice-explanation-inner {
+    overflow: hidden;
+    min-height: 0;
+}
+
+.practice-explanation-box {
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.practice-next-wrap {
+    animation: practiceNextFadeIn 280ms cubic-bezier(0.22, 1, 0.36, 1) 480ms both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .practice-option-card,
+    .practice-option-card--picked,
+    .practice-option-card--correct-reveal,
+    .practice-option-card--dimmed,
+    .practice-option-card--interactive:active,
+    .practice-badge--picked,
+    .practice-badge--correct,
+    .practice-explanation-collapse,
+    .practice-next-wrap {
+        animation: none !important;
+        transition: none !important;
+        transition-delay: 0ms !important;
+        transform: none !important;
+    }
+
+    .practice-explanation-collapse--open {
+        grid-template-rows: 1fr;
+        opacity: 1;
+        margin-top: 10px;
+    }
+}
+`;
 
 export default function PracticeScreen({ selections: propSelections }) {
     const location = useLocation();
@@ -37,9 +162,12 @@ export default function PracticeScreen({ selections: propSelections }) {
     const [selectedOptionId, setSelectedOptionId] = useState(null);
     const [isRevealed, setIsRevealed] = useState(false);
     const [isFinished, setIsFinished] = useState(false);
+    const [instantReset, setInstantReset] = useState(false);
 
     // Map of questionIndex -> { selectedOptionId, isCorrect }
     const [resultsByIndex, setResultsByIndex] = useState({});
+
+    const nextButtonRef = useRef(null);
 
     const loadPracticeQuiz = useCallback(async () => {
         if (!Array.isArray(selections) || selections.length === 0) {
@@ -53,6 +181,7 @@ export default function PracticeScreen({ selections: propSelections }) {
         setSelectedOptionId(null);
         setIsRevealed(false);
         setIsFinished(false);
+        setInstantReset(false);
         setResultsByIndex({});
 
         try {
@@ -78,6 +207,38 @@ export default function PracticeScreen({ selections: propSelections }) {
     useEffect(() => {
         loadPracticeQuiz();
     }, [loadPracticeQuiz]);
+
+    useEffect(() => {
+        if (!instantReset) return;
+        const raf = requestAnimationFrame(() => {
+            setInstantReset(false);
+        });
+        return () => cancelAnimationFrame(raf);
+    }, [instantReset]);
+
+    useEffect(() => {
+        if (!isRevealed) return;
+
+        const prefersReducedMotion =
+            typeof window !== "undefined" &&
+            window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+
+        const timer = window.setTimeout(() => {
+            const el = nextButtonRef.current;
+            if (!el) return;
+            const rect = el.getBoundingClientRect();
+            const isBelowViewport = rect.bottom > window.innerHeight - 16;
+
+            if (isBelowViewport) {
+                el.scrollIntoView({
+                    behavior: prefersReducedMotion ? "auto" : "smooth",
+                    block: "nearest"
+                });
+            }
+        }, 520);
+
+        return () => window.clearTimeout(timer);
+    }, [isRevealed]);
 
     const correctCount = useMemo(
         () =>
@@ -126,6 +287,7 @@ export default function PracticeScreen({ selections: propSelections }) {
         );
         const isCorrect = Boolean(chosenOption?.isCorrect);
 
+        setInstantReset(false);
         setSelectedOptionId(optionId);
         setResultsByIndex((prev) => ({
             ...prev,
@@ -145,9 +307,12 @@ export default function PracticeScreen({ selections: propSelections }) {
             return;
         }
 
-        setCurrentIndex((prev) => prev + 1);
-        setSelectedOptionId(null);
+        setInstantReset(true);
         setIsRevealed(false);
+        setSelectedOptionId(null);
+        setCurrentIndex((prev) => prev + 1);
+
+        window.scrollTo({ top: 0, behavior: "smooth" });
     };
 
     if (isFinished) {
@@ -163,6 +328,7 @@ export default function PracticeScreen({ selections: propSelections }) {
                     boxSizing: "border-box"
                 }}
             >
+                <style>{REVEAL_STYLES}</style>
                 <Card>
                     <Result
                         status={percentage >= 50 ? "success" : "warning"}
@@ -202,6 +368,8 @@ export default function PracticeScreen({ selections: propSelections }) {
                 boxSizing: "border-box"
             }}
         >
+            <style>{REVEAL_STYLES}</style>
+
             <NoticeBar
                 icon={null}
                 content={t.questionOf(currentIndex + 1, totalQuestions)}
@@ -215,180 +383,216 @@ export default function PracticeScreen({ selections: propSelections }) {
                 />
             </div>
 
-            <Card style={{ marginTop: 16 }}>
-                {(courseLabel || currentQuestion.topicTitle) && (
-                    <div
-                        style={{
-                            display: "flex",
-                            flexWrap: "wrap",
-                            gap: 6,
-                            marginBottom: 8
-                        }}
-                    >
-                        {courseLabel && (
-                            <span
-                                style={{
-                                    display: "inline-block",
-                                    fontSize: 12,
-                                    fontWeight: 500,
-                                    color: "#0958d9",
-                                    background: "#e6f4ff",
-                                    border: "1px solid #91caff",
-                                    borderRadius: 6,
-                                    padding: "2px 8px",
-                                    overflowWrap: "anywhere"
-                                }}
-                            >
-                                {courseLabel}
-                            </span>
-                        )}
-                        {currentQuestion.topicTitle && (
-                            <span
-                                style={{
-                                    display: "inline-block",
-                                    fontSize: 12,
-                                    fontWeight: 500,
-                                    color: "#531dab",
-                                    background: "#f9f0ff",
-                                    border: "1px solid #d3adf7",
-                                    borderRadius: 6,
-                                    padding: "2px 8px",
-                                    overflowWrap: "anywhere"
-                                }}
-                            >
-                                {currentQuestion.topicTitle}
-                            </span>
-                        )}
-                    </div>
-                )}
-                <h2 style={{ margin: 0, overflowWrap: "anywhere" }}>
-                    {currentQuestion.question}
-                </h2>
-            </Card>
-
-            <div style={{ marginTop: 16 }}>
-                <Space direction="vertical" block style={{ "--gap": "12px" }}>
-                    {currentQuestion.options.map((opt) => {
-                        const isSelected = selectedOptionId === opt.id;
-                        const isCorrectOption = Boolean(opt.isCorrect);
-
-                        const cardStyle = {
-                            padding: "16px",
-                            borderRadius: "8px",
-                            border: "1px solid #e5e5e5",
-                            background: "#fff",
-                            cursor: isRevealed ? "default" : "pointer",
-                            boxSizing: "border-box"
-                        };
-
-                        if (isRevealed) {
-                            if (isCorrectOption && isSelected) {
-                                cardStyle.border = "2px solid #389e0d";
-                                cardStyle.background = "#f6ffed";
-                            } else if (isCorrectOption) {
-                                cardStyle.border = "2px dashed #52c41a";
-                                cardStyle.background = "#fcffe6";
-                            } else if (isSelected) {
-                                cardStyle.border = "2px solid #ff4d4f";
-                                cardStyle.background = "#fff2f0";
-                            }
-                        }
-
-                        return (
-                            <div
-                                key={opt.id}
-                                style={cardStyle}
-                                onClick={() => handleSelectAndRevealOption(opt.id)}
-                            >
-                                <div
+            <div key={currentIndex}>
+                <Card style={{ marginTop: 16 }}>
+                    {(courseLabel || currentQuestion.topicTitle) && (
+                        <div
+                            style={{
+                                display: "flex",
+                                flexWrap: "wrap",
+                                gap: 6,
+                                marginBottom: 8
+                            }}
+                        >
+                            {courseLabel && (
+                                <span
                                     style={{
-                                        display: "flex",
-                                        justifyContent: "space-between",
-                                        alignItems: "flex-start",
-                                        gap: 8
+                                        display: "inline-block",
+                                        fontSize: 12,
+                                        fontWeight: 500,
+                                        color: "#0958d9",
+                                        background: "#e6f4ff",
+                                        border: "1px solid #91caff",
+                                        borderRadius: 6,
+                                        padding: "2px 8px",
+                                        overflowWrap: "anywhere"
                                     }}
                                 >
-                                    <span
-                                        style={{
-                                            fontSize: 16,
-                                            fontWeight: "normal",
-                                            overflowWrap: "anywhere"
-                                        }}
-                                    >
-                                        {opt.text}
-                                    </span>
+                                    {courseLabel}
+                                </span>
+                            )}
+                            {currentQuestion.topicTitle && (
+                                <span
+                                    style={{
+                                        display: "inline-block",
+                                        fontSize: 12,
+                                        fontWeight: 500,
+                                        color: "#531dab",
+                                        background: "#f9f0ff",
+                                        border: "1px solid #d3adf7",
+                                        borderRadius: 6,
+                                        padding: "2px 8px",
+                                        overflowWrap: "anywhere"
+                                    }}
+                                >
+                                    {currentQuestion.topicTitle}
+                                </span>
+                            )}
+                        </div>
+                    )}
+                    <h2 style={{ margin: 0, overflowWrap: "anywhere" }}>
+                        {currentQuestion.question}
+                    </h2>
+                </Card>
 
-                                    {isRevealed && (
-                                        <Space
-                                            direction="vertical"
-                                            align="end"
-                                            style={{ "--gap": "4px", flexShrink: 0 }}
-                                        >
-                                            {isCorrectOption && (
-                                                <Tag color="success">{t.correct}</Tag>
-                                            )}
+                <div style={{ marginTop: 16 }}>
+                    <Space direction="vertical" block style={{ "--gap": "12px" }}>
+                        {currentQuestion.options.map((opt, idx) => {
+                            const isSelected = selectedOptionId === opt.id;
+                            const isCorrectOption = Boolean(opt.isCorrect);
+                            const shouldShowExplanation = isRevealed && Boolean(opt.explanation);
+                            const explanationDelayMs = 280 + idx * 70;
 
-                                            {isSelected && (
-                                                <Tag
-                                                    color={isCorrectOption ? "primary" : "danger"}
-                                                    fill={isCorrectOption ? "solid" : "outline"}
-                                                >
-                                                    {!isCorrectOption && <CloseCircleOutline />}{" "}
-                                                    {t.yourPick}
-                                                </Tag>
-                                            )}
-                                        </Space>
-                                    )}
-                                </div>
+                            const cardStyle = {
+                                padding: "16px",
+                                borderRadius: "8px",
+                                border: "1px solid #e5e5e5",
+                                background: "#fff",
+                                cursor: isRevealed ? "default" : "pointer",
+                                boxSizing: "border-box"
+                            };
 
-                                {isRevealed && opt.explanation && (
+                            let phaseClass = "";
+                            if (isRevealed) {
+                                if (isCorrectOption && isSelected) {
+                                    cardStyle.border = "2px solid #389e0d";
+                                    cardStyle.background = "#f6ffed";
+                                    phaseClass = "practice-option-card--picked";
+                                } else if (isSelected) {
+                                    cardStyle.border = "2px solid #ff4d4f";
+                                    cardStyle.background = "#fff2f0";
+                                    phaseClass = "practice-option-card--picked";
+                                } else if (isCorrectOption) {
+                                    cardStyle.border = "2px dashed #52c41a";
+                                    cardStyle.background = "#fcffe6";
+                                    phaseClass = "practice-option-card--correct-reveal";
+                                } else {
+                                    cardStyle.opacity = 0.72;
+                                    phaseClass = "practice-option-card--dimmed";
+                                }
+                            }
+
+                            const cardClassName = [
+                                "practice-option-card",
+                                !instantReset ? phaseClass : "",
+                                !isRevealed ? "practice-option-card--interactive" : ""
+                            ]
+                                .filter(Boolean)
+                                .join(" ");
+
+                            return (
+                                <div
+                                    key={opt.id}
+                                    className={cardClassName}
+                                    style={cardStyle}
+                                    onClick={() => handleSelectAndRevealOption(opt.id)}
+                                >
                                     <div
                                         style={{
-                                            marginTop: 10,
-                                            padding: "8px 12px",
-                                            background: isCorrectOption ? "#f6ffed" : "#fffbe6",
-                                            border: `1px solid ${
-                                                isCorrectOption ? "#b7eb8f" : "#ffe58f"
-                                            }`,
-                                            borderRadius: 6,
-                                            fontSize: 13,
-                                            color: isCorrectOption ? "#237804" : "#d48806",
-                                            overflowWrap: "anywhere",
                                             display: "flex",
+                                            justifyContent: "space-between",
                                             alignItems: "flex-start",
                                             gap: 8
                                         }}
                                     >
-                                        {isCorrectOption ? (
-                                            <CheckCircleOutline
-                                                aria-label={t.explanationLabel}
-                                                style={{
-                                                    fontSize: 16,
-                                                    marginTop: 1,
-                                                    flexShrink: 0
-                                                }}
-                                            />
-                                        ) : (
-                                            <ExclamationCircleOutline
-                                                aria-label={t.explanationLabel}
-                                                style={{
-                                                    fontSize: 16,
-                                                    marginTop: 1,
-                                                    flexShrink: 0
-                                                }}
-                                            />
+                                        <span
+                                            style={{
+                                                fontSize: 16,
+                                                fontWeight: "normal",
+                                                overflowWrap: "anywhere"
+                                            }}
+                                        >
+                                            {opt.text}
+                                        </span>
+
+                                        {isRevealed && !instantReset && (isCorrectOption || isSelected) && (
+                                            <Space
+                                                direction="vertical"
+                                                align="end"
+                                                style={{ "--gap": "4px", flexShrink: 0 }}
+                                            >
+                                                {isSelected && (
+                                                    <span className="practice-badge--picked">
+                                                        <Tag
+                                                            color={isCorrectOption ? "primary" : "danger"}
+                                                            fill={isCorrectOption ? "solid" : "outline"}
+                                                        >
+                                                            {!isCorrectOption && <CloseCircleOutline />}{" "}
+                                                            {t.yourPick}
+                                                        </Tag>
+                                                    </span>
+                                                )}
+
+                                                {isCorrectOption && (
+                                                    <span className="practice-badge--correct">
+                                                        <Tag color="success">{t.correct}</Tag>
+                                                    </span>
+                                                )}
+                                            </Space>
                                         )}
-                                        <span>{opt.explanation}</span>
                                     </div>
-                                )}
-                            </div>
-                        );
-                    })}
-                </Space>
+
+                                    {opt.explanation && (
+                                        <div
+                                            className={[
+                                                "practice-explanation-collapse",
+                                                shouldShowExplanation
+                                                    ? "practice-explanation-collapse--open"
+                                                    : "",
+                                                instantReset ? "practice-explanation-collapse--instant" : ""
+                                            ]
+                                                .filter(Boolean)
+                                                .join(" ")}
+                                            style={
+                                                !instantReset && shouldShowExplanation
+                                                    ? { transitionDelay: `${explanationDelayMs}ms` }
+                                                    : undefined
+                                            }
+                                        >
+                                            <div className="practice-explanation-inner">
+                                                <div
+                                                    className="practice-explanation-box"
+                                                    style={{
+                                                        background: isCorrectOption ? "#f6ffed" : "#fffbe6",
+                                                        border: `1px solid ${
+                                                            isCorrectOption ? "#b7eb8f" : "#ffe58f"
+                                                        }`,
+                                                        color: isCorrectOption ? "#237804" : "#d48806"
+                                                    }}
+                                                >
+                                                    {isCorrectOption ? (
+                                                        <CheckCircleOutline
+                                                            aria-label={t.explanationLabel}
+                                                            style={{
+                                                                fontSize: 16,
+                                                                marginTop: 1,
+                                                                flexShrink: 0
+                                                            }}
+                                                        />
+                                                    ) : (
+                                                        <ExclamationCircleOutline
+                                                            aria-label={t.explanationLabel}
+                                                            style={{
+                                                                fontSize: 16,
+                                                                marginTop: 1,
+                                                                flexShrink: 0
+                                                            }}
+                                                        />
+                                                    )}
+                                                    <span>{opt.explanation}</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            );
+                        })}
+                    </Space>
+                </div>
             </div>
 
-            {isRevealed && (
-                <div style={{ marginTop: 24 }}>
+            {isRevealed && !instantReset && (
+                <div ref={nextButtonRef} className="practice-next-wrap" style={{ marginTop: 24 }}>
                     <Button
                         block
                         color="success"
