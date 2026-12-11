@@ -14,7 +14,7 @@ const questionSchema = new mongoose.Schema(
     {
         id: { type: String, trim: true },
         question: { type: String, required: true, trim: true },
-        createdBy: { type: String, trim: true, default: "" },
+        createdBy: { type: String, trim : true, default: "" },
         options: {
             type: [optionSchema],
             validate: {
