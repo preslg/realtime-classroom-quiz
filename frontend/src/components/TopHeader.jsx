@@ -9,10 +9,10 @@ import {
     Typography
 } from "antd";
 import {
-    BookOutlined,
     DownOutlined,
     KeyOutlined,
     TeamOutlined,
+    UserAddOutlined,
     UserOutlined
 } from "@ant-design/icons";
 import { useLanguage } from "../App";
@@ -187,27 +187,40 @@ export default function TopHeader() {
             </Typography.Text>
 
             <Space size="small" wrap>
-                <Dropdown
-                    menu={{ items: menuItems }}
-                    trigger={["click"]}
-                    placement="bottomRight"
-                >
-                    <Badge count={openVotesCount} size="small">
-                        <Button
-                            size="small"
-                            icon={<UserOutlined />}
-                            loading={loading}
-                        >
-                            <Space size={4}>
-                                <span>
-                                    {displayName ||
-                                        (isBg ? "Моят профил" : "My Profile")}
-                                </span>
-                                <DownOutlined style={{ fontSize: 10 }} />
-                            </Space>
-                        </Button>
-                    </Badge>
-                </Dropdown>
+                {!loading && !userId ? (
+                    <Button
+                        size="small"
+                        type="primary"
+                        ghost
+                        icon={<UserAddOutlined />}
+                        onClick={() => navigate("/profile/setup")}
+                    >
+                        {isBg ? "Профил" : "Create Profile"}
+                    </Button>
+                ) : (
+                    <Dropdown
+                        menu={{ items: menuItems }}
+                        trigger={["click"]}
+                        placement="bottomRight"
+                        disabled={loading}
+                    >
+                        <Badge count={openVotesCount} size="small">
+                            <Button
+                                size="small"
+                                icon={<UserOutlined />}
+                                loading={loading}
+                            >
+                                <Space size={4}>
+                                    <span>
+                                        {displayName ||
+                                            (isBg ? "Моят профил" : "My Profile")}
+                                    </span>
+                                    <DownOutlined style={{ fontSize: 10 }} />
+                                </Space>
+                            </Button>
+                        </Badge>
+                    </Dropdown>
+                )}
 
                 <Segmented
                     size="small"

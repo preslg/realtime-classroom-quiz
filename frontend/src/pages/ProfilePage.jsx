@@ -19,7 +19,10 @@ import {
     BookOutlined,
     CheckOutlined,
     CopyOutlined,
+    EyeInvisibleOutlined,
+    EyeOutlined,
     KeyOutlined,
+    LogoutOutlined,
     SaveOutlined,
     TeamOutlined,
     UserOutlined
@@ -42,17 +45,22 @@ export default function ProfilePage() {
         displayName,
         loading: profileLoading,
         recoverProfile,
+        clearProfile,
         setDisplayName: setContextDisplayName
     } = useUserProfile();
 
     const [nameForm] = Form.useForm();
     const [savingName, setSavingName] = useState(false);
     const [copiedRecovery, setCopiedRecovery] = useState(false);
+    const [codeVisible, setCodeVisible] = useState(false);
 
     // Recover Account Modal
     const [isRecoverModalOpen, setIsRecoverModalOpen] = useState(false);
     const [recoverInput, setRecoverInput] = useState("");
     const [recovering, setRecovering] = useState(false);
+
+    // Remove / Clear Profile from Device Modal
+    const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
 
     useEffect(() => {
         nameForm.setFieldsValue({ displayName: displayName || "" });
@@ -145,6 +153,7 @@ export default function ProfilePage() {
             );
             setIsRecoverModalOpen(false);
             setRecoverInput("");
+            setCodeVisible(false);
         } catch (err) {
             message.error(
                 err.message ||
@@ -157,6 +166,20 @@ export default function ProfilePage() {
         }
     };
 
+    const handleConfirmRemoveFromDevice = () => {
+        if (typeof clearProfile === "function") {
+            clearProfile();
+        }
+        setCodeVisible(false);
+        setIsLogoutModalOpen(false);
+        message.info(
+            isBg
+                ? "Профилът е премахнат от това устройство."
+                : "Profile removed from this device."
+        );
+        navigate("/", { replace: true });
+    };
+
     if (profileLoading) {
         return (
             <div style={{ padding: 56, textAlign: "center" }}>
@@ -164,6 +187,12 @@ export default function ProfilePage() {
             </div>
         );
     }
+
+    const displayedRecoveryCode = recoveryCode
+        ? codeVisible
+            ? recoveryCode
+            : "••••••••"
+        : "—";
 
     return (
         <div
@@ -321,12 +350,39 @@ export default function ProfilePage() {
                 >
                     <Space size={10}>
                         <KeyOutlined style={{ color: "#8c8c8c" }} />
-                        <Text code strong style={{ fontSize: 16 }}>
-                            {recoveryCode || "—"}
+                        <Text
+                            code
+                            strong
+                            style={{
+                                fontSize: 16,
+                                letterSpacing: codeVisible ? 1 : 2
+                            }}
+                        >
+                            {displayedRecoveryCode}
                         </Text>
                     </Space>
 
                     <Space wrap>
+                        <Button
+                            icon={
+                                codeVisible ? (
+                                    <EyeInvisibleOutlined />
+                                ) : (
+                                    <EyeOutlined />
+                                )
+                            }
+                            onClick={() => setCodeVisible((prev) => !prev)}
+                            disabled={!recoveryCode}
+                        >
+                            {codeVisible
+                                ? isBg
+                                    ? "Скрий кода"
+                                    : "Hide Code"
+                                : isBg
+                                    ? "Покажи кода"
+                                    : "Show Code"}
+                        </Button>
+
                         <Tooltip
                             title={
                                 copiedRecovery
@@ -383,26 +439,44 @@ export default function ProfilePage() {
 
                 <Divider style={{ margin: "20px 0 16px" }} />
 
-                <Space wrap>
+                <div
+                    style={{
+                        display: "flex",
+                        flexWrap: "wrap",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        gap: 12
+                    }}
+                >
+                    <Space wrap>
+                        <Button
+                            type="primary"
+                            ghost
+                            icon={<TeamOutlined />}
+                            onClick={() => navigate("/profile/courses")}
+                        >
+                            {isBg
+                                ? "Към моите съвместни курсове"
+                                : "Go to My Collaborative Courses"}
+                        </Button>
+                        <Button
+                            icon={<BookOutlined />}
+                            onClick={() => navigate("/public-courses")}
+                        >
+                            {isBg
+                                ? "Разгледай публичните курсове"
+                                : "Browse Public Courses"}
+                        </Button>
+                    </Space>
+
                     <Button
-                        type="primary"
-                        ghost
-                        icon={<TeamOutlined />}
-                        onClick={() => navigate("/profile/courses")}
+                        danger
+                        icon={<LogoutOutlined />}
+                        onClick={() => setIsLogoutModalOpen(true)}
                     >
-                        {isBg
-                            ? "Към моите съвместни курсове"
-                            : "Go to My Collaborative Courses"}
+                        {isBg ? "Изход от профила" : "Log Out of Profile"}
                     </Button>
-                    <Button
-                        icon={<BookOutlined />}
-                        onClick={() => navigate("/public-courses")}
-                    >
-                        {isBg
-                            ? "Разгледай публичните курсове"
-                            : "Browse Public Courses"}
-                    </Button>
-                </Space>
+                </div>
             </Card>
 
             {/* Recover Account Modal */}
@@ -442,6 +516,102 @@ export default function ProfilePage() {
                         onPressEnter={handleRecoverAccount}
                         maxLength={16}
                     />
+                </Space>
+            </Modal>
+
+            {/* Confirm Log Out / Remove Profile from Device Modal */}
+            <Modal
+                open={isLogoutModalOpen}
+                title={
+                    isBg
+                        ? "Изход от профила на това устройство?"
+                        : "Log out of profile on this device?"
+                }
+                okText={isBg ? "Изход" : "Log Out"}
+                okButtonProps={{ danger: true }}
+                cancelText={isBg ? "Отказ" : "Cancel"}
+                onOk={handleConfirmRemoveFromDevice}
+                onCancel={() => setIsLogoutModalOpen(false)}
+                destroyOnClose
+            >
+                <Space
+                    direction="vertical"
+                    size="middle"
+                    style={{ width: "100%", marginTop: 8 }}
+                >
+                    <Alert
+                        type="warning"
+                        showIcon
+                        message={
+                            isBg
+                                ? "Профилът и курсовете ви остават запазени на сървъра, но ще ви трябва кодът за възстановяване, за да влезете отново."
+                                : "Your profile and courses remain saved on the server, but you will need your recovery code to sign back in."
+                        }
+                    />
+
+                    {recoveryCode && (
+                        <div
+                            style={{
+                                display: "flex",
+                                justifyContent: "space-between",
+                                alignItems: "center",
+                                gap: 12,
+                                padding: "10px 14px",
+                                borderRadius: 8,
+                                background: "#fafafa",
+                                border: "1px solid #d9d9d9"
+                            }}
+                        >
+                            <div>
+                                <Text
+                                    type="secondary"
+                                    style={{ fontSize: 12, display: "block" }}
+                                >
+                                    {isBg
+                                        ? "Вашият код за възстановяване:"
+                                        : "Your recovery code:"}
+                                </Text>
+                                <Text
+                                    code
+                                    strong
+                                    style={{
+                                        fontSize: 15,
+                                        letterSpacing: codeVisible ? 1 : 2
+                                    }}
+                                >
+                                    {displayedRecoveryCode}
+                                </Text>
+                            </div>
+                            <Space size={6}>
+                                <Button
+                                    size="small"
+                                    icon={
+                                        codeVisible ? (
+                                            <EyeInvisibleOutlined />
+                                        ) : (
+                                            <EyeOutlined />
+                                        )
+                                    }
+                                    onClick={() => setCodeVisible((prev) => !prev)}
+                                >
+                                    {codeVisible
+                                        ? isBg
+                                            ? "Скрий"
+                                            : "Hide"
+                                        : isBg
+                                            ? "Покажи"
+                                            : "Show"}
+                                </Button>
+                                <Button
+                                    size="small"
+                                    icon={<CopyOutlined />}
+                                    onClick={handleCopyRecoveryCode}
+                                >
+                                    {isBg ? "Копирай" : "Copy"}
+                                </Button>
+                            </Space>
+                        </div>
+                    )}
                 </Space>
             </Modal>
         </div>

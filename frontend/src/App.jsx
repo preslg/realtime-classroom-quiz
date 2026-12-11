@@ -21,9 +21,11 @@ import TeacherScreen from "./components/TeacherScreen";
 import StudentScreen from "./components/StudentScreen";
 import PracticeScreen from "./components/PracticeScreen";
 import TopHeader from "./components/TopHeader";
+import RequireProfile from "./components/RequireProfile";
 import { QuizSelectionsProvider } from "./context/QuizSelectionsContext";
 import { UserProfileProvider } from "./context/UserProfileContext";
 import ProfilePage from "./pages/ProfilePage";
+import ProfileSetupScreen from "./pages/ProfileSetupScreen";
 import CourseEditorPage from "./pages/CourseEditorPage";
 import JoinCoursePage from "./pages/JoinCoursePage";
 import PublicCoursesPage from "./pages/PublicCoursesPage";
@@ -77,7 +79,9 @@ function StudentRoute() {
 function AppLayout() {
     const { pathname } = useLocation();
     const hideHeader =
-        pathname.startsWith("/teacher") || pathname.startsWith("/student") || pathname.startsWith("/practice");
+        pathname.startsWith("/teacher") ||
+        pathname.startsWith("/student") ||
+        pathname.startsWith("/practice");
 
     return (
         <div
@@ -89,7 +93,7 @@ function AppLayout() {
             }}
         >
             {!hideHeader && <TopHeader />}
-            <main >
+            <main>
                 <Outlet />
             </main>
         </div>
@@ -104,20 +108,51 @@ export default function App() {
                     <BrowserRouter>
                         <Routes>
                             <Route element={<AppLayout />}>
+                                {/* Public routes */}
                                 <Route path="/" element={<CourseSelector />} />
                                 <Route path="/setup" element={<QuizSetupScreen />} />
                                 <Route path="/teacher/:roomId" element={<TeacherRoute />} />
                                 <Route path="/student" element={<StudentRoute />} />
                                 <Route path="/student/:roomId" element={<StudentRoute />} />
                                 <Route path="/practice" element={<PracticeScreen />} />
-                                <Route path="/profile" element={<ProfilePage />} />
-                                <Route path="/join/:inviteCode" element={<JoinCoursePage />} />
-                                <Route path="/profile/courses" element={<MyCoursesPage />} />
-                                <Route path="/profile/courses/:slug" element={<CourseEditorPage />} />
                                 <Route path="/public-courses" element={<PublicCoursesPage />} />
-                                <Route path="*" element={<Navigate to="/" replace />} />
-                                
+                                <Route path="/profile/setup" element={<ProfileSetupScreen />} />
 
+                                {/* Protected routes requiring an initialized profile */}
+                                <Route
+                                    path="/profile"
+                                    element={
+                                        <RequireProfile>
+                                            <ProfilePage />
+                                        </RequireProfile>
+                                    }
+                                />
+                                <Route
+                                    path="/profile/courses"
+                                    element={
+                                        <RequireProfile>
+                                            <MyCoursesPage />
+                                        </RequireProfile>
+                                    }
+                                />
+                                <Route
+                                    path="/profile/courses/:slug"
+                                    element={
+                                        <RequireProfile>
+                                            <CourseEditorPage />
+                                        </RequireProfile>
+                                    }
+                                />
+                                <Route
+                                    path="/join/:inviteCode"
+                                    element={
+                                        <RequireProfile>
+                                            <JoinCoursePage />
+                                        </RequireProfile>
+                                    }
+                                />
+
+                                <Route path="*" element={<Navigate to="/" replace />} />
                             </Route>
                         </Routes>
                     </BrowserRouter>

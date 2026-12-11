@@ -94,7 +94,33 @@ export const TRANSLATIONS = {
         startTestModalDescription:
             "How would you like to take the test?",
         createRoom: "Create a Room",
-        takeItAlone: "Take It Alone"
+        takeItAlone: "Take It Alone",
+        profileSetupTitle: "Profile Required to Create & Collaborate",
+        profileSetupDescription:
+            "Taking practice quizzes and joining live rooms works without a profile. To create courses, propose edits, or vote with co-owners, generate a lightweight profile.",
+        howProfilesWorkTitle: "How it works:",
+        profileBulletNoEmail: "No email, password, or personal details required.",
+        profileBulletRecoveryCode: "You receive a unique recovery code.",
+        profileBulletKeepSafe: "Keep that code to restore access on another device or browser.",
+        generateProfile: "Generate My Profile",
+        orDivider: "or",
+        haveRecoveryCode: "I Already Have a Recovery Code",
+        profileCreatedTitle: "Profile Created — Save Your Code",
+        recoveryCodeWarning:
+            "This recovery code is the only way to restore your profile and course access if you clear browser storage or switch devices.",
+        copyCode: "Copy",
+        recoveryCodeCopied: "Recovery code copied",
+        recoveryCodeCopyFailed: "Could not copy automatically — please save it manually.",
+        confirmRecoveryCodeSaved: "I have saved my recovery code in a safe place",
+        continueAction: "Continue",
+        restoreProfileTitle: "Restore Existing Profile",
+        restoreProfileDescription: "Enter your recovery code to reconnect your existing profile.",
+        restoreProfileAction: "Restore Profile",
+        profileRestored: "Profile restored",
+        profileCreateError: "Unable to generate profile.",
+        invalidRecoveryCode: "Invalid recovery code.",
+        backAction: "Back",
+
     },
     bg: {
         langName: "БГ",
@@ -188,7 +214,33 @@ export const TRANSLATIONS = {
         startTestModalDescription:
             "Как искате да проведете теста?",
         createRoom: "Създай стая",
-        takeItAlone: "Реши самостоятелно"
+        takeItAlone: "Реши самостоятелно",
+        profileSetupTitle: "Необходим е профил за създаване и съвместна работа",
+        profileSetupDescription:
+            "Практическите тестове и стаите на живо работят и без профил. За да създавате курсове, да предлагате промени или да гласувате, създайте профил.",
+        howProfilesWorkTitle: "Как работи:",
+        profileBulletNoEmail: "Не се изискват имейл, парола или лични данни.",
+        profileBulletRecoveryCode: "Получавате уникален код за възстановяване.",
+        profileBulletKeepSafe: "Запазете кода, за да възстановите достъпа си на друго устройство или браузър.",
+        generateProfile: "Създай моя профил",
+        orDivider: "или",
+        haveRecoveryCode: "Вече имам код за възстановяване",
+        profileCreatedTitle: "Профилът е създаден — запазете кода си",
+        recoveryCodeWarning:
+            "Този код за възстановяване е единственият начин да възстановите профила и достъпа си до курсовете, ако изчистите данните на браузъра или смените устройството.",
+        copyCode: "Копирай",
+        recoveryCodeCopied: "Кодът за възстановяване е копиран",
+        recoveryCodeCopyFailed: "Автоматичното копиране не успя — запишете кода ръчно.",
+        confirmRecoveryCodeSaved: "Запазих кода си за възстановяване на сигурно място",
+        continueAction: "Продължи",
+        restoreProfileTitle: "Възстановяване на съществуващ профил",
+        restoreProfileDescription: "Въведете вашия код за възстановяване, за да възстановите профила си.",
+        restoreProfileAction: "Възстанови профила",
+        profileRestored: "Профилът е възстановен",
+        profileCreateError: "Неуспешно създаване на профил.",
+        invalidRecoveryCode: "Невалиден код за възстановяване.",
+        backAction: "Назад",
+
 
     }
 };
