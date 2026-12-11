@@ -56,6 +56,35 @@ export default function TopicsSection({
     onOpenDeleteQuestionProposal
 }) {
     const isMobile = useIsMobile(576);
+    const [activeTopicKey, setActiveTopicKey] = useState(() =>
+        topics.length > 0 ? [topics[0].id] : []
+    );
+
+    useEffect(() => {
+        if (!Array.isArray(topics) || topics.length === 0) {
+            setActiveTopicKey([]);
+            return;
+        }
+
+        setActiveTopicKey((prev) => {
+            const currentKey = Array.isArray(prev) ? prev[0] : prev;
+            const stillExists =
+                currentKey && topics.some((t) => t.id === currentKey);
+            return stillExists ? [currentKey] : [topics[0].id];
+        });
+    }, [topics]);
+
+    const handleCollapseChange = (nextKeys) => {
+        const arr = Array.isArray(nextKeys) ? nextKeys : nextKeys ? [nextKeys] : [];
+        const currentKey = activeTopicKey[0];
+        // When accordion is used, AntD passes the newly toggled key(s); keep the newly opened one
+        const newlyOpened = arr.find((k) => k !== currentKey);
+        if (newlyOpened !== undefined) {
+            setActiveTopicKey([newlyOpened]);
+        } else {
+            setActiveTopicKey(arr.slice(-1));
+        }
+    };
 
     const renderTopicActions = (topic, isOwnTopic, canDirectlyDeleteTopic) => {
         if (!isMember) return null;
@@ -236,7 +265,9 @@ export default function TopicsSection({
                 </Empty>
             ) : (
                 <Collapse
-                    defaultActiveKey={topics.map((t) => t.id)}
+                    accordion
+                    activeKey={activeTopicKey}
+                    onChange={handleCollapseChange}
                     items={topics.map((topic) => {
                         const questions = Array.isArray(topic.questions)
                             ? topic.questions
