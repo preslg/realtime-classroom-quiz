@@ -38,12 +38,8 @@ const { TextArea } = Input;
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:4000";
 
-function normalizeSlug(rawSlug) {
-    return typeof rawSlug === "string" ? rawSlug.trim().toLowerCase() : "";
-}
-
-function getCourseSlug(course) {
-    return course?.slug || course?.id;
+function getCourseId(course) {
+    return course?._id != null ? String(course._id).trim() : "";
 }
 
 function getCourseQuestionTotal(course) {
@@ -65,6 +61,12 @@ function extractInviteCode(rawInput) {
     return trimmed.toUpperCase();
 }
 
+/**
+ * Displays public collaborative courses using MongoDB `_id` identifiers, allowing
+ * users to browse, join via invite code, or submit a `join_course` proposal.
+ *
+ * @returns {JSX.Element}
+ */
 export default function PublicCoursesPage() {
     const navigate = useNavigate();
     const { lang } = useLanguage();
@@ -79,12 +81,10 @@ export default function PublicCoursesPage() {
     const [searchQuery, setSearchQuery] = useState("");
     const [selectedSubject, setSelectedSubject] = useState(undefined);
 
-    // Request to Join Modal (join_course proposal)
     const [joinRequestCourse, setJoinRequestCourse] = useState(null);
     const [joinReason, setJoinReason] = useState("");
     const [submittingJoinRequest, setSubmittingJoinRequest] = useState(false);
 
-    // Direct Join via Invite Code Modal
     const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
     const [inviteInput, setInviteInput] = useState("");
     const [joiningWithCode, setJoiningWithCode] = useState(false);
@@ -137,24 +137,23 @@ export default function PublicCoursesPage() {
         return () => controller.abort();
     }, [profileLoading, fetchPublicCourses]);
 
-    const subscribedSlugsKey = useMemo(
+    const subscribedIdsKey = useMemo(
         () =>
             courses
-                .map((c) => normalizeSlug(getCourseSlug(c)))
+                .map((c) => getCourseId(c))
                 .filter(Boolean)
                 .sort()
                 .join(","),
         [courses]
     );
 
-    // Real-time Socket.io sync when a join_course proposal is approved/rejected or topics change
     useEffect(() => {
-        if (!subscribedSlugsKey) return;
-        const slugs = subscribedSlugsKey.split(",");
+        if (!subscribedIdsKey) return;
+        const courseIds = subscribedIdsKey.split(",");
 
         const subscribeAll = () => {
-            for (const s of slugs) {
-                socket.emit("course:subscribe", { slug: s });
+            for (const courseId of courseIds) {
+                socket.emit("course:subscribe", { courseId });
             }
         };
 
@@ -162,13 +161,17 @@ export default function PublicCoursesPage() {
         socket.on("connect", subscribeAll);
 
         const handleCourseUpdated = (payload = {}) => {
-            const updatedSlug = normalizeSlug(payload.slug);
             const incoming = payload.course;
-            if (!updatedSlug || !incoming) return;
+            const updatedId = incoming?._id
+                ? String(incoming._id)
+                : payload.courseId != null
+                    ? String(payload.courseId)
+                    : "";
+            if (!updatedId || !incoming) return;
 
             setCourses((prev) =>
                 prev.map((existing) => {
-                    if (normalizeSlug(getCourseSlug(existing)) !== updatedSlug) {
+                    if (getCourseId(existing) !== updatedId) {
                         return existing;
                     }
 
@@ -176,7 +179,7 @@ export default function PublicCoursesPage() {
                         ? incoming.members
                         : existing.members || [];
                     const isMember = Boolean(
-                        userId && members.some((m) => m?.userId === userId)
+                        userId && members.some((m) => String(m?.userId) === String(userId))
                     );
 
                     const openJoinProposal =
@@ -184,7 +187,7 @@ export default function PublicCoursesPage() {
                             ? incoming.proposals.find(
                                 (p) =>
                                     p?.type === "join_course" &&
-                                    p?.targetUserId === userId &&
+                                    String(p?.targetUserId) === String(userId) &&
                                     p?.status === "open"
                             )
                             : null;
@@ -204,7 +207,7 @@ export default function PublicCoursesPage() {
                             : Boolean(openJoinProposal),
                         pendingJoinProposalId: isMember
                             ? null
-                            : openJoinProposal?.id || null
+                            : openJoinProposal?._id || null
                     };
                 })
             );
@@ -215,11 +218,11 @@ export default function PublicCoursesPage() {
         return () => {
             socket.off("connect", subscribeAll);
             socket.off("course:updated", handleCourseUpdated);
-            for (const s of slugs) {
-                socket.emit("course:unsubscribe", { slug: s });
+            for (const courseId of courseIds) {
+                socket.emit("course:unsubscribe", { courseId });
             }
         };
-    }, [subscribedSlugsKey, userId]);
+    }, [subscribedIdsKey, userId]);
 
     const subjectOptions = useMemo(() => {
         const unique = new Set();
@@ -258,13 +261,13 @@ export default function PublicCoursesPage() {
 
     const handleSubmitJoinProposal = async () => {
         if (!joinRequestCourse || !userId) return;
-        const slug = getCourseSlug(joinRequestCourse);
-        if (!slug) return;
+        const courseId = getCourseId(joinRequestCourse);
+        if (!courseId) return;
 
         setSubmittingJoinRequest(true);
         try {
             const res = await fetch(
-                `${API_BASE}/api/courses/${encodeURIComponent(slug)}/proposals`,
+                `${API_BASE}/api/courses/${encodeURIComponent(courseId)}/proposals`,
                 {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
@@ -284,11 +287,11 @@ export default function PublicCoursesPage() {
 
             setCourses((prev) =>
                 prev.map((c) =>
-                    getCourseSlug(c) === slug
+                    getCourseId(c) === courseId
                         ? {
                             ...c,
                             hasPendingJoinRequest: true,
-                            pendingJoinProposalId: data.proposal?.id || null
+                            pendingJoinProposalId: data.proposal?._id || null
                         }
                         : c
                 )
@@ -337,11 +340,11 @@ export default function PublicCoursesPage() {
                 throw new Error(data.error || "Invalid or expired invite code");
             }
 
-            const joinedSlug = getCourseSlug(data.course);
-            if (joinedSlug) {
+            const joinedCourseId = getCourseId(data.course);
+            if (joinedCourseId) {
                 setCourses((prev) =>
                     prev.map((c) =>
-                        getCourseSlug(c) === joinedSlug
+                        getCourseId(c) === joinedCourseId
                             ? {
                                 ...c,
                                 isMember: true,
@@ -525,7 +528,7 @@ export default function PublicCoursesPage() {
             ) : (
                 <Row gutter={[16, 16]}>
                     {filteredCourses.map((course) => {
-                        const slug = getCourseSlug(course);
+                        const courseId = getCourseId(course);
                         const topics = Array.isArray(course.topics)
                             ? course.topics
                             : [];
@@ -543,7 +546,7 @@ export default function PublicCoursesPage() {
                         );
 
                         return (
-                            <Col xs={24} md={12} key={slug}>
+                            <Col xs={24} md={12} key={courseId}>
                                 <Card
                                     hoverable
                                     style={{
@@ -561,7 +564,6 @@ export default function PublicCoursesPage() {
                                     }}
                                 >
                                     <div>
-                                        {/* Title & Subject */}
                                         <div
                                             style={{
                                                 display: "flex",
@@ -582,7 +584,6 @@ export default function PublicCoursesPage() {
                                             </Tag>
                                         </div>
 
-                                        {/* Stats */}
                                         <Space
                                             size={[8, 6]}
                                             wrap
@@ -625,15 +626,14 @@ export default function PublicCoursesPage() {
                                             </Text>
                                         </Space>
 
-                                        {/* Topic Preview Pills */}
                                         {topics.length > 0 && (
                                             <div style={{ marginBottom: 16 }}>
                                                 <Space size={[4, 4]} wrap>
                                                     {topics
                                                         .slice(0, 4)
-                                                        .map((t) => (
+                                                        .map((t, idx) => (
                                                             <Tag
-                                                                key={t.id}
+                                                                key={t._id || idx}
                                                                 style={{
                                                                     fontSize: 12
                                                                 }}
@@ -655,7 +655,6 @@ export default function PublicCoursesPage() {
                                         )}
                                     </div>
 
-                                    {/* Card Footer Actions */}
                                     <div
                                         style={{
                                             display: "flex",
@@ -696,7 +695,7 @@ export default function PublicCoursesPage() {
                                                     icon={<EditOutlined />}
                                                     onClick={() =>
                                                         navigate(
-                                                            `/profile/courses/${encodeURIComponent(slug)}`
+                                                            `/profile/courses/${encodeURIComponent(courseId)}`
                                                         )
                                                     }
                                                 >
@@ -762,57 +761,51 @@ export default function PublicCoursesPage() {
                     setJoinRequestCourse(null);
                     setJoinReason("");
                 }}
-                destroyOnClose
+                destroyOnHidden
             >
-                {joinRequestCourse && (
-                    <Space
-                        direction="vertical"
-                        style={{ width: "100%", marginTop: 8 }}
-                        size="middle"
-                    >
-                        <Alert
-                            type="info"
-                            showIcon
-                            message={
-                                isBg
-                                    ? `Заявката ви за „${joinRequestCourse.title}“ ще бъде гласувана с мнозинство от настоящите съсобственици.`
-                                    : `Your request to join "${joinRequestCourse.title}" will be put to a majority vote by the current co-owners.`
-                            }
-                        />
-
-                        <div>
-                            <Text
-                                strong
-                                style={{ display: "block", marginBottom: 6 }}
-                            >
-                                {isBg
-                                    ? "Кратко съобщение до съсобствениците (по избор)"
-                                    : "Message to co-owners (optional)"}
-                            </Text>
-                            <TextArea
-                                rows={3}
-                                maxLength={300}
-                                showCount
-                                value={joinReason}
-                                onChange={(e) => setJoinReason(e.target.value)}
-                                placeholder={
-                                    isBg
-                                        ? "напр. Уча в същата група и искам да добавя въпроси по темата..."
-                                        : "e.g., I'm in the same class and would love to help add practice questions..."
-                                }
-                            />
-                        </div>
-                    </Space>
-                )}
+                <div style={{ marginTop: 12 }}>
+                    <Alert
+                        type="info"
+                        showIcon
+                        style={{ marginBottom: 14 }}
+                        message={
+                            isBg
+                                ? "Вашата заявка ще бъде изпратена до съсобствениците на курса за гласуване с мнозинство."
+                                : "Your request will be sent to the course co-owners for a majority vote."
+                        }
+                    />
+                    <Text strong style={{ display: "block", marginBottom: 6 }}>
+                        {isBg
+                            ? "Причина / съобщение (по избор):"
+                            : "Reason / note (optional):"}
+                    </Text>
+                    <TextArea
+                        rows={3}
+                        maxLength={300}
+                        showCount
+                        value={joinReason}
+                        onChange={(e) => setJoinReason(e.target.value)}
+                        placeholder={
+                            isBg
+                                ? "Напр. Искам да добавя въпроси по нова тема..."
+                                : "e.g., I'd like to contribute questions on a new topic..."
+                        }
+                    />
+                </div>
             </Modal>
 
-            {/* Direct Join via Invite Code Modal */}
+            {/* Join via Invite Code Modal */}
             <Modal
                 open={isInviteModalOpen}
                 title={
-                    isBg
-                        ? "Присъединяване с код за покана"
-                        : "Join Directly with Invite Code"
+                    <Space>
+                        <KeyOutlined />
+                        <span>
+                            {isBg
+                                ? "Присъединяване с код за покана"
+                                : "Join with Invite Code"}
+                        </span>
+                    </Space>
                 }
                 okText={isBg ? "Присъедини се" : "Join Course"}
                 cancelText={isBg ? "Отказ" : "Cancel"}
@@ -822,22 +815,25 @@ export default function PublicCoursesPage() {
                     setIsInviteModalOpen(false);
                     setInviteInput("");
                 }}
-                destroyOnClose
+                destroyOnHidden
             >
-                <Space direction="vertical" style={{ width: "100%", marginTop: 8 }}>
-                    <Text type="secondary">
+                <div style={{ marginTop: 12 }}>
+                    <Text style={{ display: "block", marginBottom: 8 }}>
                         {isBg
-                            ? "Ако имате връзка за покана или 8-символен код, можете да станете съсобственик веднага без гласуване."
-                            : "If a co-owner shared an invite link or 8-character code with you, paste it below to join immediately."}
+                            ? "Въведете код за покана или пълна връзка /join/..."
+                            : "Enter an invite code or full /join/... link:"}
                     </Text>
                     <Input
-                        size="large"
-                        placeholder="e.g., A1B2C3D4 or https://.../join/A1B2C3D4"
                         value={inviteInput}
                         onChange={(e) => setInviteInput(e.target.value)}
                         onPressEnter={handleDirectJoinByCode}
+                        placeholder={
+                            isBg
+                                ? "напр. A1B2C3D4"
+                                : "e.g., A1B2C3D4"
+                        }
                     />
-                </Space>
+                </div>
             </Modal>
         </div>
     );

@@ -36,6 +36,11 @@ const LanguageContext = createContext({
     setLang: () => { }
 });
 
+/**
+ * Hook for accessing active UI language state (`"bg"` or `"en"`).
+ *
+ * @returns {{ lang: string, setLang: Function }}
+ */
 export function useLanguage() {
     return useContext(LanguageContext);
 }
@@ -100,6 +105,12 @@ function AppLayout() {
     );
 }
 
+/**
+ * Root application component wiring global providers and routes using MongoDB `_id`
+ * identifiers (such as `/profile/courses/:id`).
+ *
+ * @returns {JSX.Element}
+ */
 export default function App() {
     return (
         <UserProfileProvider>
@@ -136,7 +147,7 @@ export default function App() {
                                     }
                                 />
                                 <Route
-                                    path="/profile/courses/:slug"
+                                    path="/profile/courses/:id"
                                     element={
                                         <RequireProfile>
                                             <CourseEditorPage />

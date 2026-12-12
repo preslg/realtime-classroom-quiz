@@ -48,6 +48,13 @@ function LivePulseIcon() {
     );
 }
 
+/**
+ * Live student quiz view where question options are keyed and submitted by `opt._id`.
+ *
+ * @param {object} props
+ * @param {string} props.roomId - Live room code/identifier.
+ * @returns {JSX.Element}
+ */
 export default function StudentScreen({ roomId }) {
     const { lang } = useLanguage();
     const t = TRANSLATIONS[lang];
@@ -125,7 +132,6 @@ export default function StudentScreen({ roomId }) {
         [storageKey]
     );
 
-    // Join the room and let the server assign or restore the student ID.
     useEffect(() => {
         if (!roomId) return;
 
@@ -167,7 +173,6 @@ export default function StudentScreen({ roomId }) {
         };
     }, [roomId, storageKey, applyStudentState, resetRoom]);
 
-    // Listen for room updates.
     useEffect(() => {
         const handleQuestionSync = (delta) => {
             if (!delta) return;
@@ -304,7 +309,8 @@ export default function StudentScreen({ roomId }) {
             <div style={{ marginTop: 16 }}>
                 <Space direction="vertical" block style={{ "--gap": "12px" }}>
                     {currentQuestion.options.map((opt) => {
-                        const isSelected = selectedOptionId === opt.id;
+                        const optionId = opt._id;
+                        const isSelected = selectedOptionId === optionId;
                         const isCorrectOption = Boolean(opt.isCorrect);
 
                         const cardStyle = {
@@ -336,9 +342,9 @@ export default function StudentScreen({ roomId }) {
 
                         return (
                             <div
-                                key={opt.id}
+                                key={optionId}
                                 style={cardStyle}
-                                onClick={() => submitAnswer(opt.id)}
+                                onClick={() => submitAnswer(optionId)}
                             >
                                 <div
                                     style={{

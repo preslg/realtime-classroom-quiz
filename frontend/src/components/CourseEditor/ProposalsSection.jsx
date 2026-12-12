@@ -18,6 +18,23 @@ import ProposalDiffView from "./ProposalDiffView";
 
 const { Text } = Typography;
 
+/**
+ * Renders open governance proposals (user's own proposals and incoming co-owner proposals)
+ * using MongoDB `_id` values (`proposal._id`, `topic._id`).
+ *
+ * @param {object} props
+ * @param {Array<object>} [props.topics] - Course topics (`{ _id, title, questions }`).
+ * @param {Array<object>} [props.myOpenProposals] - Open proposals created by `userId`.
+ * @param {Array<object>} [props.incomingOpenProposals] - Open proposals from other members/applicants.
+ * @param {string} [props.userId] - Current user's profile `_id`.
+ * @param {boolean} [props.isBg] - Whether UI text should render in Bulgarian.
+ * @param {string|null} [props.votingKey] - Active vote key `${proposal._id}:yes|no`.
+ * @param {string|null} [props.cancellingProposalId] - `_id` of proposal currently being cancelled.
+ * @param {Function} props.getUserLabel - Resolves a user's `_id` to a display name.
+ * @param {Function} props.onCancelProposal - Called with `proposal._id`.
+ * @param {Function} props.onVoteProposal - Called with `(proposal._id, "yes" | "no")`.
+ * @returns {JSX.Element}
+ */
 export default function ProposalsSection({
     topics = [],
     myOpenProposals = [],
@@ -34,7 +51,7 @@ export default function ProposalsSection({
 
     const renderProposalBody = (proposal) => {
         const proposer = getUserLabel(proposal.proposedBy);
-        const targetTopic = topics.find((t) => t.id === proposal.topicId);
+        const targetTopic = topics.find((t) => t._id === proposal.topicId);
 
         switch (proposal.type) {
             case "join_course": {
@@ -188,95 +205,99 @@ export default function ProposalsSection({
                                     width: "100%"
                                 }}
                             >
-                                {myOpenProposals.map((proposal) => (
-                                    <Card key={proposal.id} size="small">
-                                        <div
-                                            style={{
-                                                display: "flex",
-                                                justifyContent: "space-between",
-                                                alignItems: "flex-start",
-                                                gap: 12,
-                                                flexWrap: "wrap"
-                                            }}
-                                        >
-                                            <div style={{ flex: 1, minWidth: 0 }}>
-                                                {renderProposalBody(proposal)}
-                                                {proposal.reason && (
+                                {myOpenProposals.map((proposal) => {
+                                    const proposalId = proposal._id;
+
+                                    return (
+                                        <Card key={proposalId} size="small">
+                                            <div
+                                                style={{
+                                                    display: "flex",
+                                                    justifyContent: "space-between",
+                                                    alignItems: "flex-start",
+                                                    gap: 12,
+                                                    flexWrap: "wrap"
+                                                }}
+                                            >
+                                                <div style={{ flex: 1, minWidth: 0 }}>
+                                                    {renderProposalBody(proposal)}
+                                                    {proposal.reason && (
+                                                        <div
+                                                            style={{
+                                                                marginTop: 4,
+                                                                overflowWrap: "anywhere"
+                                                            }}
+                                                        >
+                                                            <Text
+                                                                type="secondary"
+                                                                style={{ fontSize: 12 }}
+                                                            >
+                                                                {isBg
+                                                                    ? "Причина:"
+                                                                    : "Reason:"}{" "}
+                                                                {proposal.reason}
+                                                            </Text>
+                                                        </div>
+                                                    )}
                                                     <div
                                                         style={{
-                                                            marginTop: 4,
-                                                            overflowWrap: "anywhere"
+                                                            display: "flex",
+                                                            flexWrap: "wrap",
+                                                            alignItems: "center",
+                                                            gap: 6,
+                                                            marginTop: 8
                                                         }}
                                                     >
+                                                        <Tag color="green" style={{ margin: 0 }}>
+                                                            {isBg ? "За:" : "Yes:"}{" "}
+                                                            {proposal.yesCount}
+                                                        </Tag>
+                                                        <Tag color="volcano" style={{ margin: 0 }}>
+                                                            {isBg
+                                                                ? "Против:"
+                                                                : "No:"}{" "}
+                                                            {proposal.noCount}
+                                                        </Tag>
                                                         <Text
                                                             type="secondary"
                                                             style={{ fontSize: 12 }}
                                                         >
                                                             {isBg
-                                                                ? "Причина:"
-                                                                : "Reason:"}{" "}
-                                                            {proposal.reason}
+                                                                ? `Нужни са ${proposal.requiredYes} „За“`
+                                                                : `Needs ${proposal.requiredYes} Yes`}
                                                         </Text>
                                                     </div>
-                                                )}
+                                                </div>
+
                                                 <div
                                                     style={{
                                                         display: "flex",
                                                         flexWrap: "wrap",
-                                                        alignItems: "center",
-                                                        gap: 6,
-                                                        marginTop: 8
+                                                        gap: 8
                                                     }}
                                                 >
-                                                    <Tag color="green" style={{ margin: 0 }}>
-                                                        {isBg ? "За:" : "Yes:"}{" "}
-                                                        {proposal.yesCount}
-                                                    </Tag>
-                                                    <Tag color="volcano" style={{ margin: 0 }}>
-                                                        {isBg
-                                                            ? "Против:"
-                                                            : "No:"}{" "}
-                                                        {proposal.noCount}
-                                                    </Tag>
-                                                    <Text
-                                                        type="secondary"
-                                                        style={{ fontSize: 12 }}
+                                                    <Button
+                                                        danger
+                                                        size="small"
+                                                        icon={<CloseOutlined />}
+                                                        loading={
+                                                            cancellingProposalId ===
+                                                            proposalId
+                                                        }
+                                                        disabled={Boolean(
+                                                            cancellingProposalId
+                                                        )}
+                                                        onClick={() =>
+                                                            onCancelProposal(proposalId)
+                                                        }
                                                     >
-                                                        {isBg
-                                                            ? `Нужни са ${proposal.requiredYes} „За“`
-                                                            : `Needs ${proposal.requiredYes} Yes`}
-                                                    </Text>
+                                                        {isBg ? "Отмени" : "Cancel"}
+                                                    </Button>
                                                 </div>
                                             </div>
-
-                                            <div
-                                                style={{
-                                                    display: "flex",
-                                                    flexWrap: "wrap",
-                                                    gap: 8
-                                                }}
-                                            >
-                                                <Button
-                                                    danger
-                                                    size="small"
-                                                    icon={<CloseOutlined />}
-                                                    loading={
-                                                        cancellingProposalId ===
-                                                        proposal.id
-                                                    }
-                                                    disabled={Boolean(
-                                                        cancellingProposalId
-                                                    )}
-                                                    onClick={() =>
-                                                        onCancelProposal(proposal.id)
-                                                    }
-                                                >
-                                                    {isBg ? "Отмени" : "Cancel"}
-                                                </Button>
-                                            </div>
-                                        </div>
-                                    </Card>
-                                ))}
+                                        </Card>
+                                    );
+                                })}
                             </div>
 
                             {incomingOpenProposals.length > 0 && (
@@ -303,16 +324,17 @@ export default function ProposalsSection({
                             )}
 
                             {incomingOpenProposals.map((proposal) => {
+                                const proposalId = proposal._id;
                                 const myVote = Array.isArray(proposal.votes)
                                     ? proposal.votes.find(
                                         (v) => v.userId === userId
                                     )?.choice || null
                                     : null;
-                                const yesKey = `${proposal.id}:yes`;
-                                const noKey = `${proposal.id}:no`;
+                                const yesKey = `${proposalId}:yes`;
+                                const noKey = `${proposalId}:no`;
 
                                 return (
-                                    <Card key={proposal.id} size="small">
+                                    <Card key={proposalId} size="small">
                                         {renderProposalBody(proposal)}
 
                                         {proposal.reason && (
@@ -394,7 +416,7 @@ export default function ProposalsSection({
                                                     disabled={Boolean(votingKey)}
                                                     onClick={() =>
                                                         onVoteProposal(
-                                                            proposal.id,
+                                                            proposalId,
                                                             "yes"
                                                         )
                                                     }
@@ -418,7 +440,7 @@ export default function ProposalsSection({
                                                     disabled={Boolean(votingKey)}
                                                     onClick={() =>
                                                         onVoteProposal(
-                                                            proposal.id,
+                                                            proposalId,
                                                             "no"
                                                         )
                                                     }

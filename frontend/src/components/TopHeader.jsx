@@ -21,12 +21,8 @@ import { socket } from "../socket";
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:4000";
 
-function normalizeSlug(rawSlug) {
-    return typeof rawSlug === "string" ? rawSlug.trim().toLowerCase() : "";
-}
-
-function getCourseSlug(course) {
-    return course?.slug || course?.id;
+function normalizeId(value) {
+    return value != null ? String(value).trim() : "";
 }
 
 function countOpenProposals(course) {
@@ -34,11 +30,17 @@ function countOpenProposals(course) {
     if (Array.isArray(course.proposals)) {
         return course.proposals.filter((p) => p?.status === "open").length;
     }
-    return typeof course.openProposalCount === "number"
+    return typeof course.openProposalCount === "number" && course.openProposalCount > 0
         ? course.openProposalCount
         : 0;
 }
 
+/**
+ * Top navigation header displaying profile menu, open proposal badge count
+ * across the user's collaborative courses (keyed by `_id`), and language switcher.
+ *
+ * @returns {JSX.Element}
+ */
 export default function TopHeader() {
     const navigate = useNavigate();
     const { lang, setLang } = useLanguage();
@@ -47,19 +49,20 @@ export default function TopHeader() {
     const isBg = lang === "bg";
     const [courses, setCourses] = useState([]);
 
-    // Tracks currently active Socket.io course room subscriptions for diffing
-    const activeSubscribedSlugsRef = useRef(new Set());
+    const activeSubscribedIdsRef = useRef(new Set());
+    const userIdRef = useRef(normalizeId(userId));
+    userIdRef.current = normalizeId(userId);
 
-    // Fetch only the user's collaborative courses from the dedicated /api/my-courses endpoint
     const fetchUserCourses = useCallback(
         async (signal) => {
-            if (!userId) {
+            const cleanUserId = normalizeId(userId);
+            if (!cleanUserId) {
                 setCourses([]);
                 return;
             }
             try {
                 const url = new URL(`${API_BASE}/api/my-courses`);
-                url.searchParams.set("userId", userId);
+                url.searchParams.set("userId", cleanUserId);
                 const res = await fetch(url.toString(), { signal });
                 if (!res.ok) return;
                 const data = await res.json();
@@ -82,70 +85,98 @@ export default function TopHeader() {
         return () => controller.abort();
     }, [loading, fetchUserCourses]);
 
-    const subscribedSlugs = useMemo(
+    const subscribedIdsKey = useMemo(
         () =>
             Array.from(
                 new Set(
                     courses
-                        .map((c) => normalizeSlug(getCourseSlug(c)))
+                        .map((c) => normalizeId(c?._id))
                         .filter(Boolean)
                 )
-            ).sort(),
+            )
+                .sort()
+                .join(","),
         [courses]
     );
 
-    // Diff active room subscriptions so unchanged rooms stay subscribed without churn
     useEffect(() => {
-        const nextSet = new Set(subscribedSlugs);
-        const prevSet = activeSubscribedSlugsRef.current;
+        const nextIds = subscribedIdsKey ? subscribedIdsKey.split(",") : [];
+        const nextSet = new Set(nextIds);
+        const prevSet = activeSubscribedIdsRef.current;
 
-        for (const slug of prevSet) {
-            if (!nextSet.has(slug)) {
-                socket.emit("course:unsubscribe", { slug });
-                prevSet.delete(slug);
+        for (const courseId of Array.from(prevSet)) {
+            if (!nextSet.has(courseId)) {
+                socket.emit("course:unsubscribe", { courseId });
+                prevSet.delete(courseId);
             }
         }
 
-        for (const slug of nextSet) {
-            if (!prevSet.has(slug)) {
-                socket.emit("course:subscribe", { slug });
-                prevSet.add(slug);
+        for (const courseId of nextSet) {
+            if (!prevSet.has(courseId)) {
+                socket.emit("course:subscribe", { courseId });
+                prevSet.add(courseId);
             }
         }
-    }, [subscribedSlugs]);
+    }, [subscribedIdsKey]);
 
-    // Re-subscribe to all currently tracked course rooms on socket reconnect
     useEffect(() => {
         const handleReconnect = () => {
-            for (const slug of activeSubscribedSlugsRef.current) {
-                socket.emit("course:subscribe", { slug });
+            for (const courseId of activeSubscribedIdsRef.current) {
+                socket.emit("course:subscribe", { courseId });
             }
         };
 
         const handleCourseUpdated = (payload = {}) => {
-            const updatedSlug = normalizeSlug(payload.slug);
             const incoming = payload.course;
-            if (!updatedSlug || !incoming) return;
+            const updatedId = normalizeId(incoming?._id) || normalizeId(payload.courseId);
+
+            if (!updatedId || !incoming) return;
+
+            const currentUserId = userIdRef.current;
 
             setCourses((prev) => {
-                // Remove course from badge tracking if user is no longer a member
                 if (
-                    userId &&
+                    currentUserId &&
                     Array.isArray(incoming.members) &&
-                    !incoming.members.some((m) => m?.userId === userId)
+                    !incoming.members.some((m) => normalizeId(m?.userId) === currentUserId)
                 ) {
-                    return prev.filter(
-                        (existing) => normalizeSlug(getCourseSlug(existing)) !== updatedSlug
-                    );
+                    return prev.filter((existing) => normalizeId(existing._id) !== updatedId);
                 }
 
-                return prev.map((existing) =>
-                    normalizeSlug(getCourseSlug(existing)) === updatedSlug
-                        ? { ...existing, ...incoming }
-                        : existing
-                );
+                const hasProposalsArray = Array.isArray(incoming.proposals);
+                const computedOpenCount = hasProposalsArray
+                    ? incoming.proposals.filter((p) => p?.status === "open").length
+                    : typeof incoming.openProposalCount === "number"
+                        ? incoming.openProposalCount
+                        : 0;
+
+                const exists = prev.some((existing) => normalizeId(existing._id) === updatedId);
+                if (!exists) {
+                    return [
+                        ...prev,
+                        {
+                            ...incoming,
+                            _id: updatedId,
+                            openProposalCount: computedOpenCount
+                        }
+                    ];
+                }
+
+                return prev.map((existing) => {
+                    if (normalizeId(existing._id) !== updatedId) return existing;
+                    return {
+                        ...existing,
+                        ...incoming,
+                        _id: updatedId,
+                        openProposalCount: computedOpenCount
+                    };
+                });
             });
         };
+
+        if (socket.connected) {
+            handleReconnect();
+        }
 
         socket.on("connect", handleReconnect);
         socket.on("course:updated", handleCourseUpdated);
@@ -153,12 +184,12 @@ export default function TopHeader() {
         return () => {
             socket.off("connect", handleReconnect);
             socket.off("course:updated", handleCourseUpdated);
-            for (const slug of activeSubscribedSlugsRef.current) {
-                socket.emit("course:unsubscribe", { slug });
+            for (const courseId of activeSubscribedIdsRef.current) {
+                socket.emit("course:unsubscribe", { courseId });
             }
-            activeSubscribedSlugsRef.current.clear();
+            activeSubscribedIdsRef.current.clear();
         };
-    }, [userId]);
+    }, []);
 
     const openVotesCount = useMemo(
         () => courses.reduce((sum, c) => sum + countOpenProposals(c), 0),

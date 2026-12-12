@@ -137,6 +137,13 @@ const REVEAL_STYLES = `
 }
 `;
 
+/**
+ * Solo practice quiz screen where options are identified by `_id` (`opt._id`).
+ *
+ * @param {object} [props]
+ * @param {Array<object>} [props.selections] - Topic selections overriding route/context selections.
+ * @returns {JSX.Element}
+ */
 export default function PracticeScreen({ selections: propSelections }) {
     const location = useLocation();
     const navigate = useNavigate();
@@ -283,7 +290,7 @@ export default function PracticeScreen({ selections: propSelections }) {
         if (isRevealed) return;
 
         const chosenOption = currentQuestion.options.find(
-            (opt) => opt.id === optionId
+            (opt) => opt._id === optionId
         );
         const isCorrect = Boolean(chosenOption?.isCorrect);
 
@@ -438,7 +445,8 @@ export default function PracticeScreen({ selections: propSelections }) {
                 <div style={{ marginTop: 16 }}>
                     <Space direction="vertical" block style={{ "--gap": "12px" }}>
                         {currentQuestion.options.map((opt, idx) => {
-                            const isSelected = selectedOptionId === opt.id;
+                            const optionId = opt._id;
+                            const isSelected = selectedOptionId === optionId;
                             const isCorrectOption = Boolean(opt.isCorrect);
                             const shouldShowExplanation = isRevealed && Boolean(opt.explanation);
                             const explanationDelayMs = 280 + idx * 70;
@@ -482,10 +490,10 @@ export default function PracticeScreen({ selections: propSelections }) {
 
                             return (
                                 <div
-                                    key={opt.id}
+                                    key={optionId}
                                     className={cardClassName}
                                     style={cardStyle}
-                                    onClick={() => handleSelectAndRevealOption(opt.id)}
+                                    onClick={() => handleSelectAndRevealOption(optionId)}
                                 >
                                     <div
                                         style={{

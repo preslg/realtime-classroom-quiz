@@ -1,5 +1,12 @@
 import { Router } from "express";
 
+/**
+ * Builds a summary payload for an active live quiz room.
+ *
+ * @param {object|null} room - Live room state object.
+ * @param {Function} [getStudentCount] - Optional custom student count resolver `(room) => number`.
+ * @returns {object|null}
+ */
 export function buildRoomSummary(room, getStudentCount) {
     if (!room) return null;
 
@@ -19,6 +26,15 @@ export function buildRoomSummary(room, getStudentCount) {
     };
 }
 
+/**
+ * Creates the Express router for health and live room lookups.
+ *
+ * @param {object} [options]
+ * @param {Function} [options.getRoom] - Returns active room state by `roomId`.
+ * @param {Function} [options.getActiveRoomCount] - Returns active room count.
+ * @param {Function} [options.getStudentCount] - Returns student count for a room.
+ * @returns {import("express").Router}
+ */
 export function createRoomRouter({ getRoom, getActiveRoomCount, getStudentCount } = {}) {
     const router = Router();
 
@@ -29,7 +45,10 @@ export function createRoomRouter({ getRoom, getActiveRoomCount, getStudentCount 
         });
     });
 
-    // Optional HTTP room lookup (useful for debugging or pre-join room validation)
+    /**
+     * GET /api/rooms/:roomId
+     * @param {string} roomId - Live quiz room ID.
+     */
     router.get("/api/rooms/:roomId", (req, res) => {
         const room = typeof getRoom === "function" ? getRoom(req.params.roomId) : null;
         if (!room) {

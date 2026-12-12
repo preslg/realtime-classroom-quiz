@@ -3,15 +3,24 @@ import { Tag, Typography } from "antd";
 
 const { Text } = Typography;
 
+/**
+ * Renders a visual diff between an existing question (`q._id`) and a proposed edit
+ * (`proposal.proposedQuestion`).
+ *
+ * @param {object} props
+ * @param {object} props.proposal - Governance proposal containing `questionId` and `proposedQuestion`.
+ * @param {object|null} [props.targetTopic] - Parent topic object containing `questions` with `_id`.
+ * @param {boolean} [props.isBg] - Whether UI labels render in Bulgarian.
+ * @returns {JSX.Element|null}
+ */
 export default function ProposalDiffView({ proposal, targetTopic, isBg = false }) {
     const nextQ = proposal?.proposedQuestion;
     if (!nextQ) return null;
 
+    const targetQuestionId = proposal.questionId || nextQ._id;
     const existingQ =
         (Array.isArray(targetTopic?.questions)
-            ? targetTopic.questions.find(
-                (q) => q.id === proposal.questionId || q.id === nextQ.id
-            )
+            ? targetTopic.questions.find((q) => q._id === targetQuestionId)
             : null) || null;
 
     const oldPrompt = existingQ?.question || "";

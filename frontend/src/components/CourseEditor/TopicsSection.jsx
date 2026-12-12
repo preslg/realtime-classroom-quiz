@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
     Button,
     Card,
@@ -40,6 +40,37 @@ function useIsMobile(breakpoint = 576) {
     return isMobile;
 }
 
+function normalizeId(val) {
+    return val != null ? String(val).trim() : "";
+}
+
+function getTopicParticipantIds(topic) {
+    const ids = new Set();
+
+    const topicCreator = normalizeId(topic?.createdBy);
+    if (topicCreator) ids.add(topicCreator);
+
+    const questions = Array.isArray(topic?.questions) ? topic.questions : [];
+    for (const q of questions) {
+        const creator = normalizeId(q?.createdBy);
+        if (creator) ids.add(creator);
+
+        const modifier = normalizeId(
+            q?.updatedBy ?? q?.modifiedBy ?? q?.editedBy
+        );
+        if (modifier) ids.add(modifier);
+    }
+
+    return Array.from(ids);
+}
+
+/**
+ * Renders course topics and questions using MongoDB `_id` identifiers, showing
+ * topic participants and enforcing owner-only direct edits/deletes.
+ *
+ * @param {object} props
+ * @returns {JSX.Element}
+ */
 export default function TopicsSection({
     topics = [],
     userId = "",
@@ -56,8 +87,15 @@ export default function TopicsSection({
     onOpenDeleteQuestionProposal
 }) {
     const isMobile = useIsMobile(576);
+    const currentUserId = normalizeId(userId);
+
+    const firstTopicId = useMemo(
+        () => (Array.isArray(topics) && topics.length > 0 ? normalizeId(topics[0]._id) : ""),
+        [topics]
+    );
+
     const [activeTopicKey, setActiveTopicKey] = useState(() =>
-        topics.length > 0 ? [topics[0].id] : []
+        firstTopicId ? [firstTopicId] : []
     );
 
     useEffect(() => {
@@ -67,12 +105,12 @@ export default function TopicsSection({
         }
 
         setActiveTopicKey((prev) => {
-            const currentKey = Array.isArray(prev) ? prev[0] : prev;
+            const currentKey = Array.isArray(prev) ? normalizeId(prev[0]) : normalizeId(prev);
             const stillExists =
-                currentKey && topics.some((t) => t.id === currentKey);
-            return stillExists ? [currentKey] : [topics[0].id];
+                currentKey && topics.some((t) => normalizeId(t._id) === currentKey);
+            return stillExists ? [currentKey] : firstTopicId ? [firstTopicId] : [];
         });
-    }, [topics]);
+    }, [topics, firstTopicId]);
 
     const handleCollapseChange = (nextKeys) => {
         const arr = Array.isArray(nextKeys) ? nextKeys : nextKeys ? [nextKeys] : [];
@@ -86,7 +124,7 @@ export default function TopicsSection({
         }
     };
 
-    const renderTopicActions = (topic, isOwnTopic, canDirectlyDeleteTopic) => {
+    const renderTopicActions = (topic, topicId, isOwnTopic, canDirectlyDeleteTopic) => {
         if (!isMember) return null;
 
         return (
@@ -106,7 +144,7 @@ export default function TopicsSection({
                     type="primary"
                     ghost
                     icon={<PlusOutlined />}
-                    onClick={() => onOpenCreateQuestion(topic.id)}
+                    onClick={() => onOpenCreateQuestion(topicId)}
                 >
                     {isBg ? "Въпрос" : "Add Question"}
                 </Button>
@@ -160,7 +198,7 @@ export default function TopicsSection({
         );
     };
 
-    const renderQuestionActions = (topicId, q, isOwnQuestion) => {
+    const renderQuestionActions = (topicId, q, qId, isOwnQuestion) => {
         if (!isMember) return null;
 
         return (
@@ -208,7 +246,7 @@ export default function TopicsSection({
                         cancelText={isBg ? "Отказ" : "Cancel"}
                         okButtonProps={{ danger: true }}
                         onConfirm={() =>
-                            onDeleteOwnQuestion(topicId, q.id)
+                            onDeleteOwnQuestion(topicId, qId)
                         }
                     >
                         <Button
@@ -268,31 +306,31 @@ export default function TopicsSection({
                     accordion
                     activeKey={activeTopicKey}
                     onChange={handleCollapseChange}
-                    items={topics.map((topic) => {
+                    items={topics.map((topic, topicIdx) => {
+                        const topicId = normalizeId(topic._id) || `topic-${topicIdx}`;
                         const questions = Array.isArray(topic.questions)
                             ? topic.questions
                             : [];
-                        const isOwnTopic =
-                            !topic.createdBy || topic.createdBy === userId;
 
-                        const topicOwnerId = topic.createdBy || userId;
-                        const hasOtherContributorQuestions = questions.some(
-                            (q) => q?.createdBy && q.createdBy !== topicOwnerId
+                        const topicCreatorId = normalizeId(topic.createdBy);
+                        const isOwnTopic = Boolean(
+                            topicCreatorId &&
+                            currentUserId &&
+                            topicCreatorId === currentUserId
                         );
+
+                        const hasOtherContributorQuestions = questions.some((q) => {
+                            const qCreatorId = normalizeId(q?.createdBy);
+                            return qCreatorId && (!topicCreatorId || qCreatorId !== topicCreatorId);
+                        });
+
                         const canDirectlyDeleteTopic =
                             isOwnTopic && !hasOtherContributorQuestions;
 
-                        const contributorIds = Array.from(
-                            new Set(
-                                [
-                                    topic.createdBy,
-                                    ...questions.map((q) => q?.createdBy)
-                                ].filter(Boolean)
-                            )
-                        );
+                        const participantIds = getTopicParticipantIds(topic);
 
                         return {
-                            key: topic.id,
+                            key: topicId,
                             label: (
                                 <div
                                     style={{
@@ -324,13 +362,13 @@ export default function TopicsSection({
                                                     ? "question"
                                                     : "questions"}
                                         </Tag>
-                                        {contributorIds.length > 0 && (
+                                        {participantIds.length > 0 && typeof getUserLabel === "function" && (
                                             <Text
                                                 type="secondary"
                                                 style={{ fontSize: 12 }}
                                             >
                                                 ·{" "}
-                                                {contributorIds
+                                                {participantIds
                                                     .map((id) => getUserLabel(id))
                                                     .join(", ")}
                                             </Text>
@@ -339,6 +377,7 @@ export default function TopicsSection({
 
                                     {renderTopicActions(
                                         topic,
+                                        topicId,
                                         isOwnTopic,
                                         canDirectlyDeleteTopic
                                     )}
@@ -359,13 +398,17 @@ export default function TopicsSection({
                                         size="small"
                                         dataSource={questions}
                                         renderItem={(q, idx) => {
-                                            const isOwnQuestion =
-                                                !q.createdBy ||
-                                                q.createdBy === userId;
+                                            const qId = normalizeId(q._id) || `${topicId}-q-${idx}`;
+                                            const qCreatorId = normalizeId(q?.createdBy);
+                                            const isOwnQuestion = Boolean(
+                                                qCreatorId &&
+                                                currentUserId &&
+                                                qCreatorId === currentUserId
+                                            );
 
                                             return (
                                                 <List.Item
-                                                    key={q.id || idx}
+                                                    key={qId}
                                                     style={{
                                                         display: "block",
                                                         paddingInline: 4
@@ -411,14 +454,14 @@ export default function TopicsSection({
                                                                     {idx + 1}.{" "}
                                                                     {q.question}
                                                                 </Text>
-                                                                {q.createdBy && (
+                                                                {qCreatorId && typeof getUserLabel === "function" && (
                                                                     <Tag
                                                                         style={{
                                                                             margin: 0
                                                                         }}
                                                                     >
                                                                         {getUserLabel(
-                                                                            q.createdBy
+                                                                            qCreatorId
                                                                         )}
                                                                     </Tag>
                                                                 )}
@@ -436,72 +479,76 @@ export default function TopicsSection({
                                                                 {(
                                                                     q.options ||
                                                                     []
-                                                                ).map((opt) => (
-                                                                    <div
-                                                                        key={opt.id}
-                                                                        style={{
-                                                                            display: "flex",
-                                                                            alignItems:
-                                                                                "flex-start",
-                                                                            gap: 6,
-                                                                            minWidth: 0
-                                                                        }}
-                                                                    >
-                                                                        <span
-                                                                            style={{
-                                                                                flexShrink: 0,
-                                                                                marginTop: 2
-                                                                            }}
-                                                                        >
-                                                                            {opt.isCorrect ? (
-                                                                                <CheckCircleTwoTone twoToneColor="#52c41a" />
-                                                                            ) : (
-                                                                                <UserAddOutlined
-                                                                                    style={{
-                                                                                        opacity: 0
-                                                                                    }}
-                                                                                />
-                                                                            )}
-                                                                        </span>
+                                                                ).map((opt, optIdx) => {
+                                                                    const optId = normalizeId(opt._id) || `${qId}-opt-${optIdx}`;
+                                                                    return (
                                                                         <div
+                                                                            key={optId}
                                                                             style={{
-                                                                                minWidth: 0,
-                                                                                overflowWrap:
-                                                                                    "anywhere"
+                                                                                display: "flex",
+                                                                                alignItems:
+                                                                                    "flex-start",
+                                                                                gap: 6,
+                                                                                minWidth: 0
                                                                             }}
                                                                         >
-                                                                            <Text
-                                                                                strong={
-                                                                                    opt.isCorrect
-                                                                                }
+                                                                            <span
+                                                                                style={{
+                                                                                    flexShrink: 0,
+                                                                                    marginTop: 2
+                                                                                }}
                                                                             >
-                                                                                {
-                                                                                    opt.text
-                                                                                }
-                                                                            </Text>
-                                                                            {opt.explanation && (
+                                                                                {opt.isCorrect ? (
+                                                                                    <CheckCircleTwoTone twoToneColor="#52c41a" />
+                                                                                ) : (
+                                                                                    <UserAddOutlined
+                                                                                        style={{
+                                                                                            opacity: 0
+                                                                                        }}
+                                                                                    />
+                                                                                )}
+                                                                            </span>
+                                                                            <div
+                                                                                style={{
+                                                                                    minWidth: 0,
+                                                                                    overflowWrap:
+                                                                                        "anywhere"
+                                                                                }}
+                                                                            >
                                                                                 <Text
-                                                                                    type="secondary"
-                                                                                    style={{
-                                                                                        fontSize: 12,
-                                                                                        marginLeft: 6
-                                                                                    }}
+                                                                                    strong={
+                                                                                        opt.isCorrect
+                                                                                    }
                                                                                 >
-                                                                                    —{" "}
                                                                                     {
-                                                                                        opt.explanation
+                                                                                        opt.text
                                                                                     }
                                                                                 </Text>
-                                                                            )}
+                                                                                {opt.explanation && (
+                                                                                    <Text
+                                                                                        type="secondary"
+                                                                                        style={{
+                                                                                            fontSize: 12,
+                                                                                            marginLeft: 6
+                                                                                        }}
+                                                                                    >
+                                                                                        —{" "}
+                                                                                        {
+                                                                                            opt.explanation
+                                                                                        }
+                                                                                    </Text>
+                                                                                )}
+                                                                            </div>
                                                                         </div>
-                                                                    </div>
-                                                                ))}
+                                                                    );
+                                                                })}
                                                             </div>
                                                         </div>
 
                                                         {renderQuestionActions(
-                                                            topic.id,
+                                                            topicId,
                                                             q,
+                                                            qId,
                                                             isOwnQuestion
                                                         )}
                                                     </div>

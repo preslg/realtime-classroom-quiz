@@ -21,6 +21,13 @@ const { Title, Text } = Typography;
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:4000";
 
+/**
+ * Returns the question count for a topic at `topicIndex` on a course.
+ *
+ * @param {object|null} course - Course object with `topics`.
+ * @param {number} topicIndex - Zero-based topic index.
+ * @returns {number}
+ */
 function getTopicQuestionCount(course, topicIndex) {
     if (!course || !Array.isArray(course.topics) || course.topics.length === 0) {
         return 0;
@@ -34,6 +41,13 @@ function getTopicQuestionCount(course, topicIndex) {
     return course.topics[safeIdx]?.questionCount || 0;
 }
 
+/**
+ * Clamps a selection's requested question count to `[1, maxQuestions]`.
+ *
+ * @param {object} selection - Quiz topic selection item.
+ * @param {number} maxQuestions - Available questions in the selected topic.
+ * @returns {number}
+ */
 function getSelectedQuestionCount(selection, maxQuestions) {
     const safeMax = Math.max(1, Number(maxQuestions) || 1);
     const raw = selection?.questionCount ?? safeMax;
@@ -41,6 +55,13 @@ function getSelectedQuestionCount(selection, maxQuestions) {
     return Math.max(1, Math.min(Number(raw) || safeMax, safeMax));
 }
 
+/**
+ * Formats a display label (`Course Title — Topic Title`) for a selection item.
+ *
+ * @param {object|null} course - Matched course object (`course._id`).
+ * @param {object} selection - Quiz topic selection item (`selection.courseId`, `selection.topicIndex`).
+ * @returns {string}
+ */
 function formatSelectionLabel(course, selection) {
     if (!course) return "Selected Topic";
 
@@ -57,6 +78,15 @@ function formatSelectionLabel(course, selection) {
     return `${course.title} — ${topicLabel}`;
 }
 
+/**
+ * Quiz configuration screen for adjusting per-topic question counts and launching
+ * a live room or solo practice session, matching courses by `course._id`.
+ *
+ * @param {object} [props]
+ * @param {Function} [props.onStartQuiz] - Callback `(normalizedSelections) => void` for live room creation.
+ * @param {Function} [props.onStartPractice] - Callback `(normalizedSelections) => void` for solo practice.
+ * @returns {JSX.Element}
+ */
 export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
     const navigate = useNavigate();
     const { lang } = useLanguage();
@@ -79,7 +109,6 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
 
         let active = true;
 
-        // Fetch lightweight selector course & topic counts from the dedicated endpoint
         async function loadCatalog() {
             setLoading(true);
             setError(null);
@@ -125,7 +154,7 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
 
     const totalEstimatedQuestions = useMemo(() => {
         return selections.reduce((sum, sel) => {
-            const course = courses.find((c) => c.id === sel.courseId);
+            const course = courses.find((c) => c?._id === sel.courseId);
 
             const maxQuestions = getTopicQuestionCount(
                 course,
@@ -143,7 +172,7 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
 
         if (!item) return;
 
-        const course = courses.find((c) => c.id === item.courseId);
+        const course = courses.find((c) => c?._id === item.courseId);
 
         const maxQuestions = getTopicQuestionCount(
             course,
@@ -167,7 +196,7 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
 
     const getNormalizedSelections = () =>
         selections.map((sel) => {
-            const course = courses.find((c) => c.id === sel.courseId);
+            const course = courses.find((c) => c?._id === sel.courseId);
 
             const maxQuestions = getTopicQuestionCount(
                 course,
@@ -249,7 +278,6 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
                         style={{ width: "100%" }}
                         size="large"
                     >
-                        {/* Header */}
                         <div>
                             <Title level={3} style={{ margin: 0 }}>
                                 {t.configurePartsTitle}
@@ -266,7 +294,6 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
                             </Text>
                         </div>
 
-                        {/* Add courses and total questions */}
                         <div
                             style={{
                                 display: "flex",
@@ -287,7 +314,6 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
                             </Tag>
                         </div>
 
-                        {/* Selected topics */}
                         {selections.length === 0 ? (
                             <Card
                                 size="small"
@@ -305,7 +331,7 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
                             >
                                 {selections.map((sel, idx) => {
                                     const course = courses.find(
-                                        (c) => c.id === sel.courseId
+                                        (c) => c?._id === sel.courseId
                                     );
 
                                     const maxQuestions = getTopicQuestionCount(
@@ -387,7 +413,6 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
 
                         <Divider style={{ margin: "4px 0" }} />
 
-                        {/* Start Test Button */}
                         <Button
                             type="primary"
                             block
@@ -401,7 +426,6 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
                 )}
             </Card>
 
-            {/* Start Test Modal */}
             <Modal
                 title={
                     <Title level={4} style={{ margin: 0 }}>

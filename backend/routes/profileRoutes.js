@@ -1,26 +1,27 @@
-import crypto from "crypto";
+import mongoose from "mongoose";
 import { Router } from "express";
 import { UserProfile, generateRecoveryCode } from "../data/models/UserProfile.js";
 import { Course } from "../data/models/Course.js";
-import {
-    serializeCourse,
-} from "../services/quizCatalog.js";
+import { serializeCourse } from "../services/quizCatalog.js";
 
 const MAX_CODE_ATTEMPTS = 8;
 
+/**
+ * Creates a `UserProfile` document with a unique `recoveryCode` using MongoDB `_id`.
+ *
+ * @param {string} [displayName] - Optional initial display name.
+ * @returns {Promise<import("mongoose").Document>}
+ */
 async function createUniqueGuestProfile(displayName) {
     for (let attempt = 0; attempt < MAX_CODE_ATTEMPTS; attempt++) {
-        const userId = `usr_${crypto.randomUUID()}`;
         const recoveryCode = generateRecoveryCode(8);
 
         try {
             return await UserProfile.create({
-                userId,
                 recoveryCode,
                 ...(displayName ? { displayName } : {})
             });
         } catch (err) {
-            // Retry on unique index collision for userId or recoveryCode
             if (err?.code === 11000) continue;
             throw err;
         }
@@ -29,44 +30,53 @@ async function createUniqueGuestProfile(displayName) {
     throw new Error("Unable to generate a unique recovery code");
 }
 
+/**
+ * Creates the Express router for user profiles (`UserProfile._id`).
+ *
+ * @returns {import("express").Router}
+ */
 export function createProfileRouter() {
     const router = Router();
 
-    // Batch-resolve display names for co-owners, contributors, and voters
+    /**
+     * GET /api/profiles
+     * @query {string} [userIds] - Comma-separated `UserProfile._id` values.
+     */
     router.get("/api/profiles", async (req, res) => {
         try {
             const rawIds = typeof req.query?.userIds === "string"
                 ? req.query.userIds
                 : "";
 
-            const ids = Array.from(
+            const objectIds = Array.from(
                 new Set(
                     rawIds
                         .split(",")
                         .map((id) => id.trim())
-                        .filter(Boolean)
+                        .filter((id) => mongoose.Types.ObjectId.isValid(id))
                 )
-            );
+            ).map((id) => new mongoose.Types.ObjectId(id));
 
-            if (ids.length === 0) {
+            if (objectIds.length === 0) {
                 return res.json({ profiles: [], names: {} });
             }
 
             const docs = await UserProfile.find(
-                { userId: { $in: ids } },
-                { userId: 1, displayName: 1, _id: 0 }
+                { _id: { $in: objectIds } },
+                { displayName: 1 }
             ).lean();
 
             const names = {};
             const profiles = docs.map((doc) => {
+                const _id = doc._id.toString();
                 const cleanName = typeof doc.displayName === "string"
                     ? doc.displayName.trim()
                     : "";
-                const resolvedName = cleanName || doc.userId;
-                names[doc.userId] = resolvedName;
+                const resolvedName = cleanName || _id;
+                names[_id] = resolvedName;
 
                 return {
-                    userId: doc.userId,
+                    _id,
                     displayName: resolvedName
                 };
             });
@@ -78,7 +88,10 @@ export function createProfileRouter() {
         }
     });
 
-    // Fetch a single profile by userId to verify existence and sync displayName
+    /**
+     * GET /api/profile/:userId
+     * @param {string} userId - `UserProfile._id`.
+     */
     router.get("/api/profile/:userId", async (req, res) => {
         try {
             const userId = typeof req.params?.userId === "string"
@@ -89,23 +102,29 @@ export function createProfileRouter() {
                 return res.status(400).json({ error: "userId is required" });
             }
 
-            const profile = await UserProfile.findOne({ userId }).lean();
+            const profile = await UserProfile.findById(userId).lean();
             if (!profile) {
                 return res.status(404).json({ error: "Profile not found" });
             }
 
             return res.json({
-                userId: profile.userId,
+                _id: profile._id.toString(),
                 recoveryCode: profile.recoveryCode,
                 displayName: profile.displayName
             });
         } catch (err) {
+            if (err?.name === "CastError") {
+                return res.status(400).json({ error: "Invalid profile id" });
+            }
             console.error("Failed to fetch profile:", err);
             return res.status(500).json({ error: "Failed to fetch profile" });
         }
     });
 
-    // Auto-create a guest profile when localStorage has no active user
+    /**
+     * POST /api/profile/init
+     * @body {string} [displayName] - Optional initial display name (max 60 chars).
+     */
     router.post("/api/profile/init", async (req, res) => {
         try {
             const rawName = typeof req.body?.displayName === "string"
@@ -116,7 +135,7 @@ export function createProfileRouter() {
             const profile = await createUniqueGuestProfile(displayName);
 
             return res.status(201).json({
-                userId: profile.userId,
+                _id: profile._id.toString(),
                 recoveryCode: profile.recoveryCode,
                 displayName: profile.displayName
             });
@@ -126,7 +145,11 @@ export function createProfileRouter() {
         }
     });
 
-    // Update the current user's display name
+    /**
+     * PATCH /api/profile
+     * @body {string} userId - `UserProfile._id`.
+     * @body {string} displayName - Updated display name (max 60 chars).
+     */
     router.patch("/api/profile", async (req, res) => {
         try {
             const userId = typeof req.body?.userId === "string"
@@ -146,8 +169,8 @@ export function createProfileRouter() {
 
             const displayName = rawName.slice(0, 60);
 
-            const profile = await UserProfile.findOneAndUpdate(
-                { userId },
+            const profile = await UserProfile.findByIdAndUpdate(
+                userId,
                 { $set: { displayName } },
                 { returnDocument: "after" }
             );
@@ -157,17 +180,23 @@ export function createProfileRouter() {
             }
 
             return res.json({
-                userId: profile.userId,
+                _id: profile._id.toString(),
                 recoveryCode: profile.recoveryCode,
                 displayName: profile.displayName
             });
         } catch (err) {
+            if (err?.name === "CastError") {
+                return res.status(400).json({ error: "Invalid profile id" });
+            }
             console.error("Failed to update profile:", err);
             return res.status(500).json({ error: "Failed to update profile" });
         }
     });
 
-    // Recover an existing profile on another device using its recovery code
+    /**
+     * POST /api/profile/recover
+     * @body {string} recoveryCode - Recovery code used to restore a profile.
+     */
     router.post("/api/profile/recover", async (req, res) => {
         try {
             const recoveryCode = typeof req.body?.recoveryCode === "string"
@@ -188,11 +217,12 @@ export function createProfileRouter() {
                 return res.status(404).json({ error: "No profile found for that recovery code" });
             }
 
-            const createdCourses = await Course.find({ createdBy: profile.userId })
+            const _id = profile._id.toString();
+            const createdCourses = await Course.find({ createdBy: _id })
                 .sort({ updatedAt: -1 });
 
             return res.json({
-                userId: profile.userId,
+                _id,
                 recoveryCode: profile.recoveryCode,
                 displayName: profile.displayName,
                 courses: createdCourses.map(serializeCourse)

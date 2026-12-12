@@ -49,6 +49,14 @@ function LivePulseIcon() {
     );
 }
 
+/**
+ * Live teacher quiz control view where option vote tallies and keys use `opt._id`.
+ *
+ * @param {object} props
+ * @param {string} [props.roomId] - Existing live room ID when rejoining an active session.
+ * @param {Array<object>} [props.selections] - Topic selections (`{ courseId, topicIndex, questionCount }`) for starting a new room.
+ * @returns {JSX.Element}
+ */
 export default function TeacherScreen({ roomId: initialRoomId, selections = [] }) {
     const navigate = useNavigate();
     const { lang } = useLanguage();
@@ -250,11 +258,7 @@ export default function TeacherScreen({ roomId: initialRoomId, selections = [] }
             transform: scale(0.75);
             opacity: 0.85;
           }
-          70% {
-            transform: scale(2.1);
-            opacity: 0;
-          }
-          100% {
+          70%, 100% {
             transform: scale(2.1);
             opacity: 0;
           }
@@ -422,7 +426,8 @@ export default function TeacherScreen({ roomId: initialRoomId, selections = [] }
                         </Card>
 
                         {currentQuestion.options.map((opt, index) => {
-                            const optionVotes = optionCounts[opt.id] ?? 0;
+                            const optionId = opt._id;
+                            const optionVotes = optionCounts[optionId] ?? 0;
                             const votePercentage =
                                 studentCount > 0 ? Math.round((optionVotes / studentCount) * 100) : 0;
 
@@ -438,7 +443,7 @@ export default function TeacherScreen({ roomId: initialRoomId, selections = [] }
                             }
 
                             return (
-                                <Card key={opt.id} style={cardStyle} bodyStyle={{ padding: 16 }}>
+                                <Card key={optionId} style={cardStyle} bodyStyle={{ padding: 16 }}>
                                     <Row align="middle" justify="space-between">
                                         <Col span={18}>
                                             <Space>

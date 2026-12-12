@@ -2,22 +2,36 @@ import React, { createContext, useCallback, useContext, useState } from "react";
 
 const QuizSelectionsContext = createContext({
     selections: [],
-    setSelections: () => { },
-    addTopicSelections: () => { },
-    updateSelectionQuestionCount: () => { },
-    removeSelectionAt: () => { },
-    clearSelections: () => { }
+    setSelections: () => {},
+    addTopicSelections: () => {},
+    updateSelectionQuestionCount: () => {},
+    removeSelectionAt: () => {},
+    clearSelections: () => {}
 });
 
+/**
+ * Hook for reading and mutating staged quiz topic selections.
+ *
+ * @returns {object}
+ */
 export function useQuizSelections() {
     return useContext(QuizSelectionsContext);
 }
 
+/**
+ * Provides quiz topic selections keyed by `courseId` (serialized `Course._id`)
+ * and zero-based `topicIndex`.
+ *
+ * @param {object} props
+ * @param {React.ReactNode} props.children - Child tree.
+ * @returns {JSX.Element}
+ */
 export function QuizSelectionsProvider({ children }) {
     const [selections, setSelections] = useState([]);
 
     const addTopicSelections = useCallback((courseId, topicIndices, topics = []) => {
-        if (!courseId || !Array.isArray(topicIndices) || topicIndices.length === 0) {
+        const normalizedCourseId = courseId != null ? String(courseId).trim() : "";
+        if (!normalizedCourseId || !Array.isArray(topicIndices) || topicIndices.length === 0) {
             return;
         }
 
@@ -31,12 +45,12 @@ export function QuizSelectionsProvider({ children }) {
 
         setSelections((prev) => {
             const existingKeys = new Set(
-                prev.map((item) => `${item.courseId}:${item.topicIndex}`)
+                prev.map((item) => `${String(item.courseId)}:${item.topicIndex}`)
             );
             const newlyAdded = cleanIndices
-                .filter((idx) => !existingKeys.has(`${courseId}:${idx}`))
+                .filter((idx) => !existingKeys.has(`${normalizedCourseId}:${idx}`))
                 .map((topicIndex) => ({
-                    courseId,
+                    courseId: normalizedCourseId,
                     topicIndex,
                     questionCount: topics[topicIndex]?.questionCount || 1
                 }));

@@ -25,10 +25,13 @@ const { Title, Text } = Typography;
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:4000";
 
-function getCourseSlug(course) {
-    return course?.slug || course?.id;
-}
-
+/**
+ * Returns the question count for a topic at `topicIndex` on a course.
+ *
+ * @param {object|null} course - Course object with `topics`.
+ * @param {number} topicIndex - Zero-based topic index.
+ * @returns {number}
+ */
 function getTopicQuestionCount(course, topicIndex) {
     if (!course || !Array.isArray(course.topics) || course.topics.length === 0) {
         return 0;
@@ -40,6 +43,13 @@ function getTopicQuestionCount(course, topicIndex) {
     return course.topics[safeIdx]?.questionCount || 0;
 }
 
+/**
+ * Course and topic selector for building a quiz, using `course._id` and `topic._id`.
+ *
+ * @param {object} [props]
+ * @param {Function} [props.onProceedToSetup] - Optional callback after adding topic selections.
+ * @returns {JSX.Element}
+ */
 export default function CourseSelector({ onProceedToSetup }) {
     const navigate = useNavigate();
     const { lang } = useLanguage();
@@ -48,24 +58,20 @@ export default function CourseSelector({ onProceedToSetup }) {
     const { selections: addedSelections, addTopicSelections } = useQuizSelections();
     const { userId, loading: profileLoading } = useUserProfile();
 
-    // Backend-filtered course items (only id/slug, title, subject, and topic question counts)
     const [courses, setCourses] = useState([]);
     const [availableSubjects, setAvailableSubjects] = useState([]);
     const [hasAnyCoursesInCatalog, setHasAnyCoursesInCatalog] = useState(true);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
 
-    // Filter state sent to the backend (/api/courses/selector)
     const [onlyCollaborativeCourses, setOnlyCollaborativeCourses] = useState(false);
     const [selectedSubject, setSelectedSubject] = useState(undefined);
     const [isFilterOpen, setIsFilterOpen] = useState(false);
 
-    // Selected course & staged topics for the topic picker modal
-    const [currentCourseSlug, setCurrentCourseSlug] = useState(undefined);
+    const [currentCourseId, setCurrentCourseId] = useState(undefined);
     const [stagedTopicIndices, setStagedTopicIndices] = useState([]);
     const [isTopicModalOpen, setIsTopicModalOpen] = useState(false);
 
-    // Fetches pre-filtered, projected course data from MongoDB via /api/courses/selector
     const loadSelectorCourses = useCallback(
         async (signal) => {
             setLoading(true);
@@ -95,14 +101,12 @@ export default function CourseSelector({ onProceedToSetup }) {
                 if (!signal?.aborted) {
                     setCourses(list);
                     setAvailableSubjects((prev) => {
-                        // Keep full subject options when unfiltered so the user can switch subjects freely
                         if (!selectedSubject && scope === "all") {
                             return subjects;
                         }
                         return prev.length > 0 ? prev : subjects;
                     });
 
-                    // Track whether the catalog is globally empty vs. empty due to active filters
                     const hasActiveFilter = Boolean(selectedSubject) || scope === "mine";
                     if (list.length > 0 || !hasActiveFilter) {
                         setHasAnyCoursesInCatalog(list.length > 0);
@@ -139,21 +143,18 @@ export default function CourseSelector({ onProceedToSetup }) {
         }));
     }, [availableSubjects]);
 
-    // If the currently selected course is no longer in the backend-filtered list, close modal/selection
     const currentCourse = useMemo(
-        () =>
-            courses.find((course) => getCourseSlug(course) === currentCourseSlug) ||
-            null,
-        [courses, currentCourseSlug]
+        () => courses.find((course) => course?._id === currentCourseId) || null,
+        [courses, currentCourseId]
     );
 
     useEffect(() => {
-        if (currentCourseSlug && !currentCourse && !loading) {
-            setCurrentCourseSlug(undefined);
+        if (currentCourseId && !currentCourse && !loading) {
+            setCurrentCourseId(undefined);
             setStagedTopicIndices([]);
             setIsTopicModalOpen(false);
         }
-    }, [currentCourseSlug, currentCourse, loading]);
+    }, [currentCourseId, currentCourse, loading]);
 
     const handleScopeChange = (val) => {
         setOnlyCollaborativeCourses(val === "mine");
@@ -191,31 +192,28 @@ export default function CourseSelector({ onProceedToSetup }) {
         allTopicIndices.every((idx) => stagedTopicSet.has(idx));
 
     const courseOptions = useMemo(() => {
-        return courses.map((course) => {
-            const slug = getCourseSlug(course);
-            return {
-                value: slug,
-                label: `${course.title} (${course.subject})`,
-                searchText: `${course.title} ${course.subject} ${course.creatorName || ""}`,
-                renderLabel: (
-                    <span>
-                        {course.title}{" "}
-                        <Text type="secondary">({course.subject})</Text>
-                    </span>
-                )
-            };
-        });
+        return courses.map((course) => ({
+            value: course._id,
+            label: `${course.title} (${course.subject})`,
+            searchText: `${course.title} ${course.subject} ${course.creatorName || ""}`,
+            renderLabel: (
+                <span>
+                    {course.title}{" "}
+                    <Text type="secondary">({course.subject})</Text>
+                </span>
+            )
+        }));
     }, [courses]);
 
-    const handleCourseChange = (courseSlug) => {
-        setCurrentCourseSlug(courseSlug);
-        if (!courseSlug) {
+    const handleCourseChange = (courseId) => {
+        setCurrentCourseId(courseId);
+        if (!courseId) {
             setStagedTopicIndices([]);
             setIsTopicModalOpen(false);
             return;
         }
         const preselected = addedSelections
-            .filter((sel) => sel.courseId === courseSlug)
+            .filter((sel) => sel.courseId === courseId)
             .map((sel) => Number(sel.topicIndex));
         setStagedTopicIndices(preselected);
         setIsTopicModalOpen(true);
@@ -223,7 +221,7 @@ export default function CourseSelector({ onProceedToSetup }) {
 
     const handleCloseTopicModal = () => {
         setIsTopicModalOpen(false);
-        setCurrentCourseSlug(undefined);
+        setCurrentCourseId(undefined);
         setStagedTopicIndices([]);
     };
 
@@ -244,12 +242,12 @@ export default function CourseSelector({ onProceedToSetup }) {
     };
 
     const handleAddTopicsAndRedirect = () => {
-        const slug = getCourseSlug(currentCourse);
-        if (!currentCourse || !slug || stagedTopicIndices.length === 0) return;
+        const courseId = currentCourse?._id;
+        if (!currentCourse || !courseId || stagedTopicIndices.length === 0) return;
 
-        addTopicSelections(slug, stagedTopicIndices, topics);
+        addTopicSelections(courseId, stagedTopicIndices, topics);
         setIsTopicModalOpen(false);
-        setCurrentCourseSlug(undefined);
+        setCurrentCourseId(undefined);
         setStagedTopicIndices([]);
 
         if (typeof onProceedToSetup === "function") {
@@ -378,7 +376,6 @@ export default function CourseSelector({ onProceedToSetup }) {
                             </Text>
                         </div>
 
-                        {/* Course Selector + Filter Popover */}
                         <div>
                             <div
                                 style={{
@@ -426,7 +423,7 @@ export default function CourseSelector({ onProceedToSetup }) {
                                         .includes(input.toLowerCase())
                                 }
                                 placeholder={t.chooseCoursePlaceholder}
-                                value={currentCourseSlug}
+                                value={currentCourseId}
                                 onChange={handleCourseChange}
                                 style={{ width: "100%" }}
                                 options={courseOptions.map((opt) => ({
@@ -451,7 +448,6 @@ export default function CourseSelector({ onProceedToSetup }) {
                 )}
             </Card>
 
-            {/* Topic Selector Modal */}
             <Modal
                 open={isTopicModalOpen && Boolean(currentCourse)}
                 onCancel={handleCloseTopicModal}
@@ -536,7 +532,7 @@ export default function CourseSelector({ onProceedToSetup }) {
 
                                         return (
                                             <div
-                                                key={topic.id ?? idx}
+                                                key={topic._id}
                                                 role="button"
                                                 tabIndex={isDisabled ? -1 : 0}
                                                 aria-pressed={isSelected}

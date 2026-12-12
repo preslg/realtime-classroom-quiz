@@ -40,6 +40,12 @@ const { Text } = Typography;
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:4000";
 
+/**
+ * Tracks whether the viewport width is below the given mobile breakpoint.
+ *
+ * @param {number} [breakpoint=576] - Viewport width threshold in pixels.
+ * @returns {boolean}
+ */
 function useIsMobile(breakpoint = 576) {
     const [isMobile, setIsMobile] = useState(() =>
         typeof window !== "undefined"
@@ -59,14 +65,12 @@ function useIsMobile(breakpoint = 576) {
     return isMobile;
 }
 
-function normalizeSlug(rawSlug) {
-    return typeof rawSlug === "string" ? rawSlug.trim().toLowerCase() : "";
-}
-
-function getCourseSlug(course) {
-    return course?.slug || course?.id;
-}
-
+/**
+ * Computes total questions across a serialized course's topics.
+ *
+ * @param {object} course - Course object with `questionTotal` or `topics`.
+ * @returns {number}
+ */
 function getCourseQuestionTotal(course) {
     if (typeof course?.questionTotal === "number") return course.questionTotal;
     if (!Array.isArray(course?.topics)) return 0;
@@ -77,24 +81,24 @@ function getCourseQuestionTotal(course) {
     }, 0);
 }
 
+/**
+ * Checks whether `userId` (`UserProfile._id`) is in `course.members`.
+ *
+ * @param {object} course - Course object.
+ * @param {string} userId - User profile `_id`.
+ * @returns {boolean}
+ */
 function isUserMemberOfCourse(course, userId) {
-    if (!course || !userId) return false;
-    if (Array.isArray(course.members) && course.members.some((m) => m?.userId === userId)) {
-        return true;
-    }
-    return Boolean(course.createdBy && course.createdBy === userId);
+    if (!course || !userId || !Array.isArray(course.members)) return false;
+    return course.members.some((m) => m?.userId === userId);
 }
 
-function getCourseMemberCount(course) {
-    if (!course) return 1;
-    if (Array.isArray(course.members) && course.members.length > 0) {
-        return course.members.length;
-    }
-    return typeof course.memberCount === "number" && course.memberCount > 0
-        ? course.memberCount
-        : 1;
-}
-
+/**
+ * Extracts and normalizes an invite code from a raw code or `/join/:code` URL.
+ *
+ * @param {string} rawInput - Raw invite input.
+ * @returns {string}
+ */
 function extractInviteCode(rawInput) {
     const trimmed = String(rawInput || "").trim();
     if (!trimmed) return "";
@@ -105,6 +109,15 @@ function extractInviteCode(rawInput) {
     return trimmed.toUpperCase();
 }
 
+/**
+ * Displays the current user's collaborative courses (keyed by `_id`), live open
+ * proposal counts, invite link copying, course creation, and invite-code joining.
+ *
+ * Expects from `useUserProfile()`: `{ userId, loading }`.
+ * Expects from `useLanguage()`: `{ lang }`.
+ *
+ * @returns {JSX.Element}
+ */
 export default function MyCoursesPage() {
     const navigate = useNavigate();
     const { lang } = useLanguage();
@@ -118,23 +131,19 @@ export default function MyCoursesPage() {
     const [hasFetchError, setHasFetchError] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
 
-    const [copiedInviteSlug, setCopiedInviteSlug] = useState(null);
+    const [copiedInviteCourseId, setCopiedInviteCourseId] = useState(null);
 
-    // Join via Invite Code Modal
     const [isJoinModalOpen, setIsJoinModalOpen] = useState(false);
     const [inviteInput, setInviteInput] = useState("");
     const [joiningCourse, setJoiningCourse] = useState(false);
 
-    // Create Course Modal
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
     const [creatingCourse, setCreatingCourse] = useState(false);
 
-    // Leaving course state
-    const [leavingSlug, setLeavingSlug] = useState(null);
+    const [leavingCourseId, setLeavingCourseId] = useState(null);
 
     const [form] = Form.useForm();
 
-    // Only depends on `userId` so toggling language does not trigger a network reload
     const loadUserCourses = useCallback(
         async (signal) => {
             if (!userId) {
@@ -182,24 +191,23 @@ export default function MyCoursesPage() {
         return () => controller.abort();
     }, [profileLoading, loadUserCourses]);
 
-    const subscribedSlugsKey = useMemo(
+    const subscribedCourseIdsKey = useMemo(
         () =>
             courses
-                .map((c) => normalizeSlug(getCourseSlug(c)))
+                .map((c) => (typeof c?._id === "string" ? c._id.trim() : ""))
                 .filter(Boolean)
                 .sort()
                 .join(","),
         [courses]
     );
 
-    // Real-time Socket.io sync for open vote badges, members, and course updates
     useEffect(() => {
-        if (!subscribedSlugsKey) return;
-        const slugs = subscribedSlugsKey.split(",");
+        if (!subscribedCourseIdsKey) return;
+        const courseIds = subscribedCourseIdsKey.split(",");
 
         const subscribeAll = () => {
-            for (const s of slugs) {
-                socket.emit("course:subscribe", { slug: s });
+            for (const courseId of courseIds) {
+                socket.emit("course:subscribe", { courseId });
             }
         };
 
@@ -207,21 +215,22 @@ export default function MyCoursesPage() {
         socket.on("connect", subscribeAll);
 
         const handleCourseUpdated = (payload = {}) => {
-            const updatedSlug = normalizeSlug(payload.slug);
             const incoming = payload.course;
-            if (!updatedSlug || !incoming) return;
+            const updatedId = typeof incoming?._id === "string"
+                ? incoming._id.trim()
+                : typeof payload.courseId === "string"
+                    ? payload.courseId.trim()
+                    : "";
+
+            if (!updatedId || !incoming) return;
 
             setCourses((prev) => {
                 if (userId && !isUserMemberOfCourse(incoming, userId)) {
-                    return prev.filter(
-                        (c) => normalizeSlug(getCourseSlug(c)) !== updatedSlug
-                    );
+                    return prev.filter((c) => c._id !== updatedId);
                 }
 
                 return prev.map((existing) => {
-                    if (normalizeSlug(getCourseSlug(existing)) !== updatedSlug) {
-                        return existing;
-                    }
+                    if (existing._id !== updatedId) return existing;
                     return {
                         ...existing,
                         ...incoming,
@@ -236,11 +245,11 @@ export default function MyCoursesPage() {
         return () => {
             socket.off("connect", subscribeAll);
             socket.off("course:updated", handleCourseUpdated);
-            for (const s of slugs) {
-                socket.emit("course:unsubscribe", { slug: s });
+            for (const courseId of courseIds) {
+                socket.emit("course:unsubscribe", { courseId });
             }
         };
-    }, [subscribedSlugsKey, userId]);
+    }, [subscribedCourseIdsKey, userId]);
 
     const openVotesTotal = useMemo(
         () =>
@@ -262,26 +271,26 @@ export default function MyCoursesPage() {
             (c) =>
                 c.title?.toLowerCase().includes(q) ||
                 c.subject?.toLowerCase().includes(q) ||
-                getCourseSlug(c)?.toLowerCase().includes(q)
+                c._id?.toLowerCase().includes(q)
         );
     }, [courses, searchQuery]);
 
     const handleCopyInviteLink = async (course) => {
-        const slug = getCourseSlug(course);
+        const courseId = course?._id;
         const code = course?.inviteCode;
-        if (!code) return;
+        if (!courseId || !code) return;
 
         const inviteUrl = `${window.location.origin}/join/${encodeURIComponent(code)}`;
         try {
             await navigator.clipboard.writeText(inviteUrl);
-            setCopiedInviteSlug(slug);
+            setCopiedInviteCourseId(courseId);
             message.success(
                 isBg
                     ? "Връзката за покана е копирана!"
                     : "Invite link copied to clipboard!"
             );
             setTimeout(() => {
-                setCopiedInviteSlug((prev) => (prev === slug ? null : prev));
+                setCopiedInviteCourseId((prev) => (prev === courseId ? null : prev));
             }, 2000);
         } catch {
             message.error(
@@ -317,15 +326,12 @@ export default function MyCoursesPage() {
             }
 
             const joinedCourse = data.course;
-            if (joinedCourse) {
-                const joinedSlug = getCourseSlug(joinedCourse);
+            if (joinedCourse?._id) {
                 setCourses((prev) => {
-                    const exists = prev.some((c) => getCourseSlug(c) === joinedSlug);
+                    const exists = prev.some((c) => c._id === joinedCourse._id);
                     return exists
                         ? prev.map((c) =>
-                            getCourseSlug(c) === joinedSlug
-                                ? { ...c, ...joinedCourse }
-                                : c
+                            c._id === joinedCourse._id ? { ...c, ...joinedCourse } : c
                         )
                         : [joinedCourse, ...prev];
                 });
@@ -392,13 +398,13 @@ export default function MyCoursesPage() {
     };
 
     const handleLeaveCourse = async (course) => {
-        const slug = getCourseSlug(course);
-        if (!slug || !userId) return;
+        const courseId = course?._id;
+        if (!courseId || !userId) return;
 
-        setLeavingSlug(slug);
+        setLeavingCourseId(courseId);
         try {
             const res = await fetch(
-                `${API_BASE}/api/courses/${encodeURIComponent(slug)}`,
+                `${API_BASE}/api/courses/${encodeURIComponent(courseId)}`,
                 {
                     method: "DELETE",
                     headers: { "Content-Type": "application/json" },
@@ -408,7 +414,7 @@ export default function MyCoursesPage() {
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || "Failed to leave course");
 
-            setCourses((prev) => prev.filter((c) => getCourseSlug(c) !== slug));
+            setCourses((prev) => prev.filter((c) => c._id !== courseId));
 
             message.success(
                 data.deleted
@@ -422,7 +428,7 @@ export default function MyCoursesPage() {
         } catch (err) {
             message.error(err.message || "Failed to leave course");
         } finally {
-            setLeavingSlug(null);
+            setLeavingCourseId(null);
         }
     };
 
@@ -444,7 +450,6 @@ export default function MyCoursesPage() {
                 overflowX: "clip"
             }}
         >
-            {/* Top Navigation */}
             <div
                 style={{
                     display: "flex",
@@ -480,7 +485,6 @@ export default function MyCoursesPage() {
                 </Space>
             </div>
 
-            {/* Co-Owned Collaborative Courses */}
             <Card styles={{ body: { padding: isMobile ? "14px 12px" : "20px 24px" } }}>
                 <div
                     style={{
@@ -611,12 +615,14 @@ export default function MyCoursesPage() {
                     <List
                         dataSource={filteredCourses}
                         renderItem={(course) => {
-                            const slug = getCourseSlug(course);
+                            const courseId = course._id;
                             const topicCount = Array.isArray(course.topics)
                                 ? course.topics.length
                                 : 0;
                             const questionCount = getCourseQuestionTotal(course);
-                            const memberCount = getCourseMemberCount(course);
+                            const memberCount = Array.isArray(course.members)
+                                ? course.members.length
+                                : 1;
                             const openProposalsCount = Array.isArray(course.proposals)
                                 ? course.proposals.filter(
                                     (p) => p?.status === "open"
@@ -627,7 +633,7 @@ export default function MyCoursesPage() {
 
                             return (
                                 <List.Item
-                                    key={slug}
+                                    key={courseId}
                                     style={{
                                         display: "block",
                                         paddingInline: 0
@@ -645,7 +651,6 @@ export default function MyCoursesPage() {
                                             minWidth: 0
                                         }}
                                     >
-                                        {/* Left Column: Title, Subject, Counts & Action Buttons */}
                                         <div style={{ flex: 1, minWidth: 0 }}>
                                             <Space
                                                 wrap
@@ -661,7 +666,7 @@ export default function MyCoursesPage() {
                                                     }}
                                                     onClick={() =>
                                                         navigate(
-                                                            `/profile/courses/${encodeURIComponent(slug)}`
+                                                            `/profile/courses/${encodeURIComponent(courseId)}`
                                                         )
                                                     }
                                                 >
@@ -713,7 +718,7 @@ export default function MyCoursesPage() {
                                                     icon={<EditOutlined />}
                                                     onClick={() =>
                                                         navigate(
-                                                            `/profile/courses/${encodeURIComponent(slug)}`
+                                                            `/profile/courses/${encodeURIComponent(courseId)}`
                                                         )
                                                     }
                                                 >
@@ -763,7 +768,7 @@ export default function MyCoursesPage() {
                                                         danger
                                                         size="small"
                                                         icon={<LogoutOutlined />}
-                                                        loading={leavingSlug === slug}
+                                                        loading={leavingCourseId === courseId}
                                                     >
                                                         {isBg ? "Напусни" : "Leave"}
                                                     </Button>
@@ -771,7 +776,6 @@ export default function MyCoursesPage() {
                                             </div>
                                         </div>
 
-                                        {/* Right Column (Desktop) / Bottom Row (Mobile): Co-owners, Votes, Invite */}
                                         <div
                                             style={{
                                                 display: "flex",
@@ -819,7 +823,7 @@ export default function MyCoursesPage() {
                                                         }
                                                         onClick={() =>
                                                             navigate(
-                                                                `/profile/courses/${encodeURIComponent(slug)}`
+                                                                `/profile/courses/${encodeURIComponent(courseId)}`
                                                             )
                                                         }
                                                     >
@@ -834,8 +838,8 @@ export default function MyCoursesPage() {
                                                 <Button
                                                     size="small"
                                                     icon={
-                                                        copiedInviteSlug ===
-                                                            slug ? (
+                                                        copiedInviteCourseId ===
+                                                            courseId ? (
                                                             <CheckOutlined
                                                                 style={{
                                                                     color: "#52c41a"
@@ -851,7 +855,7 @@ export default function MyCoursesPage() {
                                                         )
                                                     }
                                                 >
-                                                    {copiedInviteSlug === slug
+                                                    {copiedInviteCourseId === courseId
                                                         ? isBg
                                                             ? "Копирано!"
                                                             : "Link Copied!"
@@ -869,7 +873,6 @@ export default function MyCoursesPage() {
                 )}
             </Card>
 
-            {/* Create Course Modal */}
             <Modal
                 open={isCreateModalOpen}
                 style={{ maxWidth: "calc(100vw - 24px)" }}
@@ -941,7 +944,6 @@ export default function MyCoursesPage() {
                 </Form>
             </Modal>
 
-            {/* Join Collaborative Course Modal */}
             <Modal
                 open={isJoinModalOpen}
                 style={{ maxWidth: "calc(100vw - 24px)" }}
