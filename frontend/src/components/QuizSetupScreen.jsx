@@ -79,12 +79,14 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
 
         let active = true;
 
+        // Fetch lightweight selector course & topic counts from the dedicated endpoint
         async function loadCatalog() {
             setLoading(true);
             setError(null);
 
             try {
-                const url = new URL(`${API_BASE}/api/courses`);
+                const url = new URL(`${API_BASE}/api/courses/selector`);
+                url.searchParams.set("scope", "all");
                 if (userId) {
                     url.searchParams.set("userId", userId);
                 }

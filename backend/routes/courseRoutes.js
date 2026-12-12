@@ -2,8 +2,8 @@ import crypto from "crypto";
 import { Router } from "express";
 import { Course } from "../data/models/Course.js";
 import {
-    getAvailableCourses,
-    formatCoursesForCatalog,
+    getCourseSelectorCatalog,
+    getMyCollaborativeCourses,
     generateQuizFromSelections,
     serializeCourse
 } from "../services/quizCatalog.js";
@@ -43,6 +43,7 @@ export function createCourseRouter({
 } = {}) {
     const router = Router();
 
+    // Helper to broadcast live course changes to Socket.io subscribers
     function broadcastCourseUpdate(courseDoc, actorUserId, reason) {
         if (typeof emitCourseUpdated !== "function" || !courseDoc) return;
         emitCourseUpdated(serializeCourse(courseDoc), {
@@ -58,15 +59,41 @@ export function createCourseRouter({
         });
     });
 
-    router.get("/api/courses", async (req, res) => {
+    // Dedicated endpoint for CourseSelector:
+    // Filters by scope ("all" | "mine") and subject in MongoDB, projecting minimal fields.
+    router.get("/api/courses/selector", async (req, res) => {
         try {
             const userId = typeof req.query?.userId === "string" ? req.query.userId.trim() : "";
-            const availableCourses = await getAvailableCourses({ userId });
-            const courses = formatCoursesForCatalog(availableCourses, userId);
+            const scope = req.query?.scope === "mine" ? "mine" : "all";
+            const subject = typeof req.query?.subject === "string" ? req.query.subject.trim() : "";
+
+            const { courses, subjects } = await getCourseSelectorCatalog({
+                userId,
+                scope,
+                subject
+            });
+
+            return res.json({ courses, subjects });
+        } catch (err) {
+            console.error("Error fetching selector courses:", err);
+            return res.status(500).json({ error: "Failed to load course selector options" });
+        }
+    });
+
+    // Dedicated endpoint for MyCoursesPage:
+    // Filters in MongoDB to member courses and returns proposal/vote counts and invite codes.
+    router.get("/api/my-courses", async (req, res) => {
+        try {
+            const userId = typeof req.query?.userId === "string" ? req.query.userId.trim() : "";
+            if (!userId) {
+                return res.json({ courses: [] });
+            }
+
+            const courses = await getMyCollaborativeCourses(userId);
             return res.json({ courses });
         } catch (err) {
-            console.error("Error fetching courses:", err);
-            return res.status(500).json({ error: "Failed to load courses" });
+            console.error("Error fetching user collaborative courses:", err);
+            return res.status(500).json({ error: "Failed to load your courses" });
         }
     });
 
@@ -161,6 +188,7 @@ export function createCourseRouter({
                     )
                     : null;
 
+                // Strip invite codes and governance proposals from public catalog responses
                 const {
                     inviteCode: _omittedInviteCode,
                     proposals: _omittedProposals,

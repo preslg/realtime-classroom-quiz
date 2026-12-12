@@ -68,6 +68,7 @@ function getCourseSlug(course) {
 }
 
 function getCourseQuestionTotal(course) {
+    if (typeof course?.questionTotal === "number") return course.questionTotal;
     if (!Array.isArray(course?.topics)) return 0;
     return course.topics.reduce((sum, topic) => {
         if (typeof topic?.questionCount === "number") return sum + topic.questionCount;
@@ -114,7 +115,7 @@ export default function MyCoursesPage() {
 
     const [courses, setCourses] = useState([]);
     const [loadingCourses, setLoadingCourses] = useState(true);
-    const [fetchError, setFetchError] = useState(null);
+    const [hasFetchError, setHasFetchError] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
 
     const [copiedInviteSlug, setCopiedInviteSlug] = useState(null);
@@ -133,6 +134,7 @@ export default function MyCoursesPage() {
 
     const [form] = Form.useForm();
 
+    // Only depends on `userId` so toggling language does not trigger a network reload
     const loadUserCourses = useCallback(
         async (signal) => {
             if (!userId) {
@@ -142,10 +144,10 @@ export default function MyCoursesPage() {
             }
 
             setLoadingCourses(true);
-            setFetchError(null);
+            setHasFetchError(false);
 
             try {
-                const url = new URL(`${API_BASE}/api/courses`);
+                const url = new URL(`${API_BASE}/api/my-courses`);
                 url.searchParams.set("userId", userId);
 
                 const res = await fetch(url.toString(), { signal });
@@ -154,10 +156,7 @@ export default function MyCoursesPage() {
                 }
 
                 const data = await res.json();
-                const allCourses = Array.isArray(data.courses) ? data.courses : [];
-                const memberCourses = allCourses.filter((c) =>
-                    isUserMemberOfCourse(c, userId)
-                );
+                const memberCourses = Array.isArray(data.courses) ? data.courses : [];
 
                 if (!signal?.aborted) {
                     setCourses(memberCourses);
@@ -165,12 +164,7 @@ export default function MyCoursesPage() {
             } catch (err) {
                 if (err?.name === "AbortError") return;
                 if (!signal?.aborted) {
-                    setFetchError(
-                        err.message ||
-                        (isBg
-                            ? "Неуспешно зареждане на курсовете."
-                            : "Could not load your courses.")
-                    );
+                    setHasFetchError(true);
                 }
             } finally {
                 if (!signal?.aborted) {
@@ -178,7 +172,7 @@ export default function MyCoursesPage() {
                 }
             }
         },
-        [userId, isBg]
+        [userId]
     );
 
     useEffect(() => {
@@ -556,7 +550,7 @@ export default function MyCoursesPage() {
                     <div style={{ padding: 36, textAlign: "center" }}>
                         <Spin />
                     </div>
-                ) : fetchError ? (
+                ) : hasFetchError ? (
                     <Alert
                         type="error"
                         showIcon
@@ -565,7 +559,11 @@ export default function MyCoursesPage() {
                                 ? "Грешка при зареждане"
                                 : "Error loading courses"
                         }
-                        description={fetchError}
+                        description={
+                            isBg
+                                ? "Неуспешно зареждане на курсовете."
+                                : "Could not load your courses."
+                        }
                     />
                 ) : courses.length === 0 ? (
                     <Empty

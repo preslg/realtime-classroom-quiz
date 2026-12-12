@@ -40,14 +40,6 @@ function getTopicQuestionCount(course, topicIndex) {
     return course.topics[safeIdx]?.questionCount || 0;
 }
 
-function isCollaborativeMemberCourse(course, userId) {
-    if (!course || !userId) return false;
-    if (Array.isArray(course.members) && course.members.some((m) => m?.userId === userId)) {
-        return true;
-    }
-    return Boolean(course.createdBy && course.createdBy === userId);
-}
-
 export default function CourseSelector({ onProceedToSetup }) {
     const navigate = useNavigate();
     const { lang } = useLanguage();
@@ -56,137 +48,119 @@ export default function CourseSelector({ onProceedToSetup }) {
     const { selections: addedSelections, addTopicSelections } = useQuizSelections();
     const { userId, loading: profileLoading } = useUserProfile();
 
+    // Backend-filtered course items (only id/slug, title, subject, and topic question counts)
     const [courses, setCourses] = useState([]);
+    const [availableSubjects, setAvailableSubjects] = useState([]);
+    const [hasAnyCoursesInCatalog, setHasAnyCoursesInCatalog] = useState(true);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
 
+    // Filter state sent to the backend (/api/courses/selector)
     const [onlyCollaborativeCourses, setOnlyCollaborativeCourses] = useState(false);
     const [selectedSubject, setSelectedSubject] = useState(undefined);
     const [isFilterOpen, setIsFilterOpen] = useState(false);
 
+    // Selected course & staged topics for the topic picker modal
     const [currentCourseSlug, setCurrentCourseSlug] = useState(undefined);
     const [stagedTopicIndices, setStagedTopicIndices] = useState([]);
     const [isTopicModalOpen, setIsTopicModalOpen] = useState(false);
 
-    const loadCatalog = useCallback(async (signal) => {
-        setLoading(true);
-        setError(null);
-        try {
-            const url = new URL(`${API_BASE}/api/courses`);
-            if (userId) {
-                url.searchParams.set("userId", userId);
-            }
+    // Fetches pre-filtered, projected course data from MongoDB via /api/courses/selector
+    const loadSelectorCourses = useCallback(
+        async (signal) => {
+            setLoading(true);
+            setError(null);
 
-            const res = await fetch(url.toString(), { signal });
-            if (!res.ok) {
-                throw new Error(`Failed to load courses (${res.status})`);
+            const scope = onlyCollaborativeCourses && userId ? "mine" : "all";
+
+            try {
+                const url = new URL(`${API_BASE}/api/courses/selector`);
+                if (userId) {
+                    url.searchParams.set("userId", userId);
+                }
+                url.searchParams.set("scope", scope);
+                if (selectedSubject) {
+                    url.searchParams.set("subject", selectedSubject);
+                }
+
+                const res = await fetch(url.toString(), { signal });
+                if (!res.ok) {
+                    throw new Error(`Failed to load courses (${res.status})`);
+                }
+
+                const data = await res.json();
+                const list = Array.isArray(data.courses) ? data.courses : [];
+                const subjects = Array.isArray(data.subjects) ? data.subjects : [];
+
+                if (!signal?.aborted) {
+                    setCourses(list);
+                    setAvailableSubjects((prev) => {
+                        // Keep full subject options when unfiltered so the user can switch subjects freely
+                        if (!selectedSubject && scope === "all") {
+                            return subjects;
+                        }
+                        return prev.length > 0 ? prev : subjects;
+                    });
+
+                    // Track whether the catalog is globally empty vs. empty due to active filters
+                    const hasActiveFilter = Boolean(selectedSubject) || scope === "mine";
+                    if (list.length > 0 || !hasActiveFilter) {
+                        setHasAnyCoursesInCatalog(list.length > 0);
+                    }
+                }
+            } catch (err) {
+                if (err?.name === "AbortError") return;
+                if (!signal?.aborted) {
+                    setError(err.message || "Could not load courses from server.");
+                }
+            } finally {
+                if (!signal?.aborted) {
+                    setLoading(false);
+                }
             }
-            const data = await res.json();
-            const list = Array.isArray(data.courses) ? data.courses : [];
-            if (!signal?.aborted) {
-                setCourses(list);
-            }
-        } catch (err) {
-            if (err?.name === "AbortError") return;
-            if (!signal?.aborted) {
-                setError(err.message || "Could not load courses from server.");
-            }
-        } finally {
-            if (!signal?.aborted) {
-                setLoading(false);
-            }
-        }
-    }, [userId]);
+        },
+        [userId, onlyCollaborativeCourses, selectedSubject]
+    );
 
     useEffect(() => {
         if (profileLoading) return;
 
         const controller = new AbortController();
-        loadCatalog(controller.signal);
+        loadSelectorCourses(controller.signal);
         return () => {
             controller.abort();
         };
-    }, [profileLoading, loadCatalog]);
+    }, [profileLoading, loadSelectorCourses]);
 
     const subjectOptions = useMemo(() => {
-        const baseList = onlyCollaborativeCourses
-            ? courses.filter((c) => isCollaborativeMemberCourse(c, userId))
-            : courses;
-
-        const uniqueSubjects = Array.from(
-            new Set(
-                baseList
-                    .map((c) => (typeof c.subject === "string" ? c.subject.trim() : ""))
-                    .filter(Boolean)
-            )
-        ).sort((a, b) => a.localeCompare(b));
-
-        return uniqueSubjects.map((subj) => ({
+        return availableSubjects.map((subj) => ({
             value: subj,
             label: subj
         }));
-    }, [courses, onlyCollaborativeCourses, userId]);
+    }, [availableSubjects]);
 
-    const visibleCourses = useMemo(() => {
-        return courses.filter((course) => {
-            if (
-                onlyCollaborativeCourses &&
-                !isCollaborativeMemberCourse(course, userId)
-            ) {
-                return false;
-            }
-            if (
-                selectedSubject &&
-                (course.subject || "").trim().toLowerCase() !==
-                    selectedSubject.trim().toLowerCase()
-            ) {
-                return false;
-            }
-            return true;
-        });
-    }, [courses, onlyCollaborativeCourses, selectedSubject, userId]);
-
+    // If the currently selected course is no longer in the backend-filtered list, close modal/selection
     const currentCourse = useMemo(
         () =>
-            visibleCourses.find(
-                (course) => getCourseSlug(course) === currentCourseSlug
-            ) || null,
-        [visibleCourses, currentCourseSlug]
+            courses.find((course) => getCourseSlug(course) === currentCourseSlug) ||
+            null,
+        [courses, currentCourseSlug]
     );
 
-    const clearIncompatibleSelection = (nextOnlyCollab, nextSubject) => {
-        if (!currentCourseSlug) return;
-        const stillMatches = courses.some((course) => {
-            if (getCourseSlug(course) !== currentCourseSlug) return false;
-            if (nextOnlyCollab && !isCollaborativeMemberCourse(course, userId)) {
-                return false;
-            }
-            if (
-                nextSubject &&
-                (course.subject || "").trim().toLowerCase() !==
-                    nextSubject.trim().toLowerCase()
-            ) {
-                return false;
-            }
-            return true;
-        });
-
-        if (!stillMatches) {
+    useEffect(() => {
+        if (currentCourseSlug && !currentCourse && !loading) {
             setCurrentCourseSlug(undefined);
             setStagedTopicIndices([]);
             setIsTopicModalOpen(false);
         }
-    };
+    }, [currentCourseSlug, currentCourse, loading]);
 
     const handleScopeChange = (val) => {
-        const nextOnlyCollab = val === "mine";
-        setOnlyCollaborativeCourses(nextOnlyCollab);
-        clearIncompatibleSelection(nextOnlyCollab, selectedSubject);
+        setOnlyCollaborativeCourses(val === "mine");
     };
 
     const handleSubjectFilterChange = (val) => {
         setSelectedSubject(val || undefined);
-        clearIncompatibleSelection(onlyCollaborativeCourses, val || undefined);
     };
 
     const handleResetFilters = () => {
@@ -217,7 +191,7 @@ export default function CourseSelector({ onProceedToSetup }) {
         allTopicIndices.every((idx) => stagedTopicSet.has(idx));
 
     const courseOptions = useMemo(() => {
-        return visibleCourses.map((course) => {
+        return courses.map((course) => {
             const slug = getCourseSlug(course);
             return {
                 value: slug,
@@ -231,7 +205,7 @@ export default function CourseSelector({ onProceedToSetup }) {
                 )
             };
         });
-    }, [visibleCourses]);
+    }, [courses]);
 
     const handleCourseChange = (courseSlug) => {
         setCurrentCourseSlug(courseSlug);
@@ -386,7 +360,7 @@ export default function CourseSelector({ onProceedToSetup }) {
                         message={t.unableToLoadCourses}
                         description={error}
                     />
-                ) : courses.length === 0 ? (
+                ) : !hasAnyCoursesInCatalog && activeFilterCount === 0 && courses.length === 0 ? (
                     <Alert
                         type="warning"
                         showIcon
@@ -462,7 +436,7 @@ export default function CourseSelector({ onProceedToSetup }) {
                                 }))}
                             />
 
-                            {activeFilterCount > 0 && visibleCourses.length === 0 && (
+                            {activeFilterCount > 0 && courses.length === 0 && (
                                 <Text
                                     type="secondary"
                                     style={{ display: "block", marginTop: 8, fontSize: 12 }}

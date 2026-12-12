@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
     Badge,
@@ -47,6 +47,10 @@ export default function TopHeader() {
     const isBg = lang === "bg";
     const [courses, setCourses] = useState([]);
 
+    // Tracks currently active Socket.io course room subscriptions for diffing
+    const activeSubscribedSlugsRef = useRef(new Set());
+
+    // Fetch only the user's collaborative courses from the dedicated /api/my-courses endpoint
     const fetchUserCourses = useCallback(
         async (signal) => {
             if (!userId) {
@@ -54,7 +58,7 @@ export default function TopHeader() {
                 return;
             }
             try {
-                const url = new URL(`${API_BASE}/api/courses`);
+                const url = new URL(`${API_BASE}/api/my-courses`);
                 url.searchParams.set("userId", userId);
                 const res = await fetch(url.toString(), { signal });
                 if (!res.ok) return;
@@ -78,53 +82,83 @@ export default function TopHeader() {
         return () => controller.abort();
     }, [loading, fetchUserCourses]);
 
-    const subscribedSlugsKey = useMemo(
+    const subscribedSlugs = useMemo(
         () =>
-            courses
-                .map((c) => normalizeSlug(getCourseSlug(c)))
-                .filter(Boolean)
-                .sort()
-                .join(","),
+            Array.from(
+                new Set(
+                    courses
+                        .map((c) => normalizeSlug(getCourseSlug(c)))
+                        .filter(Boolean)
+                )
+            ).sort(),
         [courses]
     );
 
+    // Diff active room subscriptions so unchanged rooms stay subscribed without churn
     useEffect(() => {
-        if (!subscribedSlugsKey) return;
-        const slugs = subscribedSlugsKey.split(",");
+        const nextSet = new Set(subscribedSlugs);
+        const prevSet = activeSubscribedSlugsRef.current;
 
-        const subscribeAll = () => {
-            for (const s of slugs) {
-                socket.emit("course:subscribe", { slug: s });
+        for (const slug of prevSet) {
+            if (!nextSet.has(slug)) {
+                socket.emit("course:unsubscribe", { slug });
+                prevSet.delete(slug);
+            }
+        }
+
+        for (const slug of nextSet) {
+            if (!prevSet.has(slug)) {
+                socket.emit("course:subscribe", { slug });
+                prevSet.add(slug);
+            }
+        }
+    }, [subscribedSlugs]);
+
+    // Re-subscribe to all currently tracked course rooms on socket reconnect
+    useEffect(() => {
+        const handleReconnect = () => {
+            for (const slug of activeSubscribedSlugsRef.current) {
+                socket.emit("course:subscribe", { slug });
             }
         };
-
-        subscribeAll();
-        socket.on("connect", subscribeAll);
 
         const handleCourseUpdated = (payload = {}) => {
             const updatedSlug = normalizeSlug(payload.slug);
             const incoming = payload.course;
             if (!updatedSlug || !incoming) return;
 
-            setCourses((prev) =>
-                prev.map((existing) =>
+            setCourses((prev) => {
+                // Remove course from badge tracking if user is no longer a member
+                if (
+                    userId &&
+                    Array.isArray(incoming.members) &&
+                    !incoming.members.some((m) => m?.userId === userId)
+                ) {
+                    return prev.filter(
+                        (existing) => normalizeSlug(getCourseSlug(existing)) !== updatedSlug
+                    );
+                }
+
+                return prev.map((existing) =>
                     normalizeSlug(getCourseSlug(existing)) === updatedSlug
                         ? { ...existing, ...incoming }
                         : existing
-                )
-            );
+                );
+            });
         };
 
+        socket.on("connect", handleReconnect);
         socket.on("course:updated", handleCourseUpdated);
 
         return () => {
-            socket.off("connect", subscribeAll);
+            socket.off("connect", handleReconnect);
             socket.off("course:updated", handleCourseUpdated);
-            for (const s of slugs) {
-                socket.emit("course:unsubscribe", { slug: s });
+            for (const slug of activeSubscribedSlugsRef.current) {
+                socket.emit("course:unsubscribe", { slug });
             }
+            activeSubscribedSlugsRef.current.clear();
         };
-    }, [subscribedSlugsKey]);
+    }, [userId]);
 
     const openVotesCount = useMemo(
         () => courses.reduce((sum, c) => sum + countOpenProposals(c), 0),
