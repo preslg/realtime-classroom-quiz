@@ -32,8 +32,6 @@ function createEmptyQuestionFormValues() {
         correctIndex: 0,
         options: [
             { text: "", explanation: "" },
-            { text: "", explanation: "" },
-            { text: "", explanation: "" },
             { text: "", explanation: "" }
         ]
     };
@@ -111,10 +109,15 @@ export default function CourseEditorPage() {
     const [votingKey, setVotingKey] = useState(null);
     const [leavingCourse, setLeavingCourse] = useState(false);
 
+    const isBgRef = useRef(isBg);
     const isQuestionModalOpenRef = useRef(isQuestionModalOpen);
     const isTopicModalOpenRef = useRef(isTopicModalOpen);
     const isEditCourseModalOpenRef = useRef(isEditCourseModalOpen);
     const deleteProposalTargetRef = useRef(deleteProposalTarget);
+
+    useEffect(() => {
+        isBgRef.current = isBg;
+    }, [isBg]);
 
     useEffect(() => {
         isQuestionModalOpenRef.current = isQuestionModalOpen;
@@ -219,7 +222,7 @@ export default function CourseEditorPage() {
                 if (!signal?.aborted) {
                     setErrorMsg(
                         err.message ||
-                        (isBg
+                        (isBgRef.current
                             ? "Неуспешно зареждане на курса."
                             : "Could not load course.")
                     );
@@ -230,7 +233,7 @@ export default function CourseEditorPage() {
                 }
             }
         },
-        [courseId, userId, isBg, resolveContributorNames]
+        [courseId, userId, resolveContributorNames]
     );
 
     useEffect(() => {
@@ -257,6 +260,7 @@ export default function CourseEditorPage() {
                 return;
             }
 
+            const bg = isBgRef.current;
             const isSelfUpdate = Boolean(
                 payload.actorUserId && userId && payload.actorUserId === userId
             );
@@ -281,26 +285,26 @@ export default function CourseEditorPage() {
             if (isSelfUpdate) {
                 if (payload.reason === "proposal_created") {
                     message.success(
-                        isBg
+                        bg
                             ? "Предложението беше изпратено за гласуване."
                             : "You have submitted a proposal."
                     );
                 } else if (payload.reason === "proposal_voted") {
                     message.success(
-                        isBg
+                        bg
                             ? "Вашият глас беше отчетен."
                             : "Your vote has been recorded."
                     );
                 } else if (payload.reason !== "proposal_cancelled") {
                     message.success(
-                        isBg
+                        bg
                             ? "Вие обновихте курса."
                             : "You have updated the course."
                     );
                 }
             } else if (hasOpenModal) {
                 message.info(
-                    isBg
+                    bg
                         ? "Курсът беше обновен от друг участник. Затворете прозореца за новите данни."
                         : "Course updated by a co-owner. Close your open modal to see latest changes."
                 );
@@ -327,7 +331,7 @@ export default function CourseEditorPage() {
             socket.off("course:updated", handleCourseUpdated);
             socket.emit("course:unsubscribe", { courseId });
         };
-    }, [courseId, userId, isBg, resolveContributorNames]);
+    }, [courseId, userId, resolveContributorNames]);
 
     const applyCoursePayload = useCallback(
         (nextCourse) => {

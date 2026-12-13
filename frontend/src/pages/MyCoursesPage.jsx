@@ -11,7 +11,6 @@ import {
     Input,
     List,
     Modal,
-    Popconfirm,
     Space,
     Spin,
     Tag,
@@ -23,9 +22,7 @@ import {
     AuditOutlined,
     BookOutlined,
     CheckOutlined,
-    EditOutlined,
     LinkOutlined,
-    LogoutOutlined,
     PlayCircleOutlined,
     PlusOutlined,
     SearchOutlined,
@@ -33,6 +30,7 @@ import {
     UserAddOutlined
 } from "@ant-design/icons";
 import { useLanguage } from "../App";
+import { useQuizSelections } from "../context/QuizSelectionsContext";
 import { useUserProfile } from "../context/UserProfileContext";
 import { socket } from "../socket";
 
@@ -125,6 +123,7 @@ export default function MyCoursesPage() {
     const isMobile = useIsMobile(576);
 
     const { userId, loading: profileLoading } = useUserProfile();
+    const { setSelections } = useQuizSelections();
 
     const [courses, setCourses] = useState([]);
     const [loadingCourses, setLoadingCourses] = useState(true);
@@ -139,8 +138,6 @@ export default function MyCoursesPage() {
 
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
     const [creatingCourse, setCreatingCourse] = useState(false);
-
-    const [leavingCourseId, setLeavingCourseId] = useState(null);
 
     const [form] = Form.useForm();
 
@@ -385,10 +382,28 @@ export default function MyCoursesPage() {
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || "Failed to create course");
 
-            setCourses((prev) => [data, ...prev]);
+            const createdCourse = data?.course?._id ? data.course : data;
+            const createdCourseId =
+                typeof createdCourse?._id === "string" ? createdCourse._id.trim() : "";
+
+            if (createdCourse?._id) {
+                setCourses((prev) => {
+                    const exists = prev.some((c) => c._id === createdCourse._id);
+                    return exists
+                        ? prev.map((c) =>
+                            c._id === createdCourse._id ? { ...c, ...createdCourse } : c
+                        )
+                        : [createdCourse, ...prev];
+                });
+            }
+
             message.success(isBg ? "Курсът е създаден!" : "Course created!");
             setIsCreateModalOpen(false);
             form.resetFields();
+
+            if (createdCourseId) {
+                navigate(`/profile/courses/${encodeURIComponent(createdCourseId)}`);
+            }
         } catch (err) {
             if (err?.errorFields) return;
             message.error(err.message || "Failed to create course");
@@ -397,39 +412,34 @@ export default function MyCoursesPage() {
         }
     };
 
-    const handleLeaveCourse = async (course) => {
-        const courseId = course?._id;
-        if (!courseId || !userId) return;
+    const handleStartCourseQuiz = (course) => {
+        const courseId = course?._id ? String(course._id).trim() : "";
+        const rawTopics = Array.isArray(course?.topics) ? course.topics : [];
+        if (!courseId || rawTopics.length === 0) return;
 
-        setLeavingCourseId(courseId);
-        try {
-            const res = await fetch(
-                `${API_BASE}/api/courses/${encodeURIComponent(courseId)}`,
-                {
-                    method: "DELETE",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ userId })
-                }
-            );
-            const data = await res.json();
-            if (!res.ok) throw new Error(data.error || "Failed to leave course");
+        const nextSelections = rawTopics
+            .map((topic, topicIndex) => {
+                const count =
+                    typeof topic?.questionCount === "number"
+                        ? topic.questionCount
+                        : Array.isArray(topic?.questions)
+                            ? topic.questions.length
+                            : 0;
 
-            setCourses((prev) => prev.filter((c) => c._id !== courseId));
+                if (count <= 0) return null;
 
-            message.success(
-                data.deleted
-                    ? isBg
-                        ? "Напуснахте курса (беше изтрит, тъй като няма други участници)."
-                        : "Left course (deleted since no members remained)."
-                    : isBg
-                        ? "Напуснахте съвместния курс."
-                        : "Left collaborative course."
-            );
-        } catch (err) {
-            message.error(err.message || "Failed to leave course");
-        } finally {
-            setLeavingCourseId(null);
-        }
+                return {
+                    courseId,
+                    topicIndex,
+                    questionCount: count
+                };
+            })
+            .filter(Boolean);
+
+        if (nextSelections.length === 0) return;
+
+        setSelections(nextSelections);
+        navigate("/setup");
     };
 
     if (profileLoading) {
@@ -713,66 +723,12 @@ export default function MyCoursesPage() {
                                             >
                                                 <Button
                                                     size="small"
-                                                    type="primary"
-                                                    ghost
-                                                    icon={<EditOutlined />}
-                                                    onClick={() =>
-                                                        navigate(
-                                                            `/profile/courses/${encodeURIComponent(courseId)}`
-                                                        )
-                                                    }
-                                                >
-                                                    {isBg
-                                                        ? "Теми и въпроси"
-                                                        : "Topics & Questions"}
-                                                </Button>
-
-                                                <Button
-                                                    size="small"
                                                     icon={<PlayCircleOutlined />}
                                                     disabled={questionCount === 0}
-                                                    onClick={() => navigate("/")}
+                                                    onClick={() => handleStartCourseQuiz(course)}
                                                 >
                                                     {isBg ? "Тествай" : "Quiz"}
                                                 </Button>
-
-                                                <Popconfirm
-                                                    title={
-                                                        memberCount <= 1
-                                                            ? isBg
-                                                                ? "Напускане и изтриване на курса?"
-                                                                : "Leave and delete this course?"
-                                                            : isBg
-                                                                ? "Напускане на съвместния курс?"
-                                                                : "Leave this collaborative course?"
-                                                    }
-                                                    description={
-                                                        memberCount <= 1
-                                                            ? isBg
-                                                                ? "Тъй като сте единственият участник, курсът ще бъде изтрит."
-                                                                : "Since you are the only member, the course will be deleted."
-                                                            : isBg
-                                                                ? "Ще загубите права за редакция и гласуване, но вашите въпроси остават в курса."
-                                                                : "You will no longer edit or vote in this course, while your contributed questions remain."
-                                                    }
-                                                    okText={isBg ? "Напусни" : "Leave"}
-                                                    cancelText={
-                                                        isBg ? "Отказ" : "Cancel"
-                                                    }
-                                                    okButtonProps={{ danger: true }}
-                                                    onConfirm={() =>
-                                                        handleLeaveCourse(course)
-                                                    }
-                                                >
-                                                    <Button
-                                                        danger
-                                                        size="small"
-                                                        icon={<LogoutOutlined />}
-                                                        loading={leavingCourseId === courseId}
-                                                    >
-                                                        {isBg ? "Напусни" : "Leave"}
-                                                    </Button>
-                                                </Popconfirm>
                                             </div>
                                         </div>
 
