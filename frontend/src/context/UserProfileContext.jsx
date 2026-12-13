@@ -185,10 +185,9 @@ export function UserProfileProvider({ children }) {
 
         if (socket.connected) {
             emitSync();
-            return;
         }
 
-        socket.once("connect", emitSync);
+        socket.on("connect", emitSync);
         return () => {
             socket.off("connect", emitSync);
         };

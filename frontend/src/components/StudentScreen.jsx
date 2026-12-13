@@ -229,6 +229,8 @@ export default function StudentScreen({ roomId }) {
         const previousSelection = selectedOptionId;
         setSelectedOptionId(optionId);
 
+        console.log(optionId, "selected for question", optionId);
+
         socket.emit(
             "student:submitAnswer",
             {
@@ -309,6 +311,7 @@ export default function StudentScreen({ roomId }) {
             <div style={{ marginTop: 16 }}>
                 <Space direction="vertical" block style={{ "--gap": "12px" }}>
                     {currentQuestion.options.map((opt) => {
+                        console.log("Rendering option:", opt);
                         const optionId = opt._id;
                         const isSelected = selectedOptionId === optionId;
                         const isCorrectOption = Boolean(opt.isCorrect);

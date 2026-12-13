@@ -59,7 +59,7 @@ async function getOrCreateSeedProfile(reset = false) {
 
     const profile = await UserProfile.create({
         recoveryCode,
-        displayName: "Seed Instructor",
+        displayName: "Student 1",
         isSeedUser: true
     });
 

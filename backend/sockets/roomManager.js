@@ -4,6 +4,11 @@ import { generateQuizFromSelections } from "../services/quizCatalog.js";
 const DEFAULT_ROOM_IDLE_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours
 const DEFAULT_ROOM_CLEANUP_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
 
+function normalizeId(value) {
+    if (value == null) return "";
+    return String(value).trim();
+}
+
 export function initRoomManager(
     io,
     {
@@ -58,17 +63,21 @@ export function initRoomManager(
         const question = room.questions?.[qIdx];
         const optionCounts = {};
         for (const opt of question?.options || []) {
-            optionCounts[opt.id] = 0;
+            const oid = normalizeId(opt?._id);
+            if (oid) {
+                optionCounts[oid] = 0;
+            }
         }
 
         const questionAnswers = room.answers?.[qIdx] || {};
         let answeredCount = 0;
 
         for (const record of Object.values(questionAnswers)) {
-            if (!record || !record.selectedOptionId) continue;
+            const pickedId = normalizeId(record?.selectedOptionId);
+            if (!pickedId) continue;
             answeredCount += 1;
-            if (Object.prototype.hasOwnProperty.call(optionCounts, record.selectedOptionId)) {
-                optionCounts[record.selectedOptionId] += 1;
+            if (Object.prototype.hasOwnProperty.call(optionCounts, pickedId)) {
+                optionCounts[pickedId] += 1;
             }
         }
 
@@ -79,6 +88,7 @@ export function initRoomManager(
         if (!room) return null;
         const qIdx = room.currentQuestionIndex;
         const myAnswer = room.answers?.[qIdx]?.[studentId] || null;
+        const pickedId = normalizeId(myAnswer?.selectedOptionId);
 
         return {
             roomId: room.roomId,
@@ -90,7 +100,7 @@ export function initRoomManager(
             isRevealed: room.isRevealed,
             currentQuestion: room.currentStudentQuestion,
             studentCount: getStudentCount(room),
-            mySelectedOptionId: myAnswer ? myAnswer.selectedOptionId : null
+            mySelectedOptionId: pickedId || null
         };
     }
 
@@ -353,9 +363,12 @@ export function initRoomManager(
                 return;
             }
 
+            const cleanOptionId = normalizeId(optionId);
             const activeQuestion = room.questions[room.currentQuestionIndex];
-            const validOption = activeQuestion?.options?.some((opt) => opt.id === optionId);
-            if (!validOption) {
+            const validOption = activeQuestion?.options?.some(
+                (opt) => normalizeId(opt?._id) === cleanOptionId
+            );
+            if (!cleanOptionId || !validOption) {
                 if (typeof callback === "function") {
                     callback({ ok: false, error: "Invalid optionId for current question" });
                 }
@@ -371,10 +384,11 @@ export function initRoomManager(
             }
 
             const existing = room.answers[qIdx][studentId];
-            const answerChanged = !existing || existing.selectedOptionId !== optionId;
+            const answerChanged =
+                !existing || normalizeId(existing.selectedOptionId) !== cleanOptionId;
 
             const record = {
-                selectedOptionId: optionId,
+                selectedOptionId: cleanOptionId,
                 timestamp: Date.now()
             };
             room.answers[qIdx][studentId] = record;
@@ -390,7 +404,7 @@ export function initRoomManager(
             }
 
             if (typeof callback === "function") {
-                callback({ ok: true, selectedOptionId: optionId });
+                callback({ ok: true, selectedOptionId: cleanOptionId });
             }
         });
 

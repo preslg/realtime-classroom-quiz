@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useMemo } from "react";
 import {
     Alert,
     Button,
@@ -15,6 +15,11 @@ import { MinusCircleOutlined, PlusOutlined } from "@ant-design/icons";
 const { Text } = Typography;
 const { TextArea } = Input;
 
+const TWO_DEFAULT_OPTIONS = [
+    { text: "", explanation: "" },
+    { text: "", explanation: "" }
+];
+
 export default function QuestionModal({
     open = false,
     mode = "create", // "create" | "edit" | "propose"
@@ -25,6 +30,42 @@ export default function QuestionModal({
     onOk,
     onCancel
 }) {
+    const watchedOptions = Form.useWatch("options", form);
+
+    const createDefaults = useMemo(() => {
+        const provided =
+            Array.isArray(initialValues?.options) && initialValues.options.length >= 2
+                ? initialValues.options.slice(0, 2)
+                : TWO_DEFAULT_OPTIONS;
+
+        return {
+            question: "",
+            correctIndex: 0,
+            ...(initialValues || {}),
+            options: provided
+        };
+    }, [initialValues]);
+
+    useEffect(() => {
+        if (!open || !form || mode !== "create") return;
+        form.setFieldsValue(createDefaults);
+    }, [open, mode, form, createDefaults]);
+
+    const optionCount = Array.isArray(watchedOptions)
+        ? watchedOptions.length
+        : mode === "create"
+            ? createDefaults.options.length
+            : (initialValues?.options?.length ?? 2);
+
+    const handleRemoveOption = (remove, fieldName) => {
+        remove(fieldName);
+        const currentCorrect = form?.getFieldValue("correctIndex") ?? 0;
+        const nextCount = Math.max(2, optionCount - 1);
+        if (currentCorrect >= nextCount) {
+            form?.setFieldValue("correctIndex", 0);
+        }
+    };
+
     return (
         <Modal
             open={open}
@@ -62,7 +103,7 @@ export default function QuestionModal({
                 form={form}
                 layout="vertical"
                 style={{ marginTop: 12 }}
-                initialValues={initialValues}
+                initialValues={mode === "create" ? createDefaults : initialValues}
             >
                 {mode === "propose" && (
                     <Alert
@@ -104,7 +145,7 @@ export default function QuestionModal({
                     label={isBg ? "Верен отговор" : "Correct Option"}
                 >
                     <Radio.Group style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                        {[0, 1, 2, 3].map((idx) => (
+                        {Array.from({ length: optionCount }, (_, idx) => (
                             <Radio key={idx} value={idx}>
                                 {isBg ? `Опция ${idx + 1}` : `Option ${idx + 1}`}
                             </Radio>
@@ -133,7 +174,7 @@ export default function QuestionModal({
                                                     danger
                                                     size="small"
                                                     icon={<MinusCircleOutlined />}
-                                                    onClick={() => remove(field.name)}
+                                                    onClick={() => handleRemoveOption(remove, field.name)}
                                                 />
                                             )}
                                         </Space>
@@ -141,6 +182,7 @@ export default function QuestionModal({
                                 >
                                     <Form.Item
                                         name={[field.name, "text"]}
+                                        label={isBg ? "Текст на отговора" : "Answer Text"}
                                         rules={[
                                             {
                                                 required: true,
@@ -149,25 +191,32 @@ export default function QuestionModal({
                                                     : "Option text is required"
                                             }
                                         ]}
-                                        style={{ marginBottom: 8 }}
+                                        style={{ marginBottom: 10 }}
                                     >
                                         <Input
                                             placeholder={
                                                 isBg
-                                                    ? "Текст на отговора"
-                                                    : "Option text"
+                                                    ? "Въведете възможен отговор..."
+                                                    : "Enter answer option..."
                                             }
                                         />
                                     </Form.Item>
+
                                     <Form.Item
                                         name={[field.name, "explanation"]}
+                                        label={
+                                            isBg
+                                                ? "Обяснение на отговора (вижда се след разкриване)"
+                                                : "Answer Explanation (shown after reveal)"
+                                        }
                                         style={{ marginBottom: 0 }}
                                     >
-                                        <Input
+                                        <TextArea
+                                            rows={2}
                                             placeholder={
                                                 isBg
-                                                    ? "Обяснение (по избор)"
-                                                    : "Explanation (optional)"
+                                                    ? "Обяснение: защо този отговор е верен или грешен (по избор)..."
+                                                    : "Explanation: why this answer is correct or incorrect (optional)..."
                                             }
                                         />
                                     </Form.Item>
