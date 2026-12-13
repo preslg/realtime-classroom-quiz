@@ -1,4 +1,3 @@
-// Course.js
 import mongoose from "mongoose";
 
 const optionSchema = new mongoose.Schema({
@@ -64,7 +63,18 @@ const proposalSchema = new mongoose.Schema({
 const courseSchema = new mongoose.Schema(
     {
         title: { type: String, required: true, trim: true },
-        subject: { type: String, required: true, trim: true },
+        disciplineId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Discipline",
+            default: null,
+            index: true
+        },
+        departmentId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Department",
+            default: null,
+            index: true
+        },
         createdBy: { type: String, required: true, trim: true, index: true },
         inviteCode: { type: String, required: true, unique: true, trim: true, uppercase: true },
         members: { type: [memberSchema], default: [] },

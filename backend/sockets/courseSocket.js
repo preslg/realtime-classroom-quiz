@@ -43,7 +43,7 @@ export function initCourseSocket(io) {
 
     /**
      * Re-syncs all currently connected sockets associated with `userId`.
-     * Call this from HTTP join/leave course routes after saving to MongoDB.
+     * Call this from HTTP join/leave or proposal approval routes after saving to MongoDB.
      */
     async function syncUserCourseRooms(userId) {
         const cleanUserId = normalizeId(userId);
@@ -54,6 +54,7 @@ export function initCourseSocket(io) {
 
         for (const sock of sockets) {
             if (normalizeId(sock.data?.userId) === cleanUserId) {
+                sock.join(`user:${cleanUserId}`);
                 applyCourseRoomsToSocket(sock, targetCourseIds);
             }
         }
@@ -67,6 +68,10 @@ export function initCourseSocket(io) {
             socket.data.userId = cleanUserId;
 
             try {
+                if (cleanUserId) {
+                    socket.join(`user:${cleanUserId}`);
+                }
+
                 const targetCourseIds = new Set(
                     await getUserCourseIds(cleanUserId)
                 );
@@ -92,18 +97,29 @@ export function initCourseSocket(io) {
         });
     });
 
-    function emitCourseUpdated(courseOrId, { actorUserId = "", reason = "updated", course = null } = {}) {
+    function emitCourseUpdated(
+        courseOrId,
+        { actorUserId = "", reason = "updated", course = null, targetUserId = "" } = {}
+    ) {
         const payloadCourse = course || (typeof courseOrId === "object" ? courseOrId : null);
         const courseId = normalizeId(payloadCourse?._id ?? courseOrId);
         if (!courseId) return;
 
         const { inviteCode: _omitted, ...publicCourse } = payloadCourse || {};
-        io.to(`course:${courseId}`).emit("course:updated", {
+        const eventPayload = {
             courseId,
             actorUserId,
             reason,
             course: payloadCourse ? { ...publicCourse, _id: courseId } : null
-        });
+        };
+
+        const targets = [`course:${courseId}`];
+        const cleanTargetUserId = normalizeId(targetUserId);
+        if (cleanTargetUserId) {
+            targets.push(`user:${cleanTargetUserId}`);
+        }
+
+        io.to(targets).emit("course:updated", eventPayload);
     }
 
     return {

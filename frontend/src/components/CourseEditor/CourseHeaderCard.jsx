@@ -4,6 +4,12 @@ import { EditOutlined, PlusOutlined, TeamOutlined } from "@ant-design/icons";
 
 const { Title, Text } = Typography;
 
+function getTaxonomyName(ref) {
+    if (!ref) return "";
+    if (typeof ref === "object") return String(ref.name || "").trim();
+    return "";
+}
+
 export default function CourseHeaderCard({
     course,
     isMember = false,
@@ -14,6 +20,9 @@ export default function CourseHeaderCard({
     onOpenEditCourse
 }) {
     if (!course) return null;
+
+    const departmentName = getTaxonomyName(course.departmentId);
+    const disciplineName = getTaxonomyName(course.disciplineId);
 
     return (
         <Card style={{ marginBottom: 24 }}>
@@ -27,12 +36,32 @@ export default function CourseHeaderCard({
                 }}
             >
                 <div>
-                    <Space wrap align="center">
-                        <Title level={3} style={{ margin: 0 }}>
-                            {course.title}
-                        </Title>
-                        <Tag color="geekblue">{course.subject}</Tag>
-                    </Space>
+                    <Title level={3} style={{ margin: 0 }}>
+                        {course.title}
+                    </Title>
+
+                    {(departmentName || disciplineName) && (
+                        <Space
+                            wrap
+                            size={[6, 6]}
+                            style={{ marginTop: 8 }}
+                        >
+                            {departmentName && (
+                                <Tag color="cyan" style={{ margin: 0 }}>
+                                    {isBg
+                                        ? `Департамент: ${departmentName}`
+                                        : `Department: ${departmentName}`}
+                                </Tag>
+                            )}
+                            {disciplineName && (
+                                <Tag color="geekblue" style={{ margin: 0 }}>
+                                    {isBg
+                                        ? `Дисциплина: ${disciplineName}`
+                                        : `Discipline: ${disciplineName}`}
+                                </Tag>
+                            )}
+                        </Space>
+                    )}
 
                     <div style={{ marginTop: 12 }}>
                         <Space size={[6, 6]} wrap align="center">

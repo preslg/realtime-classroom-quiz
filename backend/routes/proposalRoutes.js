@@ -1,5 +1,8 @@
+import mongoose from "mongoose";
 import { Router } from "express";
 import { Course } from "../data/models/Course.js";
+import { Discipline } from "../data/models/Discipline.js";
+import { Department } from "../data/models/Department.js";
 import { serializeCourse } from "../services/quizCatalog.js";
 import {
     evaluateProposalMajority,
@@ -7,6 +10,8 @@ import {
     normalizeQuestionsList,
     verifyUserExists
 } from "../services/courseGovernance.js";
+
+const OBJECT_ID_REGEX = /^[0-9a-fA-F]{24}$/;
 
 const PROPOSAL_TYPES = new Set([
     "join_course",
@@ -16,20 +21,65 @@ const PROPOSAL_TYPES = new Set([
     "edit_course"
 ]);
 
+function isValidObjectId(id) {
+    if (typeof id !== "string") return false;
+    const trimmed = id.trim();
+    return OBJECT_ID_REGEX.test(trimmed) && mongoose.Types.ObjectId.isValid(trimmed);
+}
+
+function parseOptionalTaxonomyId(value) {
+    if (value === undefined || value === null || value === "") {
+        return { value: null, invalid: false };
+    }
+    const str = String(value).trim();
+    if (!str) {
+        return { value: null, invalid: false };
+    }
+    if (!isValidObjectId(str)) {
+        return { value: null, invalid: true };
+    }
+    return { value: str, invalid: false };
+}
+
+async function resolveOptionalTaxonomyId(value, Model, label) {
+    const parsed = parseOptionalTaxonomyId(value);
+    if (parsed.invalid) {
+        return { value: null, error: `Invalid ${label}` };
+    }
+    if (!parsed.value) {
+        return { value: null };
+    }
+    const doc = await Model.findById(parsed.value).select("_id").lean();
+    if (!doc) {
+        return { value: null, error: `${label} not found` };
+    }
+    return { value: String(doc._id) };
+}
+
+async function populateCourseTaxonomies(courseDoc) {
+    if (!courseDoc || typeof courseDoc.populate !== "function") return courseDoc;
+    await courseDoc.populate([
+        { path: "disciplineId", select: "name departmentId" },
+        { path: "departmentId", select: "name" }
+    ]);
+    return courseDoc;
+}
+
 /**
  * Creates the Express router for collaborative course proposals, voting,
  * and cancellation using `_id`s.
  *
  * @param {object} [options]
  * @param {Function} [options.emitCourseUpdated] - Emits real-time course updates `(course, meta)`.
+ * @param {Function} [options.syncUserCourseRooms] - Syncs a user's socket rooms `(userId)`.
  * @returns {import("express").Router}
  */
-export function createProposalRouter({ emitCourseUpdated } = {}) {
+export function createProposalRouter({ emitCourseUpdated, syncUserCourseRooms } = {}) {
     const router = Router();
 
-    function broadcastCourseUpdate(courseDoc, actorUserId, reason) {
+    function broadcastCourseUpdate(courseDoc, actorUserId, reason, extra = {}) {
         if (typeof emitCourseUpdated !== "function" || !courseDoc) return;
-        emitCourseUpdated(serializeCourse(courseDoc), { actorUserId, reason });
+        emitCourseUpdated(serializeCourse(courseDoc), { actorUserId, reason, ...extra });
     }
 
     /**
@@ -41,7 +91,8 @@ export function createProposalRouter({ emitCourseUpdated } = {}) {
      * @body {string} [questionId] - Target question `_id` for `edit_question` or `delete_question`.
      * @body {object} [proposedQuestion] - Replacement `{question, options}` when `type === "edit_question"`.
      * @body {string} [title] - Proposed new course title when `type === "edit_course"`.
-     * @body {string} [subject] - Proposed new course subject when `type === "edit_course"`.
+     * @body {string|null} [disciplineId] - Proposed new Discipline `_id` (or `null` to clear) when `type === "edit_course"`.
+     * @body {string|null} [departmentId] - Proposed new Department `_id` (or `null` to clear) when `type === "edit_course"`.
      * @body {string} [reason] - Optional reason for the proposal.
      */
     router.post("/api/courses/:id/proposals", async (req, res) => {
@@ -95,6 +146,7 @@ export function createProposalRouter({ emitCourseUpdated } = {}) {
                     createdAt: new Date()
                 });
                 await course.save();
+                await populateCourseTaxonomies(course);
                 broadcastCourseUpdate(course, userId, "proposal_created");
 
                 const created = course.proposals[course.proposals.length - 1];
@@ -155,20 +207,45 @@ export function createProposalRouter({ emitCourseUpdated } = {}) {
 
             if (type === "edit_course") {
                 const nextTitle = typeof req.body?.title === "string" ? req.body.title.trim() : "";
-                const nextSubject = typeof req.body?.subject === "string"
-                    ? req.body.subject.trim()
-                    : "";
+                const hasDisciplineId = req.body?.disciplineId !== undefined;
+                const hasDepartmentId = req.body?.departmentId !== undefined;
 
-                if (!nextTitle && !nextSubject) {
+                const metaPatch = {};
+                if (nextTitle) {
+                    metaPatch.title = nextTitle;
+                }
+
+                if (hasDisciplineId) {
+                    const resolvedDisc = await resolveOptionalTaxonomyId(
+                        req.body.disciplineId,
+                        Discipline,
+                        "disciplineId"
+                    );
+                    if (resolvedDisc.error) {
+                        return res.status(400).json({ error: resolvedDisc.error });
+                    }
+                    metaPatch.disciplineId = resolvedDisc.value;
+                }
+
+                if (hasDepartmentId) {
+                    const resolvedDept = await resolveOptionalTaxonomyId(
+                        req.body.departmentId,
+                        Department,
+                        "departmentId"
+                    );
+                    if (resolvedDept.error) {
+                        return res.status(400).json({ error: resolvedDept.error });
+                    }
+                    metaPatch.departmentId = resolvedDept.value;
+                }
+
+                if (Object.keys(metaPatch).length === 0) {
                     return res.status(400).json({
-                        error: "Provide a new title or subject to propose a course update"
+                        error: "Provide a new title, disciplineId, or departmentId to propose a course update"
                     });
                 }
 
-                proposedCourseMeta = {
-                    ...(nextTitle ? { title: nextTitle } : {}),
-                    ...(nextSubject ? { subject: nextSubject } : {})
-                };
+                proposedCourseMeta = metaPatch;
             }
 
             course.proposals.push({
@@ -187,7 +264,20 @@ export function createProposalRouter({ emitCourseUpdated } = {}) {
             const savedProposal = course.proposals[course.proposals.length - 1];
             evaluateProposalMajority(course, savedProposal);
             await course.save();
-            broadcastCourseUpdate(course, userId, "proposal_created");
+            await populateCourseTaxonomies(course);
+
+            const joinApprovedOnCreate =
+                savedProposal.type === "join_course" &&
+                savedProposal.status === "approved" &&
+                Boolean(savedProposal.targetUserId);
+
+            if (joinApprovedOnCreate && typeof syncUserCourseRooms === "function") {
+                await syncUserCourseRooms(savedProposal.targetUserId);
+            }
+
+            broadcastCourseUpdate(course, userId, "proposal_created", {
+                targetUserId: joinApprovedOnCreate ? savedProposal.targetUserId : ""
+            });
 
             const serialized = serializeCourse(course);
             return res.status(201).json({
@@ -258,7 +348,20 @@ export function createProposalRouter({ emitCourseUpdated } = {}) {
 
             evaluateProposalMajority(course, proposal);
             await course.save();
-            broadcastCourseUpdate(course, userId, "proposal_voted");
+            await populateCourseTaxonomies(course);
+
+            const joinApprovedNow =
+                proposal.type === "join_course" &&
+                proposal.status === "approved" &&
+                Boolean(proposal.targetUserId);
+
+            if (joinApprovedNow && typeof syncUserCourseRooms === "function") {
+                await syncUserCourseRooms(proposal.targetUserId);
+            }
+
+            broadcastCourseUpdate(course, userId, "proposal_voted", {
+                targetUserId: joinApprovedNow ? proposal.targetUserId : ""
+            });
 
             const serialized = serializeCourse(course);
             return res.json({
@@ -324,6 +427,7 @@ export function createProposalRouter({ emitCourseUpdated } = {}) {
 
             proposal.deleteOne();
             await course.save();
+            await populateCourseTaxonomies(course);
             broadcastCourseUpdate(course, userId, "proposal_cancelled");
 
             return res.json({

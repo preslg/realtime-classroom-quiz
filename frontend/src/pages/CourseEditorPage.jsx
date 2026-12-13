@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Alert, Button, Form, Input, Modal, Spin, message } from "antd";
+import { Alert, Button, Form, Input, Modal, Select, Spin, message } from "antd";
 import { ArrowLeftOutlined } from "@ant-design/icons";
 import { useLanguage } from "../App";
 import { useUserProfile } from "../context/UserProfileContext";
@@ -24,6 +24,16 @@ async function parseJsonSafe(res) {
             `Server returned non-JSON (${res.status}). Check that the API route exists on ${API_BASE}.`
         );
     }
+}
+
+function getTaxonomyId(ref) {
+    if (!ref) return undefined;
+    if (typeof ref === "object") {
+        const idStr = ref._id != null ? String(ref._id).trim() : "";
+        return idStr || undefined;
+    }
+    const str = String(ref).trim();
+    return str || undefined;
 }
 
 function createEmptyQuestionFormValues() {
@@ -75,6 +85,8 @@ export default function CourseEditorPage() {
     const { userId, displayName, loading: profileLoading } = useUserProfile();
 
     const [course, setCourse] = useState(null);
+    const [disciplines, setDisciplines] = useState([]);
+    const [departments, setDepartments] = useState([]);
     const [permissions, setPermissions] = useState({
         isMember: false,
         canContribute: false
@@ -87,6 +99,8 @@ export default function CourseEditorPage() {
     const [isEditCourseModalOpen, setIsEditCourseModalOpen] = useState(false);
     const [savingCourseInfo, setSavingCourseInfo] = useState(false);
     const [courseInfoForm] = Form.useForm();
+    const watchedDepartmentId = Form.useWatch("departmentId", courseInfoForm);
+    const watchedDisciplineId = Form.useWatch("disciplineId", courseInfoForm);
 
     const [isTopicModalOpen, setIsTopicModalOpen] = useState(false);
     const [editingTopic, setEditingTopic] = useState(null);
@@ -134,6 +148,20 @@ export default function CourseEditorPage() {
     useEffect(() => {
         deleteProposalTargetRef.current = deleteProposalTarget;
     }, [deleteProposalTarget]);
+
+    const fetchTaxonomies = useCallback(async (signal) => {
+        try {
+            const res = await fetch(`${API_BASE}/api/course-taxonomies`, { signal });
+            if (!res.ok) return;
+            const data = await parseJsonSafe(res);
+            if (!signal?.aborted) {
+                setDisciplines(Array.isArray(data.disciplines) ? data.disciplines : []);
+                setDepartments(Array.isArray(data.departments) ? data.departments : []);
+            }
+        } catch (err) {
+            if (err?.name === "AbortError") return;
+        }
+    }, []);
 
     const resolveContributorNames = useCallback(async (courseData, signal) => {
         if (!courseData) return;
@@ -239,9 +267,49 @@ export default function CourseEditorPage() {
     useEffect(() => {
         if (profileLoading) return;
         const controller = new AbortController();
+        fetchTaxonomies(controller.signal);
         fetchCourseDetails(controller.signal);
         return () => controller.abort();
-    }, [profileLoading, fetchCourseDetails]);
+    }, [profileLoading, fetchTaxonomies, fetchCourseDetails]);
+
+    const disciplineById = useMemo(() => {
+        const map = new Map();
+        for (const d of disciplines) {
+            if (d?._id) map.set(String(d._id), d);
+        }
+        return map;
+    }, [disciplines]);
+
+    const departmentById = useMemo(() => {
+        const map = new Map();
+        for (const d of departments) {
+            if (d?._id) map.set(String(d._id), d);
+        }
+        return map;
+    }, [departments]);
+
+    const departmentOptions = useMemo(
+        () =>
+            departments.map((dept) => ({
+                value: String(dept._id),
+                label: dept.name
+            })),
+        [departments]
+    );
+
+    const disciplineOptions = useMemo(() => {
+        const filtered = watchedDepartmentId
+            ? disciplines.filter(
+                (disc) =>
+                    !disc.departmentId ||
+                    String(disc.departmentId) === String(watchedDepartmentId)
+            )
+            : disciplines;
+        return filtered.map((disc) => ({
+            value: String(disc._id),
+            label: disc.name
+        }));
+    }, [disciplines, watchedDepartmentId]);
 
     useEffect(() => {
         if (!courseId) return;
@@ -445,9 +513,27 @@ export default function CourseEditorPage() {
         courseInfoForm.resetFields();
         courseInfoForm.setFieldsValue({
             title: course?.title || "",
-            subject: course?.subject || ""
+            departmentId: getTaxonomyId(course?.departmentId),
+            disciplineId: getTaxonomyId(course?.disciplineId)
         });
         setIsEditCourseModalOpen(true);
+    };
+
+    const handleEditDepartmentChange = (nextDeptId) => {
+        if (nextDeptId && watchedDisciplineId) {
+            const disc = disciplineById.get(String(watchedDisciplineId));
+            if (disc?.departmentId && String(disc.departmentId) !== String(nextDeptId)) {
+                courseInfoForm.setFieldValue("disciplineId", undefined);
+            }
+        }
+    };
+
+    const handleEditDisciplineChange = (nextDiscId) => {
+        if (!nextDiscId) return;
+        const disc = disciplineById.get(String(nextDiscId));
+        if (disc?.departmentId && !watchedDepartmentId) {
+            courseInfoForm.setFieldValue("departmentId", String(disc.departmentId));
+        }
     };
 
     const handleSaveCourseInfo = async () => {
@@ -457,7 +543,8 @@ export default function CourseEditorPage() {
 
             setSavingCourseInfo(true);
             const title = values.title.trim();
-            const subject = values.subject.trim();
+            const departmentId = values.departmentId || null;
+            const disciplineId = values.disciplineId || null;
 
             if (memberCount <= 1) {
                 const res = await fetch(
@@ -465,7 +552,12 @@ export default function CourseEditorPage() {
                     {
                         method: "PATCH",
                         headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ userId, title, subject })
+                        body: JSON.stringify({
+                            userId,
+                            title,
+                            departmentId,
+                            disciplineId
+                        })
                     }
                 );
                 const data = await parseJsonSafe(res);
@@ -482,7 +574,8 @@ export default function CourseEditorPage() {
                             userId,
                             type: "edit_course",
                             title,
-                            subject
+                            departmentId,
+                            disciplineId
                         })
                     }
                 );
@@ -939,6 +1032,8 @@ export default function CourseEditorPage() {
                     getUserLabel={getUserLabel}
                     onCancelProposal={handleCancelOwnProposal}
                     onVoteProposal={handleVoteProposal}
+                    departmentById={departmentById}
+                    disciplineById={disciplineById}
                 />
             )}
 
@@ -1016,8 +1111,8 @@ export default function CourseEditorPage() {
                             style={{ marginBottom: 14 }}
                             message={
                                 isBg
-                                    ? "Курсът има няколко съсобственици. Промяната на заглавието или предмета изисква одобрение с мнозинство."
-                                    : "This course has multiple co-owners. Renaming or changing the subject requires a majority vote."
+                                    ? "Курсът има няколко съсобственици. Промяната на заглавието, департамента или дисциплината изисква одобрение с мнозинство."
+                                    : "This course has multiple co-owners. Changing the title, department, or discipline requires a majority vote."
                             }
                         />
                     )}
@@ -1044,22 +1139,45 @@ export default function CourseEditorPage() {
                     </Form.Item>
 
                     <Form.Item
-                        name="subject"
-                        label={isBg ? "Предмет / Категория" : "Subject"}
-                        rules={[
-                            {
-                                required: true,
-                                message: isBg
-                                    ? "Въведете предмет"
-                                    : "Please enter a subject"
-                            }
-                        ]}
+                        name="departmentId"
+                        label={isBg ? "Департамент" : "Department"}
                     >
-                        <Input
+                        <Select
+                            allowClear
+                            showSearch
                             placeholder={
                                 isBg
-                                    ? "напр. Информатика"
-                                    : "e.g., Computer Science"
+                                    ? "Изберете департамент (по избор)"
+                                    : "Select a department (optional)"
+                            }
+                            options={departmentOptions}
+                            onChange={handleEditDepartmentChange}
+                            filterOption={(input, option) =>
+                                (option?.label || "")
+                                    .toLowerCase()
+                                    .includes(input.toLowerCase())
+                            }
+                        />
+                    </Form.Item>
+
+                    <Form.Item
+                        name="disciplineId"
+                        label={isBg ? "Дисциплина" : "Discipline"}
+                    >
+                        <Select
+                            allowClear
+                            showSearch
+                            placeholder={
+                                isBg
+                                    ? "Изберете дисциплина (по избор)"
+                                    : "Select a discipline (optional)"
+                            }
+                            options={disciplineOptions}
+                            onChange={handleEditDisciplineChange}
+                            filterOption={(input, option) =>
+                                (option?.label || "")
+                                    .toLowerCase()
+                                    .includes(input.toLowerCase())
                             }
                         />
                     </Form.Item>

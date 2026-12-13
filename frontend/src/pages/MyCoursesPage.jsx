@@ -11,6 +11,7 @@ import {
     Input,
     List,
     Modal,
+    Select,
     Space,
     Spin,
     Tag,
@@ -107,6 +108,18 @@ function extractInviteCode(rawInput) {
     return trimmed.toUpperCase();
 }
 
+function getTaxonomyName(ref) {
+    if (!ref) return "";
+    if (typeof ref === "object") return String(ref.name || "").trim();
+    return "";
+}
+
+function getTaxonomyId(ref) {
+    if (!ref) return "";
+    if (typeof ref === "object") return ref._id ? String(ref._id).trim() : "";
+    return String(ref).trim();
+}
+
 /**
  * Displays the current user's collaborative courses (keyed by `_id`), live open
  * proposal counts, invite link copying, course creation, and invite-code joining.
@@ -126,6 +139,8 @@ export default function MyCoursesPage() {
     const { setSelections } = useQuizSelections();
 
     const [courses, setCourses] = useState([]);
+    const [disciplines, setDisciplines] = useState([]);
+    const [departments, setDepartments] = useState([]);
     const [loadingCourses, setLoadingCourses] = useState(true);
     const [hasFetchError, setHasFetchError] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
@@ -140,6 +155,22 @@ export default function MyCoursesPage() {
     const [creatingCourse, setCreatingCourse] = useState(false);
 
     const [form] = Form.useForm();
+    const watchedDepartmentId = Form.useWatch("departmentId", form);
+    const watchedDisciplineId = Form.useWatch("disciplineId", form);
+
+    const loadTaxonomies = useCallback(async (signal) => {
+        try {
+            const res = await fetch(`${API_BASE}/api/course-taxonomies`, { signal });
+            if (!res.ok) return;
+            const data = await res.json();
+            if (!signal?.aborted) {
+                setDisciplines(Array.isArray(data.disciplines) ? data.disciplines : []);
+                setDepartments(Array.isArray(data.departments) ? data.departments : []);
+            }
+        } catch (err) {
+            if (err?.name === "AbortError") return;
+        }
+    }, []);
 
     const loadUserCourses = useCallback(
         async (signal) => {
@@ -184,9 +215,49 @@ export default function MyCoursesPage() {
     useEffect(() => {
         if (profileLoading) return;
         const controller = new AbortController();
+        loadTaxonomies(controller.signal);
         loadUserCourses(controller.signal);
         return () => controller.abort();
-    }, [profileLoading, loadUserCourses]);
+    }, [profileLoading, loadTaxonomies, loadUserCourses]);
+
+    const disciplineById = useMemo(() => {
+        const map = new Map();
+        for (const d of disciplines) {
+            if (d?._id) map.set(String(d._id), d);
+        }
+        return map;
+    }, [disciplines]);
+
+    const departmentById = useMemo(() => {
+        const map = new Map();
+        for (const d of departments) {
+            if (d?._id) map.set(String(d._id), d);
+        }
+        return map;
+    }, [departments]);
+
+    const departmentOptions = useMemo(
+        () =>
+            departments.map((dept) => ({
+                value: String(dept._id),
+                label: dept.name
+            })),
+        [departments]
+    );
+
+    const disciplineOptions = useMemo(() => {
+        const filtered = watchedDepartmentId
+            ? disciplines.filter(
+                (disc) =>
+                    !disc.departmentId ||
+                    String(disc.departmentId) === String(watchedDepartmentId)
+            )
+            : disciplines;
+        return filtered.map((disc) => ({
+            value: String(disc._id),
+            label: disc.name
+        }));
+    }, [disciplines, watchedDepartmentId]);
 
     const subscribedCourseIdsKey = useMemo(
         () =>
@@ -264,13 +335,26 @@ export default function MyCoursesPage() {
     const filteredCourses = useMemo(() => {
         const q = searchQuery.trim().toLowerCase();
         if (!q) return courses;
-        return courses.filter(
-            (c) =>
+        return courses.filter((c) => {
+            const discId = getTaxonomyId(c.disciplineId);
+            const deptId = getTaxonomyId(c.departmentId);
+            const discName =
+                getTaxonomyName(c.disciplineId) ||
+                disciplineById.get(discId)?.name ||
+                "";
+            const deptName =
+                getTaxonomyName(c.departmentId) ||
+                departmentById.get(deptId)?.name ||
+                "";
+
+            return (
                 c.title?.toLowerCase().includes(q) ||
-                c.subject?.toLowerCase().includes(q) ||
+                discName.toLowerCase().includes(q) ||
+                deptName.toLowerCase().includes(q) ||
                 c._id?.toLowerCase().includes(q)
-        );
-    }, [courses, searchQuery]);
+            );
+        });
+    }, [courses, searchQuery, disciplineById, departmentById]);
 
     const handleCopyInviteLink = async (course) => {
         const courseId = course?._id;
@@ -359,8 +443,29 @@ export default function MyCoursesPage() {
 
     const openCreateModal = () => {
         form.resetFields();
-        form.setFieldsValue({ title: "", subject: "" });
+        form.setFieldsValue({
+            title: "",
+            disciplineId: undefined,
+            departmentId: undefined
+        });
         setIsCreateModalOpen(true);
+    };
+
+    const handleCreateDepartmentChange = (nextDeptId) => {
+        if (nextDeptId && watchedDisciplineId) {
+            const disc = disciplineById.get(String(watchedDisciplineId));
+            if (disc?.departmentId && String(disc.departmentId) !== String(nextDeptId)) {
+                form.setFieldValue("disciplineId", undefined);
+            }
+        }
+    };
+
+    const handleCreateDisciplineChange = (nextDiscId) => {
+        if (!nextDiscId) return;
+        const disc = disciplineById.get(String(nextDiscId));
+        if (disc?.departmentId && !watchedDepartmentId) {
+            form.setFieldValue("departmentId", String(disc.departmentId));
+        }
     };
 
     const handleCreateCourse = async () => {
@@ -368,16 +473,23 @@ export default function MyCoursesPage() {
             const values = await form.validateFields();
             if (!userId) return;
 
+            const payload = {
+                userId,
+                title: values.title.trim(),
+                topics: []
+            };
+            if (values.disciplineId) {
+                payload.disciplineId = values.disciplineId;
+            }
+            if (values.departmentId) {
+                payload.departmentId = values.departmentId;
+            }
+
             setCreatingCourse(true);
             const res = await fetch(`${API_BASE}/api/courses`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    userId,
-                    title: values.title.trim(),
-                    subject: values.subject.trim(),
-                    topics: []
-                })
+                body: JSON.stringify(payload)
             });
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || "Failed to create course");
@@ -550,8 +662,8 @@ export default function MyCoursesPage() {
                             }
                             placeholder={
                                 isBg
-                                    ? "Търси по заглавие или предмет..."
-                                    : "Filter by title or subject..."
+                                    ? "Търси по заглавие, департамент или дисциплина..."
+                                    : "Filter by title, discipline, or department..."
                             }
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
@@ -641,6 +753,17 @@ export default function MyCoursesPage() {
                                     ? course.openProposalCount
                                     : 0;
 
+                            const discId = getTaxonomyId(course.disciplineId);
+                            const deptId = getTaxonomyId(course.departmentId);
+                            const discName =
+                                getTaxonomyName(course.disciplineId) ||
+                                disciplineById.get(discId)?.name ||
+                                "";
+                            const deptName =
+                                getTaxonomyName(course.departmentId) ||
+                                departmentById.get(deptId)?.name ||
+                                "";
+
                             return (
                                 <List.Item
                                     key={courseId}
@@ -682,12 +805,22 @@ export default function MyCoursesPage() {
                                                 >
                                                     {course.title}
                                                 </Text>
-                                                <Tag
-                                                    color="geekblue"
-                                                    style={{ margin: 0 }}
-                                                >
-                                                    {course.subject}
-                                                </Tag>
+                                                {discName && (
+                                                    <Tag
+                                                        color="geekblue"
+                                                        style={{ margin: 0 }}
+                                                    >
+                                                        {discName}
+                                                    </Tag>
+                                                )}
+                                                {deptName && (
+                                                    <Tag
+                                                        color="cyan"
+                                                        style={{ margin: 0 }}
+                                                    >
+                                                        {deptName}
+                                                    </Tag>
+                                                )}
                                             </Space>
 
                                             <div style={{ marginBottom: 10 }}>
@@ -876,24 +1009,45 @@ export default function MyCoursesPage() {
                     </Form.Item>
 
                     <Form.Item
-                        name="subject"
-                        label={
-                            isBg ? "Предмет / Категория" : "Subject"
-                        }
-                        rules={[
-                            {
-                                required: true,
-                                message: isBg
-                                    ? "Въведете предмет"
-                                    : "Please enter a subject"
-                            }
-                        ]}
+                        name="departmentId"
+                        label={isBg ? "Департамент" : "Department"}
                     >
-                        <Input
+                        <Select
+                            allowClear
+                            showSearch
                             placeholder={
                                 isBg
-                                    ? "напр. Информатика"
-                                    : "e.g., Computer Science"
+                                    ? "Изберете департамент (по избор)"
+                                    : "Select a department (optional)"
+                            }
+                            options={departmentOptions}
+                            onChange={handleCreateDepartmentChange}
+                            filterOption={(input, option) =>
+                                (option?.label || "")
+                                    .toLowerCase()
+                                    .includes(input.toLowerCase())
+                            }
+                        />
+                    </Form.Item>
+
+                    <Form.Item
+                        name="disciplineId"
+                        label={isBg ? "Дисциплина" : "Discipline"}
+                    >
+                        <Select
+                            allowClear
+                            showSearch
+                            placeholder={
+                                isBg
+                                    ? "Изберете дисциплина (по избор)"
+                                    : "Select a discipline (optional)"
+                            }
+                            options={disciplineOptions}
+                            onChange={handleCreateDisciplineChange}
+                            filterOption={(input, option) =>
+                                (option?.label || "")
+                                    .toLowerCase()
+                                    .includes(input.toLowerCase())
                             }
                         />
                     </Form.Item>

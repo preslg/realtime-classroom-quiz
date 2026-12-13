@@ -18,6 +18,21 @@ import ProposalDiffView from "./ProposalDiffView";
 
 const { Text } = Typography;
 
+function resolveTaxonomyLabel(ref, lookupMap) {
+    if (!ref) return "";
+    if (typeof ref === "object") {
+        if (ref.name) return String(ref.name).trim();
+        if (ref._id) {
+            const idStr = String(ref._id).trim();
+            return lookupMap?.get(idStr)?.name || idStr;
+        }
+        return "";
+    }
+    const idStr = String(ref).trim();
+    if (!idStr) return "";
+    return lookupMap?.get(idStr)?.name || idStr;
+}
+
 /**
  * Renders open governance proposals (user's own proposals and incoming co-owner proposals)
  * using MongoDB `_id` values (`proposal._id`, `topic._id`).
@@ -33,6 +48,8 @@ const { Text } = Typography;
  * @param {Function} props.getUserLabel - Resolves a user's `_id` to a display name.
  * @param {Function} props.onCancelProposal - Called with `proposal._id`.
  * @param {Function} props.onVoteProposal - Called with `(proposal._id, "yes" | "no")`.
+ * @param {Map} [props.departmentById] - Optional map of department `_id` -> doc.
+ * @param {Map} [props.disciplineById] - Optional map of discipline `_id` -> doc.
  * @returns {JSX.Element}
  */
 export default function ProposalsSection({
@@ -45,7 +62,9 @@ export default function ProposalsSection({
     cancellingProposalId = null,
     getUserLabel,
     onCancelProposal,
-    onVoteProposal
+    onVoteProposal,
+    departmentById,
+    disciplineById
 }) {
     const totalOpenCount = incomingOpenProposals.length + myOpenProposals.length;
 
@@ -121,7 +140,19 @@ export default function ProposalsSection({
                     </div>
                 );
 
-            case "edit_course":
+            case "edit_course": {
+                const meta = proposal.proposedCourseMeta || {};
+                const hasDepartment = Object.prototype.hasOwnProperty.call(meta, "departmentId");
+                const hasDiscipline = Object.prototype.hasOwnProperty.call(meta, "disciplineId");
+                const departmentLabel = hasDepartment
+                    ? resolveTaxonomyLabel(meta.departmentId, departmentById) ||
+                      (isBg ? "(без департамент)" : "(none)")
+                    : "";
+                const disciplineLabel = hasDiscipline
+                    ? resolveTaxonomyLabel(meta.disciplineId, disciplineById) ||
+                      (isBg ? "(без дисциплина)" : "(none)")
+                    : "";
+
                 return (
                     <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
                         <Tag color="blue">
@@ -134,25 +165,34 @@ export default function ProposalsSection({
                                 : "proposes updating course info:"}
                         </Text>
                         <div style={{ marginTop: 4 }}>
-                            {proposal.proposedCourseMeta?.title && (
+                            {meta.title && (
                                 <div>
                                     <Text strong>
                                         {isBg ? "Заглавие:" : "Title:"}{" "}
                                     </Text>
-                                    <Text>{proposal.proposedCourseMeta.title}</Text>
+                                    <Text>{meta.title}</Text>
                                 </div>
                             )}
-                            {proposal.proposedCourseMeta?.subject && (
+                            {hasDepartment && (
                                 <div>
                                     <Text strong>
-                                        {isBg ? "Предмет:" : "Subject:"}{" "}
+                                        {isBg ? "Департамент:" : "Department:"}{" "}
                                     </Text>
-                                    <Text>{proposal.proposedCourseMeta.subject}</Text>
+                                    <Text>{departmentLabel}</Text>
+                                </div>
+                            )}
+                            {hasDiscipline && (
+                                <div>
+                                    <Text strong>
+                                        {isBg ? "Дисциплина:" : "Discipline:"}{" "}
+                                    </Text>
+                                    <Text>{disciplineLabel}</Text>
                                 </div>
                             )}
                         </div>
                     </div>
                 );
+            }
 
             default:
                 return null;

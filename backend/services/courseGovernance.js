@@ -1,6 +1,17 @@
 import mongoose from "mongoose";
 import { UserProfile } from "../data/models/UserProfile.js";
 
+function normalizeNullableObjectId(value) {
+    if (value === undefined || value === null || value === "") {
+        return null;
+    }
+    const str = String(value).trim();
+    if (!str || !mongoose.Types.ObjectId.isValid(str)) {
+        return null;
+    }
+    return new mongoose.Types.ObjectId(str);
+}
+
 /**
  * Checks whether `userId` is currently a member of `courseDoc`.
  *
@@ -109,8 +120,11 @@ export function applyApprovedProposal(courseDoc, proposal) {
         if (typeof meta.title === "string" && meta.title.trim()) {
             courseDoc.title = meta.title.trim();
         }
-        if (typeof meta.subject === "string" && meta.subject.trim()) {
-            courseDoc.subject = meta.subject.trim();
+        if (Object.prototype.hasOwnProperty.call(meta, "disciplineId")) {
+            courseDoc.disciplineId = normalizeNullableObjectId(meta.disciplineId);
+        }
+        if (Object.prototype.hasOwnProperty.call(meta, "departmentId")) {
+            courseDoc.departmentId = normalizeNullableObjectId(meta.departmentId);
         }
         return true;
     }

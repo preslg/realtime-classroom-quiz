@@ -27,6 +27,11 @@ function normalizeInviteCode(rawCode) {
     return typeof rawCode === "string" ? rawCode.trim().toUpperCase() : "";
 }
 
+function getTargetCourseId(course) {
+    const raw = course?._id ?? course?.id ?? course?.slug ?? "";
+    return String(raw).trim();
+}
+
 export default function JoinCoursePage() {
     const { inviteCode: rawInviteCode } = useParams();
     const navigate = useNavigate();
@@ -104,12 +109,12 @@ export default function JoinCoursePage() {
                             : "Joined course as a co-owner!"
                 );
 
-                const targetSlug = course?.slug || course?.id;
-                if (targetSlug) {
+                const targetCourseId = getTargetCourseId(course);
+                if (targetCourseId) {
                     setTimeout(() => {
                         if (!signal?.aborted) {
                             navigate(
-                                `/profile/courses/${encodeURIComponent(targetSlug)}`,
+                                `/profile/courses/${encodeURIComponent(targetCourseId)}`,
                                 { replace: true }
                             );
                         }
@@ -146,7 +151,7 @@ export default function JoinCoursePage() {
         redeemInvite();
     };
 
-    const targetSlug = joinedCourse?.slug || joinedCourse?.id;
+    const targetCourseId = getTargetCourseId(joinedCourse);
 
     return (
         <div
@@ -206,12 +211,12 @@ export default function JoinCoursePage() {
                                     : "Redirecting to course editor..."
                         }
                         extra={
-                            targetSlug ? (
+                            targetCourseId ? (
                                 <Button
                                     type="primary"
                                     onClick={() =>
                                         navigate(
-                                            `/profile/courses/${encodeURIComponent(targetSlug)}`,
+                                            `/profile/courses/${encodeURIComponent(targetCourseId)}`,
                                             { replace: true }
                                         )
                                     }

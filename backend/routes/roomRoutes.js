@@ -18,7 +18,8 @@ export function buildRoomSummary(room, getStudentCount) {
     return {
         roomId: room.roomId,
         title: room.title,
-        subject: room.subject,
+        disciplineId: room.disciplineId ?? null,
+        departmentId: room.departmentId ?? null,
         totalQuestions: room.totalQuestions,
         currentQuestionIndex: room.currentQuestionIndex,
         isRevealed: room.isRevealed,

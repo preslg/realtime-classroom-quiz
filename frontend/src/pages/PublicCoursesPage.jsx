@@ -61,6 +61,18 @@ function extractInviteCode(rawInput) {
     return trimmed.toUpperCase();
 }
 
+function getTaxonomyId(ref) {
+    if (!ref) return "";
+    if (typeof ref === "object") return ref._id ? String(ref._id).trim() : "";
+    return String(ref).trim();
+}
+
+function getTaxonomyName(ref) {
+    if (!ref) return "";
+    if (typeof ref === "object") return String(ref.name || "").trim();
+    return "";
+}
+
 /**
  * Displays public collaborative courses using MongoDB `_id` identifiers, allowing
  * users to browse, join via invite code, or submit a `join_course` proposal.
@@ -75,11 +87,14 @@ export default function PublicCoursesPage() {
     const { userId, loading: profileLoading } = useUserProfile();
 
     const [courses, setCourses] = useState([]);
+    const [disciplines, setDisciplines] = useState([]);
+    const [departments, setDepartments] = useState([]);
     const [loadingCourses, setLoadingCourses] = useState(true);
     const [fetchError, setFetchError] = useState(null);
 
     const [searchQuery, setSearchQuery] = useState("");
-    const [selectedSubject, setSelectedSubject] = useState(undefined);
+    const [selectedDepartmentId, setSelectedDepartmentId] = useState(undefined);
+    const [selectedDisciplineId, setSelectedDisciplineId] = useState(undefined);
 
     const [joinRequestCourse, setJoinRequestCourse] = useState(null);
     const [joinReason, setJoinReason] = useState("");
@@ -88,6 +103,20 @@ export default function PublicCoursesPage() {
     const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
     const [inviteInput, setInviteInput] = useState("");
     const [joiningWithCode, setJoiningWithCode] = useState(false);
+
+    const fetchTaxonomies = useCallback(async (signal) => {
+        try {
+            const res = await fetch(`${API_BASE}/api/course-taxonomies`, { signal });
+            if (!res.ok) return;
+            const data = await res.json();
+            if (!signal?.aborted) {
+                setDisciplines(Array.isArray(data.disciplines) ? data.disciplines : []);
+                setDepartments(Array.isArray(data.departments) ? data.departments : []);
+            }
+        } catch (err) {
+            if (err?.name === "AbortError") return;
+        }
+    }, []);
 
     const fetchPublicCourses = useCallback(
         async (signal) => {
@@ -133,9 +162,26 @@ export default function PublicCoursesPage() {
     useEffect(() => {
         if (profileLoading) return;
         const controller = new AbortController();
+        fetchTaxonomies(controller.signal);
         fetchPublicCourses(controller.signal);
         return () => controller.abort();
-    }, [profileLoading, fetchPublicCourses]);
+    }, [profileLoading, fetchTaxonomies, fetchPublicCourses]);
+
+    const disciplineById = useMemo(() => {
+        const map = new Map();
+        for (const d of disciplines) {
+            if (d?._id) map.set(String(d._id), d);
+        }
+        return map;
+    }, [disciplines]);
+
+    const departmentById = useMemo(() => {
+        const map = new Map();
+        for (const d of departments) {
+            if (d?._id) map.set(String(d._id), d);
+        }
+        return map;
+    }, [departments]);
 
     const subscribedIdsKey = useMemo(
         () =>
@@ -195,7 +241,14 @@ export default function PublicCoursesPage() {
                     return {
                         ...existing,
                         title: incoming.title ?? existing.title,
-                        subject: incoming.subject ?? existing.subject,
+                        disciplineId:
+                            incoming.disciplineId !== undefined
+                                ? incoming.disciplineId
+                                : existing.disciplineId,
+                        departmentId:
+                            incoming.departmentId !== undefined
+                                ? incoming.departmentId
+                                : existing.departmentId,
                         topics: Array.isArray(incoming.topics)
                             ? incoming.topics
                             : existing.topics,
@@ -224,40 +277,85 @@ export default function PublicCoursesPage() {
         };
     }, [subscribedIdsKey, userId]);
 
-    const subjectOptions = useMemo(() => {
-        const unique = new Set();
-        for (const c of courses) {
-            if (c?.subject && typeof c.subject === "string") {
-                unique.add(c.subject.trim());
+    const departmentOptions = useMemo(() => {
+        return departments
+            .map((dept) => ({
+                label: dept.name,
+                value: String(dept._id)
+            }))
+            .sort((a, b) => a.label.localeCompare(b.label));
+    }, [departments]);
+
+    const disciplineOptions = useMemo(() => {
+        const filtered = selectedDepartmentId
+            ? disciplines.filter(
+                (disc) =>
+                    !disc.departmentId ||
+                    String(disc.departmentId) === String(selectedDepartmentId)
+            )
+            : disciplines;
+        return filtered
+            .map((disc) => ({
+                label: disc.name,
+                value: String(disc._id)
+            }))
+            .sort((a, b) => a.label.localeCompare(b.label));
+    }, [disciplines, selectedDepartmentId]);
+
+    const handleDepartmentFilterChange = (val) => {
+        const nextDeptId = val || undefined;
+        setSelectedDepartmentId(nextDeptId);
+
+        if (nextDeptId && selectedDisciplineId) {
+            const disc = disciplineById.get(String(selectedDisciplineId));
+            if (disc?.departmentId && String(disc.departmentId) !== String(nextDeptId)) {
+                setSelectedDisciplineId(undefined);
             }
         }
-        return Array.from(unique)
-            .sort((a, b) => a.localeCompare(b))
-            .map((subj) => ({ label: subj, value: subj }));
-    }, [courses]);
+    };
 
     const filteredCourses = useMemo(() => {
         const q = searchQuery.trim().toLowerCase();
         return courses.filter((c) => {
-            if (
-                selectedSubject &&
-                String(c.subject || "").toLowerCase() !==
-                selectedSubject.toLowerCase()
-            ) {
+            const deptId = getTaxonomyId(c.departmentId);
+            const discId = getTaxonomyId(c.disciplineId);
+
+            if (selectedDepartmentId && deptId !== String(selectedDepartmentId)) {
+                return false;
+            }
+
+            if (selectedDisciplineId && discId !== String(selectedDisciplineId)) {
                 return false;
             }
 
             if (!q) return true;
 
+            const deptName =
+                getTaxonomyName(c.departmentId) ||
+                departmentById.get(deptId)?.name ||
+                "";
+            const discName =
+                getTaxonomyName(c.disciplineId) ||
+                disciplineById.get(discId)?.name ||
+                "";
+
             const titleMatch = c.title?.toLowerCase().includes(q);
-            const subjectMatch = c.subject?.toLowerCase().includes(q);
+            const deptMatch = deptName.toLowerCase().includes(q);
+            const discMatch = discName.toLowerCase().includes(q);
             const topicMatch = Array.isArray(c.topics)
                 ? c.topics.some((t) => t?.title?.toLowerCase().includes(q))
                 : false;
 
-            return Boolean(titleMatch || subjectMatch || topicMatch);
+            return Boolean(titleMatch || deptMatch || discMatch || topicMatch);
         });
-    }, [courses, searchQuery, selectedSubject]);
+    }, [
+        courses,
+        searchQuery,
+        selectedDepartmentId,
+        selectedDisciplineId,
+        departmentById,
+        disciplineById
+    ]);
 
     const handleSubmitJoinProposal = async () => {
         if (!joinRequestCourse || !userId) return;
@@ -474,8 +572,8 @@ export default function PublicCoursesPage() {
                         prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />}
                         placeholder={
                             isBg
-                                ? "Търси по заглавие, предмет или тема..."
-                                : "Search by course title, subject, or topic..."
+                                ? "Търси по заглавие, департамент или дисциплина..."
+                                : "Search by course title, department, or discipline..."
                         }
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
@@ -484,12 +582,35 @@ export default function PublicCoursesPage() {
 
                     <Select
                         allowClear
+                        showSearch
                         placeholder={
-                            isBg ? "Всички предмети" : "Filter by subject"
+                            isBg ? "Всички департаменти" : "Filter by department"
                         }
-                        options={subjectOptions}
-                        value={selectedSubject}
-                        onChange={(val) => setSelectedSubject(val)}
+                        options={departmentOptions}
+                        value={selectedDepartmentId}
+                        onChange={handleDepartmentFilterChange}
+                        filterOption={(input, option) =>
+                            (option?.label || "")
+                                .toLowerCase()
+                                .includes(input.toLowerCase())
+                        }
+                        style={{ minWidth: 200 }}
+                    />
+
+                    <Select
+                        allowClear
+                        showSearch
+                        placeholder={
+                            isBg ? "Всички дисциплини" : "Filter by discipline"
+                        }
+                        options={disciplineOptions}
+                        value={selectedDisciplineId}
+                        onChange={(val) => setSelectedDisciplineId(val || undefined)}
+                        filterOption={(input, option) =>
+                            (option?.label || "")
+                                .toLowerCase()
+                                .includes(input.toLowerCase())
+                        }
                         style={{ minWidth: 200 }}
                     />
                 </Space>
@@ -540,6 +661,17 @@ export default function PublicCoursesPage() {
                                     ? course.members.length
                                     : 1;
 
+                        const deptId = getTaxonomyId(course.departmentId);
+                        const discId = getTaxonomyId(course.disciplineId);
+                        const deptName =
+                            getTaxonomyName(course.departmentId) ||
+                            departmentById.get(deptId)?.name ||
+                            "";
+                        const discName =
+                            getTaxonomyName(course.disciplineId) ||
+                            disciplineById.get(discId)?.name ||
+                            "";
+
                         const isMember = Boolean(course.isMember);
                         const hasPendingRequest = Boolean(
                             course.hasPendingJoinRequest
@@ -579,15 +711,41 @@ export default function PublicCoursesPage() {
                                             >
                                                 {course.title}
                                             </Title>
-                                            <Tag color="geekblue">
-                                                {course.subject}
-                                            </Tag>
                                         </div>
+
+                                        {(deptName || discName) && (
+                                            <Space
+                                                size={[6, 6]}
+                                                wrap
+                                                style={{ marginBottom: 10 }}
+                                            >
+                                                {deptName && (
+                                                    <Tag
+                                                        color="cyan"
+                                                        style={{ margin: 0 }}
+                                                    >
+                                                        {isBg
+                                                            ? `Департамент: ${deptName}`
+                                                            : `Department: ${deptName}`}
+                                                    </Tag>
+                                                )}
+                                                {discName && (
+                                                    <Tag
+                                                        color="geekblue"
+                                                        style={{ margin: 0 }}
+                                                    >
+                                                        {isBg
+                                                            ? `Дисциплина: ${discName}`
+                                                            : `Discipline: ${discName}`}
+                                                    </Tag>
+                                                )}
+                                            </Space>
+                                        )}
 
                                         <Space
                                             size={[8, 6]}
                                             wrap
-                                            style={{ marginBottom: 12 }}
+                                            style={{ marginBottom: 14 }}
                                         >
                                             <Tag
                                                 icon={<TeamOutlined />}
@@ -625,34 +783,6 @@ export default function PublicCoursesPage() {
                                                         : "questions"}
                                             </Text>
                                         </Space>
-
-                                        {topics.length > 0 && (
-                                            <div style={{ marginBottom: 16 }}>
-                                                <Space size={[4, 4]} wrap>
-                                                    {topics
-                                                        .slice(0, 4)
-                                                        .map((t, idx) => (
-                                                            <Tag
-                                                                key={t._id || idx}
-                                                                style={{
-                                                                    fontSize: 12
-                                                                }}
-                                                            >
-                                                                {t.title}
-                                                            </Tag>
-                                                        ))}
-                                                    {topics.length > 4 && (
-                                                        <Tag
-                                                            style={{
-                                                                fontSize: 12
-                                                            }}
-                                                        >
-                                                            +{topics.length - 4}
-                                                        </Tag>
-                                                    )}
-                                                </Space>
-                                            </div>
-                                        )}
                                     </div>
 
                                     <div

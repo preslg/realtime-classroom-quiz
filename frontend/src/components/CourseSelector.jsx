@@ -59,18 +59,34 @@ export default function CourseSelector({ onProceedToSetup }) {
     const { userId, loading: profileLoading } = useUserProfile();
 
     const [courses, setCourses] = useState([]);
-    const [availableSubjects, setAvailableSubjects] = useState([]);
+    const [disciplines, setDisciplines] = useState([]);
+    const [departments, setDepartments] = useState([]);
     const [hasAnyCoursesInCatalog, setHasAnyCoursesInCatalog] = useState(true);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
 
     const [onlyCollaborativeCourses, setOnlyCollaborativeCourses] = useState(false);
-    const [selectedSubject, setSelectedSubject] = useState(undefined);
+    const [selectedDisciplineId, setSelectedDisciplineId] = useState(undefined);
+    const [selectedDepartmentId, setSelectedDepartmentId] = useState(undefined);
     const [isFilterOpen, setIsFilterOpen] = useState(false);
 
     const [currentCourseId, setCurrentCourseId] = useState(undefined);
     const [stagedTopicIndices, setStagedTopicIndices] = useState([]);
     const [isTopicModalOpen, setIsTopicModalOpen] = useState(false);
+
+    const loadTaxonomies = useCallback(async (signal) => {
+        try {
+            const res = await fetch(`${API_BASE}/api/course-taxonomies`, { signal });
+            if (!res.ok) return;
+            const data = await res.json();
+            if (!signal?.aborted) {
+                setDisciplines(Array.isArray(data.disciplines) ? data.disciplines : []);
+                setDepartments(Array.isArray(data.departments) ? data.departments : []);
+            }
+        } catch (err) {
+            if (err?.name === "AbortError") return;
+        }
+    }, []);
 
     const loadSelectorCourses = useCallback(
         async (signal) => {
@@ -85,8 +101,11 @@ export default function CourseSelector({ onProceedToSetup }) {
                     url.searchParams.set("userId", userId);
                 }
                 url.searchParams.set("scope", scope);
-                if (selectedSubject) {
-                    url.searchParams.set("subject", selectedSubject);
+                if (selectedDisciplineId) {
+                    url.searchParams.set("disciplineId", selectedDisciplineId);
+                }
+                if (selectedDepartmentId) {
+                    url.searchParams.set("departmentId", selectedDepartmentId);
                 }
 
                 const res = await fetch(url.toString(), { signal });
@@ -96,18 +115,14 @@ export default function CourseSelector({ onProceedToSetup }) {
 
                 const data = await res.json();
                 const list = Array.isArray(data.courses) ? data.courses : [];
-                const subjects = Array.isArray(data.subjects) ? data.subjects : [];
 
                 if (!signal?.aborted) {
                     setCourses(list);
-                    setAvailableSubjects((prev) => {
-                        if (!selectedSubject && scope === "all") {
-                            return subjects;
-                        }
-                        return prev.length > 0 ? prev : subjects;
-                    });
 
-                    const hasActiveFilter = Boolean(selectedSubject) || scope === "mine";
+                    const hasActiveFilter =
+                        Boolean(selectedDisciplineId) ||
+                        Boolean(selectedDepartmentId) ||
+                        scope === "mine";
                     if (list.length > 0 || !hasActiveFilter) {
                         setHasAnyCoursesInCatalog(list.length > 0);
                     }
@@ -123,25 +138,38 @@ export default function CourseSelector({ onProceedToSetup }) {
                 }
             }
         },
-        [userId, onlyCollaborativeCourses, selectedSubject]
+        [userId, onlyCollaborativeCourses, selectedDisciplineId, selectedDepartmentId]
     );
 
     useEffect(() => {
         if (profileLoading) return;
 
         const controller = new AbortController();
+        loadTaxonomies(controller.signal);
         loadSelectorCourses(controller.signal);
         return () => {
             controller.abort();
         };
-    }, [profileLoading, loadSelectorCourses]);
+    }, [profileLoading, loadTaxonomies, loadSelectorCourses]);
 
-    const subjectOptions = useMemo(() => {
-        return availableSubjects.map((subj) => ({
-            value: subj,
-            label: subj
+    const disciplineOptions = useMemo(() => {
+        const filtered = selectedDepartmentId
+            ? disciplines.filter(
+                (d) => !d.departmentId || String(d.departmentId) === String(selectedDepartmentId)
+            )
+            : disciplines;
+        return filtered.map((disc) => ({
+            value: String(disc._id),
+            label: disc.name
         }));
-    }, [availableSubjects]);
+    }, [disciplines, selectedDepartmentId]);
+
+    const departmentOptions = useMemo(() => {
+        return departments.map((dept) => ({
+            value: String(dept._id),
+            label: dept.name
+        }));
+    }, [departments]);
 
     const currentCourse = useMemo(
         () => courses.find((course) => course?._id === currentCourseId) || null,
@@ -160,17 +188,32 @@ export default function CourseSelector({ onProceedToSetup }) {
         setOnlyCollaborativeCourses(val === "mine");
     };
 
-    const handleSubjectFilterChange = (val) => {
-        setSelectedSubject(val || undefined);
+    const handleDisciplineFilterChange = (val) => {
+        setSelectedDisciplineId(val || undefined);
+    };
+
+    const handleDepartmentFilterChange = (val) => {
+        const nextDeptId = val || undefined;
+        setSelectedDepartmentId(nextDeptId);
+
+        if (nextDeptId && selectedDisciplineId) {
+            const disc = disciplines.find((d) => String(d._id) === String(selectedDisciplineId));
+            if (disc?.departmentId && String(disc.departmentId) !== String(nextDeptId)) {
+                setSelectedDisciplineId(undefined);
+            }
+        }
     };
 
     const handleResetFilters = () => {
         setOnlyCollaborativeCourses(false);
-        setSelectedSubject(undefined);
+        setSelectedDisciplineId(undefined);
+        setSelectedDepartmentId(undefined);
     };
 
     const activeFilterCount =
-        (onlyCollaborativeCourses ? 1 : 0) + (selectedSubject ? 1 : 0);
+        (onlyCollaborativeCourses ? 1 : 0) +
+        (selectedDisciplineId ? 1 : 0) +
+        (selectedDepartmentId ? 1 : 0);
 
     const topics = currentCourse?.topics || [];
 
@@ -192,17 +235,22 @@ export default function CourseSelector({ onProceedToSetup }) {
         allTopicIndices.every((idx) => stagedTopicSet.has(idx));
 
     const courseOptions = useMemo(() => {
-        return courses.map((course) => ({
-            value: course._id,
-            label: `${course.title} (${course.subject})`,
-            searchText: `${course.title} ${course.subject} ${course.creatorName || ""}`,
-            renderLabel: (
-                <span>
-                    {course.title}{" "}
-                    <Text type="secondary">({course.subject})</Text>
-                </span>
-            )
-        }));
+        return courses.map((course) => {
+            const taxonomyLabel =
+                course.discipline?.name || course.department?.name || "";
+
+            return {
+                value: course._id,
+                label: taxonomyLabel ? `${course.title} (${taxonomyLabel})` : course.title,
+                searchText: `${course.title} ${course.discipline?.name || ""} ${course.department?.name || ""} ${course.creatorName || ""}`,
+                renderLabel: (
+                    <span>
+                        {course.title}{" "}
+                        {taxonomyLabel && <Text type="secondary">({taxonomyLabel})</Text>}
+                    </span>
+                )
+            };
+        });
     }, [courses]);
 
     const handleCourseChange = (courseId) => {
@@ -301,17 +349,42 @@ export default function CourseSelector({ onProceedToSetup }) {
                         strong
                         style={{ display: "block", fontSize: 13, marginBottom: 6 }}
                     >
-                        {isBg ? "Предмет" : "Subject"}
+                        {isBg ? "Департамент" : "Department"}
                     </Text>
                     <Select
                         allowClear
                         showSearch
                         size="middle"
                         style={{ width: "100%" }}
-                        placeholder={isBg ? "Всички предмети" : "All subjects"}
-                        value={selectedSubject}
-                        onChange={handleSubjectFilterChange}
-                        options={subjectOptions}
+                        placeholder={isBg ? "Всички катедри" : "All departments"}
+                        value={selectedDepartmentId}
+                        onChange={handleDepartmentFilterChange}
+                        options={departmentOptions}
+                        filterOption={(input, option) =>
+                            (option?.label || "").toLowerCase().includes(input.toLowerCase())
+                        }
+                    />
+                </div>
+
+                <div>
+                    <Text
+                        strong
+                        style={{ display: "block", fontSize: 13, marginBottom: 6 }}
+                    >
+                        {isBg ? "Дисциплина" : "Discipline"}
+                    </Text>
+                    <Select
+                        allowClear
+                        showSearch
+                        size="middle"
+                        style={{ width: "100%" }}
+                        placeholder={isBg ? "Всички направления" : "All disciplines"}
+                        value={selectedDisciplineId}
+                        onChange={handleDisciplineFilterChange}
+                        options={disciplineOptions}
+                        filterOption={(input, option) =>
+                            (option?.label || "").toLowerCase().includes(input.toLowerCase())
+                        }
                     />
                 </div>
 
