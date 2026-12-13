@@ -13,6 +13,7 @@ import {
     recoverGuestProfile,
     saveStoredProfile
 } from "../utils/profileStorage";
+import { socket } from "../socket";
 
 const OBJECT_ID_REGEX = /^[0-9a-fA-F]{24}$/;
 
@@ -40,9 +41,9 @@ const UserProfileContext = createContext({
     refreshInit: async () => null,
     createProfile: async () => null,
     recoverProfile: async () => null,
-    clearProfile: () => {},
-    setDisplayName: () => {},
-    clearError: () => {}
+    clearProfile: () => { },
+    setDisplayName: () => { },
+    clearError: () => { }
 });
 
 /**
@@ -174,6 +175,24 @@ export function UserProfileProvider({ children }) {
     }, []);
 
     const resolvedUserId = profile?._id ? String(profile._id) : "";
+
+    useEffect(() => {
+        if (loading) return;
+
+        const emitSync = () => {
+            socket.emit("course:syncUser", { userId: resolvedUserId });
+        };
+
+        if (socket.connected) {
+            emitSync();
+            return;
+        }
+
+        socket.once("connect", emitSync);
+        return () => {
+            socket.off("connect", emitSync);
+        };
+    }, [loading, resolvedUserId]);
 
     return (
         <UserProfileContext.Provider

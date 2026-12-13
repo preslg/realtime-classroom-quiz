@@ -39,6 +39,9 @@ function countOpenProposals(course) {
  * Top navigation header displaying profile menu, open proposal badge count
  * across the user's collaborative courses (keyed by `_id`), and language switcher.
  *
+ * Room subscriptions are managed on the backend via `course:syncUser` and
+ * `syncUserCourseRooms(userId)`.
+ *
  * @returns {JSX.Element}
  */
 export default function TopHeader() {
@@ -49,7 +52,6 @@ export default function TopHeader() {
     const isBg = lang === "bg";
     const [courses, setCourses] = useState([]);
 
-    const activeSubscribedIdsRef = useRef(new Set());
     const userIdRef = useRef(normalizeId(userId));
     userIdRef.current = normalizeId(userId);
 
@@ -85,47 +87,7 @@ export default function TopHeader() {
         return () => controller.abort();
     }, [loading, fetchUserCourses]);
 
-    const subscribedIdsKey = useMemo(
-        () =>
-            Array.from(
-                new Set(
-                    courses
-                        .map((c) => normalizeId(c?._id))
-                        .filter(Boolean)
-                )
-            )
-                .sort()
-                .join(","),
-        [courses]
-    );
-
     useEffect(() => {
-        const nextIds = subscribedIdsKey ? subscribedIdsKey.split(",") : [];
-        const nextSet = new Set(nextIds);
-        const prevSet = activeSubscribedIdsRef.current;
-
-        for (const courseId of Array.from(prevSet)) {
-            if (!nextSet.has(courseId)) {
-                socket.emit("course:unsubscribe", { courseId });
-                prevSet.delete(courseId);
-            }
-        }
-
-        for (const courseId of nextSet) {
-            if (!prevSet.has(courseId)) {
-                socket.emit("course:subscribe", { courseId });
-                prevSet.add(courseId);
-            }
-        }
-    }, [subscribedIdsKey]);
-
-    useEffect(() => {
-        const handleReconnect = () => {
-            for (const courseId of activeSubscribedIdsRef.current) {
-                socket.emit("course:subscribe", { courseId });
-            }
-        };
-
         const handleCourseUpdated = (payload = {}) => {
             const incoming = payload.course;
             const updatedId = normalizeId(incoming?._id) || normalizeId(payload.courseId);
@@ -174,22 +136,18 @@ export default function TopHeader() {
             });
         };
 
-        if (socket.connected) {
-            handleReconnect();
-        }
+        const handleCoursesRefresh = () => {
+            fetchUserCourses();
+        };
 
-        socket.on("connect", handleReconnect);
         socket.on("course:updated", handleCourseUpdated);
+        window.addEventListener("courses:refresh", handleCoursesRefresh);
 
         return () => {
-            socket.off("connect", handleReconnect);
             socket.off("course:updated", handleCourseUpdated);
-            for (const courseId of activeSubscribedIdsRef.current) {
-                socket.emit("course:unsubscribe", { courseId });
-            }
-            activeSubscribedIdsRef.current.clear();
+            window.removeEventListener("courses:refresh", handleCoursesRefresh);
         };
-    }, []);
+    }, [fetchUserCourses]);
 
     const openVotesCount = useMemo(
         () => courses.reduce((sum, c) => sum + countOpenProposals(c), 0),
