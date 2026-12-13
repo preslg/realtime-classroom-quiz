@@ -39,7 +39,8 @@ app.use("/", createProfileRouter());
 app.use(
     "/",
     createProposalRouter({
-        emitCourseUpdated: courseSocket.emitCourseUpdated
+        emitCourseUpdated: courseSocket.emitCourseUpdated,
+        syncUserCourseRooms: courseSocket.syncUserCourseRooms
     })
 );
 app.use(

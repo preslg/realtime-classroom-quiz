@@ -71,30 +71,17 @@ async function populateCourseTaxonomies(courseDoc) {
  *
  * @param {object} [options]
  * @param {Function} [options.emitCourseUpdated] - Emits real-time course updates `(course, meta)`.
- * @param {Function} [options.syncUserCourseRooms] - Syncs a user's socket rooms `(userId)`.
+ * @param {Function} [options.syncUserCourseRooms] - Syncs a user's course rooms `(userId)`.
  * @returns {import("express").Router}
  */
 export function createProposalRouter({ emitCourseUpdated, syncUserCourseRooms } = {}) {
     const router = Router();
 
-    function broadcastCourseUpdate(courseDoc, actorUserId, reason, extra = {}) {
+    function broadcastCourseUpdate(courseDoc, actorUserId, reason) {
         if (typeof emitCourseUpdated !== "function" || !courseDoc) return;
-        emitCourseUpdated(serializeCourse(courseDoc), { actorUserId, reason, ...extra });
+        emitCourseUpdated(serializeCourse(courseDoc), { actorUserId, reason });
     }
 
-    /**
-     * POST /api/courses/:id/proposals
-     * @param {string} id - Course `_id`.
-     * @body {string} userId - Proposing user's profile `_id`.
-     * @body {string} type - `"join_course" | "edit_question" | "delete_question" | "delete_topic" | "edit_course"`.
-     * @body {string} [topicId] - Target topic `_id` for `delete_topic`, `edit_question`, or `delete_question`.
-     * @body {string} [questionId] - Target question `_id` for `edit_question` or `delete_question`.
-     * @body {object} [proposedQuestion] - Replacement `{question, options}` when `type === "edit_question"`.
-     * @body {string} [title] - Proposed new course title when `type === "edit_course"`.
-     * @body {string|null} [disciplineId] - Proposed new Discipline `_id` (or `null` to clear) when `type === "edit_course"`.
-     * @body {string|null} [departmentId] - Proposed new Department `_id` (or `null` to clear) when `type === "edit_course"`.
-     * @body {string} [reason] - Optional reason for the proposal.
-     */
     router.post("/api/courses/:id/proposals", async (req, res) => {
         try {
             const { id } = req.params;
@@ -266,18 +253,16 @@ export function createProposalRouter({ emitCourseUpdated, syncUserCourseRooms } 
             await course.save();
             await populateCourseTaxonomies(course);
 
-            const joinApprovedOnCreate =
+            if (
                 savedProposal.type === "join_course" &&
                 savedProposal.status === "approved" &&
-                Boolean(savedProposal.targetUserId);
-
-            if (joinApprovedOnCreate && typeof syncUserCourseRooms === "function") {
+                savedProposal.targetUserId &&
+                typeof syncUserCourseRooms === "function"
+            ) {
                 await syncUserCourseRooms(savedProposal.targetUserId);
             }
 
-            broadcastCourseUpdate(course, userId, "proposal_created", {
-                targetUserId: joinApprovedOnCreate ? savedProposal.targetUserId : ""
-            });
+            broadcastCourseUpdate(course, userId, "proposal_created");
 
             const serialized = serializeCourse(course);
             return res.status(201).json({
@@ -293,13 +278,6 @@ export function createProposalRouter({ emitCourseUpdated, syncUserCourseRooms } 
         }
     });
 
-    /**
-     * POST /api/courses/:id/proposals/:proposalId/vote
-     * @param {string} id - Course `_id`.
-     * @param {string} proposalId - Proposal `_id`.
-     * @body {string} userId - Voting member's profile `_id`.
-     * @body {"yes"|"no"} choice - Vote choice.
-     */
     router.post("/api/courses/:id/proposals/:proposalId/vote", async (req, res) => {
         try {
             const { id, proposalId } = req.params;
@@ -350,18 +328,16 @@ export function createProposalRouter({ emitCourseUpdated, syncUserCourseRooms } 
             await course.save();
             await populateCourseTaxonomies(course);
 
-            const joinApprovedNow =
+            if (
                 proposal.type === "join_course" &&
                 proposal.status === "approved" &&
-                Boolean(proposal.targetUserId);
-
-            if (joinApprovedNow && typeof syncUserCourseRooms === "function") {
+                proposal.targetUserId &&
+                typeof syncUserCourseRooms === "function"
+            ) {
                 await syncUserCourseRooms(proposal.targetUserId);
             }
 
-            broadcastCourseUpdate(course, userId, "proposal_voted", {
-                targetUserId: joinApprovedNow ? proposal.targetUserId : ""
-            });
+            broadcastCourseUpdate(course, userId, "proposal_voted");
 
             const serialized = serializeCourse(course);
             return res.json({
@@ -377,13 +353,6 @@ export function createProposalRouter({ emitCourseUpdated, syncUserCourseRooms } 
         }
     });
 
-    /**
-     * DELETE /api/courses/:id/proposals/:proposalId
-     * @param {string} id - Course `_id`.
-     * @param {string} proposalId - Proposal `_id`.
-     * @body {string} [userId] - Requesting member's profile `_id` (can also be passed as query `userId`).
-     * @query {string} [userId] - Requesting member's profile `_id` (fallback when body is omitted).
-     */
     router.delete("/api/courses/:id/proposals/:proposalId", async (req, res) => {
         try {
             const { id, proposalId } = req.params;
