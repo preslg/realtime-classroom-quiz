@@ -8,13 +8,12 @@ function toObjectIdIfValid(value) {
     return new mongoose.Types.ObjectId(str);
 }
 
-function serializeTaxonomyRef(ref) {
+function serializeDisciplineRef(ref) {
     if (!ref) return null;
     if (typeof ref === "object" && ref._id) {
         return {
             _id: String(ref._id),
-            name: ref.name || "",
-            ...(ref.departmentId ? { departmentId: String(ref.departmentId) } : {})
+            name: ref.name || ""
         };
     }
     const idStr = String(ref).trim();
@@ -44,19 +43,16 @@ function shuffleArray(items) {
  * @param {string} [params.userId=""] - Member user ID used when `scope === "mine"`.
  * @param {"all"|"mine"} [params.scope="all"] - Catalog filter scope.
  * @param {string|null} [params.disciplineId=null] - Optional Discipline `_id` filter.
- * @param {string|null} [params.departmentId=null] - Optional Department `_id` filter.
  * @returns {object} MongoDB query filter.
  */
 function buildSelectorMatchFilter({
     userId = "",
     scope = "all",
-    disciplineId = null,
-    departmentId = null
-}) {
+    disciplineId = null
+} = {}) {
     const cleanUserId = typeof userId === "string" ? userId.trim() : "";
     const cleanScope = scope === "mine" ? "mine" : "all";
     const discObjectId = toObjectIdIfValid(disciplineId);
-    const deptObjectId = toObjectIdIfValid(departmentId);
     const conditions = [];
 
     if (cleanScope === "mine" && cleanUserId) {
@@ -67,38 +63,31 @@ function buildSelectorMatchFilter({
         conditions.push({ disciplineId: discObjectId });
     }
 
-    if (deptObjectId) {
-        conditions.push({ departmentId: deptObjectId });
-    }
-
     if (conditions.length === 0) return {};
     if (conditions.length === 1) return conditions[0];
     return { $and: conditions };
 }
 
 /**
- * Queries MongoDB with an aggregation pipeline so scope/taxonomy filtering and
+ * Queries MongoDB with an aggregation pipeline so scope/discipline filtering and
  * per-topic question counts run on the server for `CourseSelector`.
  *
  * @param {object} [params]
  * @param {string} [params.userId=""] - Optional user ID to compute `isMember` and filter `"mine"`.
  * @param {"all"|"mine"} [params.scope="all"] - `"all"` or `"mine"`.
  * @param {string|null} [params.disciplineId=null] - Optional Discipline `_id` filter.
- * @param {string|null} [params.departmentId=null] - Optional Department `_id` filter.
  * @returns {Promise<{courses: Array<object>}>}
  */
 export async function getCourseSelectorCatalog({
     userId = "",
     scope = "all",
-    disciplineId = null,
-    departmentId = null
+    disciplineId = null
 } = {}) {
     const cleanUserId = typeof userId === "string" ? userId.trim() : "";
     const matchFilter = buildSelectorMatchFilter({
         userId: cleanUserId,
         scope,
-        disciplineId,
-        departmentId
+        disciplineId
     });
 
     const docs = await Course.aggregate([
@@ -113,21 +102,11 @@ export async function getCourseSelectorCatalog({
             }
         },
         {
-            $lookup: {
-                from: "departments",
-                localField: "departmentId",
-                foreignField: "_id",
-                as: "departmentDoc"
-            }
-        },
-        {
             $project: {
                 _id: 1,
                 title: 1,
                 disciplineId: 1,
-                departmentId: 1,
                 discipline: { $arrayElemAt: ["$disciplineDoc", 0] },
-                department: { $arrayElemAt: ["$departmentDoc", 0] },
                 createdBy: 1,
                 "members.userId": 1,
                 topics: {
@@ -155,17 +134,10 @@ export async function getCourseSelectorCatalog({
             _id: doc._id.toString(),
             title: doc.title || "",
             disciplineId: doc.disciplineId ? String(doc.disciplineId) : null,
-            departmentId: doc.departmentId ? String(doc.departmentId) : null,
             discipline: doc.discipline
                 ? {
                     _id: String(doc.discipline._id),
                     name: doc.discipline.name || ""
-                }
-                : null,
-            department: doc.department
-                ? {
-                    _id: String(doc.department._id),
-                    name: doc.department.name || ""
                 }
                 : null,
             createdBy: doc.createdBy || "",
@@ -183,7 +155,7 @@ export async function getCourseSelectorCatalog({
 
 /**
  * Serializes a `Course` document or plain object using stringified `_id`s and
- * computed proposal vote tallies. Preserves populated taxonomy objects when
+ * computed proposal vote tallies. Preserves populated discipline objects when
  * present, or raw IDs / null when unpopulated or unset.
  *
  * @param {object|null} courseDoc - Mongoose `Course` document or plain object.
@@ -252,8 +224,7 @@ export function serializeCourse(courseDoc) {
     return {
         _id: raw._id.toString(),
         title: raw.title || "",
-        disciplineId: serializeTaxonomyRef(raw.disciplineId),
-        departmentId: serializeTaxonomyRef(raw.departmentId),
+        disciplineId: serializeDisciplineRef(raw.disciplineId),
         createdBy: raw.createdBy || "",
         inviteCode: raw.inviteCode || "",
         members,
@@ -276,8 +247,7 @@ export async function getMyCollaborativeCourses(userId = "") {
     if (!cleanUserId) return [];
 
     const docs = await Course.find({ "members.userId": cleanUserId })
-        .populate("disciplineId", "name departmentId")
-        .populate("departmentId", "name")
+        .populate("disciplineId", "name")
         .sort({
             updatedAt: -1,
             title: 1
@@ -318,7 +288,7 @@ export async function getMyCollaborativeCourses(userId = "") {
  * @param {object} [options]
  * @param {boolean} [options.randomize=true] - Shuffle questions within selections and overall.
  * @param {number|null} [options.maxQuestions=null] - Optional maximum total questions returned.
- * @returns {Promise<{title: string, disciplineId: string|null, departmentId: string|null, questions: Array<object>}>}
+ * @returns {Promise<{title: string, disciplineId: string|null, questions: Array<object>}>}
  */
 export async function generateQuizFromSelections(
     selections = [],
@@ -338,7 +308,6 @@ export async function generateQuizFromSelections(
         return {
             title: "Practice Quiz",
             disciplineId: null,
-            departmentId: null,
             questions: []
         };
     }
@@ -354,7 +323,6 @@ export async function generateQuizFromSelections(
     const collectedQuestions = [];
     const selectedTitles = [];
     const selectedDisciplineIds = new Set();
-    const selectedDepartmentIds = new Set();
 
     for (const selection of items) {
         const courseId = typeof selection?.courseId === "string" ? selection.courseId.trim() : "";
@@ -369,14 +337,6 @@ export async function generateQuizFromSelections(
                 : course.disciplineId;
         if (discId) {
             selectedDisciplineIds.add(String(discId));
-        }
-
-        const deptId =
-            typeof course.departmentId === "object"
-                ? course.departmentId?._id
-                : course.departmentId;
-        if (deptId) {
-            selectedDepartmentIds.add(String(deptId));
         }
 
         const requestedTopicIds = Array.isArray(selection?.topicIds)
@@ -440,13 +400,10 @@ export async function generateQuizFromSelections(
 
     const disciplineId =
         selectedDisciplineIds.size === 1 ? [...selectedDisciplineIds][0] : null;
-    const departmentId =
-        selectedDepartmentIds.size === 1 ? [...selectedDepartmentIds][0] : null;
 
     return {
         title,
         disciplineId,
-        departmentId,
         questions: finalQuestions
     };
 }

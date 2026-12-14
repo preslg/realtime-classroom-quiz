@@ -69,12 +69,6 @@ const courseSchema = new mongoose.Schema(
             default: null,
             index: true
         },
-        departmentId: {
-            type: mongoose.Schema.Types.ObjectId,
-            ref: "Department",
-            default: null,
-            index: true
-        },
         createdBy: { type: String, required: true, trim: true, index: true },
         inviteCode: { type: String, required: true, unique: true, trim: true, uppercase: true },
         members: { type: [memberSchema], default: [] },

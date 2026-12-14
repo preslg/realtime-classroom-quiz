@@ -4,14 +4,25 @@ import { EditOutlined, PlusOutlined, TeamOutlined } from "@ant-design/icons";
 
 const { Title, Text } = Typography;
 
-function getTaxonomyName(ref) {
+function getDisciplineName(ref, disciplineById) {
     if (!ref) return "";
-    if (typeof ref === "object") return String(ref.name || "").trim();
+    if (typeof ref === "object") {
+        const directName = String(ref.name || "").trim();
+        if (directName) return directName;
+        if (ref._id && disciplineById?.get) {
+            return String(disciplineById.get(String(ref._id))?.name || "").trim();
+        }
+        return "";
+    }
+    if (disciplineById?.get) {
+        return String(disciplineById.get(String(ref).trim())?.name || "").trim();
+    }
     return "";
 }
 
 export default function CourseHeaderCard({
     course,
+    disciplineById,
     isMember = false,
     isBg = false,
     memberCount = 1,
@@ -21,8 +32,7 @@ export default function CourseHeaderCard({
 }) {
     if (!course) return null;
 
-    const departmentName = getTaxonomyName(course.departmentId);
-    const disciplineName = getTaxonomyName(course.disciplineId);
+    const disciplineName = getDisciplineName(course.disciplineId, disciplineById);
 
     return (
         <Card style={{ marginBottom: 24 }}>
@@ -40,26 +50,17 @@ export default function CourseHeaderCard({
                         {course.title}
                     </Title>
 
-                    {(departmentName || disciplineName) && (
+                    {disciplineName && (
                         <Space
                             wrap
                             size={[6, 6]}
                             style={{ marginTop: 8 }}
                         >
-                            {departmentName && (
-                                <Tag color="cyan" style={{ margin: 0 }}>
-                                    {isBg
-                                        ? `Департамент: ${departmentName}`
-                                        : `Department: ${departmentName}`}
-                                </Tag>
-                            )}
-                            {disciplineName && (
-                                <Tag color="geekblue" style={{ margin: 0 }}>
-                                    {isBg
-                                        ? `Дисциплина: ${disciplineName}`
-                                        : `Discipline: ${disciplineName}`}
-                                </Tag>
-                            )}
+                            <Tag color="geekblue" style={{ margin: 0 }}>
+                                {isBg
+                                    ? `Дисциплина: ${disciplineName}`
+                                    : `Discipline: ${disciplineName}`}
+                            </Tag>
                         </Space>
                     )}
 

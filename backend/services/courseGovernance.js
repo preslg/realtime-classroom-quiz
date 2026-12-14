@@ -123,9 +123,6 @@ export function applyApprovedProposal(courseDoc, proposal) {
         if (Object.prototype.hasOwnProperty.call(meta, "disciplineId")) {
             courseDoc.disciplineId = normalizeNullableObjectId(meta.disciplineId);
         }
-        if (Object.prototype.hasOwnProperty.call(meta, "departmentId")) {
-            courseDoc.departmentId = normalizeNullableObjectId(meta.departmentId);
-        }
         return true;
     }
 

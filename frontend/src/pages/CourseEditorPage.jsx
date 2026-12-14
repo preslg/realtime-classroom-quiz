@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Alert, Button, Form, Input, Modal, Select, Spin, message } from "antd";
-import { ArrowLeftOutlined } from "@ant-design/icons";
+import { Alert, Button, Form, Input, Modal, Spin, Typography, message } from "antd";
+import { ArrowLeftOutlined, PlusOutlined } from "@ant-design/icons";
 import { useLanguage } from "../App";
 import { useUserProfile } from "../context/UserProfileContext";
 import { socket } from "../socket";
@@ -12,6 +12,8 @@ import TopicsSection from "../components/CourseEditor/TopicsSection";
 import TopicModal from "../components/CourseEditor/TopicModal";
 import QuestionModal from "../components/CourseEditor/QuestionModal";
 import DeleteProposalModal from "../components/CourseEditor/DeleteProposalModal";
+
+const { Text } = Typography;
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:4000";
 
@@ -26,7 +28,7 @@ async function parseJsonSafe(res) {
     }
 }
 
-function getTaxonomyId(ref) {
+function getDisciplineId(ref) {
     if (!ref) return undefined;
     if (typeof ref === "object") {
         const idStr = ref._id != null ? String(ref._id).trim() : "";
@@ -71,6 +73,200 @@ function questionToFormValues(question) {
 }
 
 /**
+ * Typeahead discipline selector for optional course discipline editing.
+ * Shows the create option only when the typed filter matches zero disciplines.
+ */
+function DisciplineEditorCombobox({
+    apiBase,
+    disciplines,
+    onDisciplineCreated,
+    value,
+    onChange,
+    isBg
+}) {
+    const [open, setOpen] = useState(false);
+    const [filterText, setFilterText] = useState("");
+    const [creating, setCreating] = useState(false);
+
+    const selectedDiscipline = useMemo(() => {
+        if (!value) return null;
+        return disciplines.find((d) => String(d._id) === String(value)) || null;
+    }, [disciplines, value]);
+
+    const trimmedFilter = filterText.trim();
+
+    const filteredDisciplines = useMemo(() => {
+        if (!trimmedFilter) return disciplines;
+        const needle = trimmedFilter.toLowerCase();
+        return disciplines.filter((d) =>
+            String(d?.name || "").toLowerCase().includes(needle)
+        );
+    }, [disciplines, trimmedFilter]);
+
+    const showCreateOption = Boolean(trimmedFilter) && filteredDisciplines.length === 0;
+
+    const handleCreate = async () => {
+        if (!trimmedFilter || creating) return;
+        setCreating(true);
+        try {
+            const res = await fetch(`${apiBase}/api/disciplines`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ name: trimmedFilter })
+            });
+            const data = await parseJsonSafe(res);
+            if (!res.ok || !data?.discipline?._id) {
+                throw new Error(data?.error || "Failed to create discipline");
+            }
+            if (typeof onDisciplineCreated === "function") {
+                onDisciplineCreated(data.discipline);
+            }
+            onChange?.(String(data.discipline._id));
+            setFilterText("");
+            setOpen(false);
+            message.success(
+                isBg
+                    ? `Създадена нова дисциплина: "${data.discipline.name}"`
+                    : `Created new discipline: "${data.discipline.name}"`
+            );
+        } catch (err) {
+            message.error(
+                err?.message ||
+                    (isBg
+                        ? "Неуспешно създаване на дисциплина."
+                        : "Could not create discipline.")
+            );
+        } finally {
+            setCreating(false);
+        }
+    };
+
+    const displayedValue = open ? filterText : selectedDiscipline?.name || "";
+
+    return (
+        <div
+            style={{ position: "relative" }}
+            onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget)) {
+                    setOpen(false);
+                    setFilterText("");
+                }
+            }}
+        >
+            <Input
+                allowClear
+                value={displayedValue}
+                placeholder={
+                    isBg
+                        ? "Търси или създай дисциплина (по избор)"
+                        : "Search or create discipline (optional)"
+                }
+                onFocus={() => {
+                    setOpen(true);
+                    setFilterText(selectedDiscipline?.name || "");
+                }}
+                onChange={(e) => {
+                    const next = e.target.value;
+                    setOpen(true);
+                    setFilterText(next);
+                    if (!next.trim()) {
+                        onChange?.(undefined);
+                    } else if (
+                        selectedDiscipline &&
+                        next.trim().toLowerCase() !==
+                            selectedDiscipline.name.trim().toLowerCase()
+                    ) {
+                        onChange?.(undefined);
+                    }
+                }}
+                onClear={() => {
+                    setFilterText("");
+                    onChange?.(undefined);
+                }}
+            />
+
+            {open && (
+                <div
+                    style={{
+                        position: "absolute",
+                        top: "100%",
+                        left: 0,
+                        right: 0,
+                        zIndex: 1050,
+                        marginTop: 4,
+                        maxHeight: 220,
+                        overflowY: "auto",
+                        background: "#ffffff",
+                        border: "1px solid #d9d9d9",
+                        borderRadius: 6,
+                        boxShadow: "0 4px 12px rgba(0, 0, 0, 0.08)"
+                    }}
+                >
+                    {filteredDisciplines.map((disc) => {
+                        const isSelected = String(disc._id) === String(value || "");
+                        return (
+                            <div
+                                key={disc._id}
+                                tabIndex={0}
+                                onMouseDown={(e) => {
+                                    e.preventDefault();
+                                    onChange?.(String(disc._id));
+                                    setFilterText("");
+                                    setOpen(false);
+                                }}
+                                style={{
+                                    padding: "8px 12px",
+                                    cursor: "pointer",
+                                    background: isSelected ? "#e6f4ff" : "transparent",
+                                    fontWeight: isSelected ? 600 : 400
+                                }}
+                            >
+                                {disc.name}
+                            </div>
+                        );
+                    })}
+
+                    {showCreateOption && (
+                        <div
+                            tabIndex={0}
+                            onMouseDown={(e) => {
+                                e.preventDefault();
+                                handleCreate();
+                            }}
+                            style={{
+                                padding: "10px 12px",
+                                cursor: creating ? "wait" : "pointer",
+                                color: "#1677ff",
+                                fontWeight: 500
+                            }}
+                        >
+                            <PlusOutlined style={{ marginRight: 6 }} />
+                            {creating
+                                ? isBg
+                                    ? `Създаване на "${trimmedFilter}"...`
+                                    : `Creating "${trimmedFilter}"...`
+                                : isBg
+                                    ? `Създай нова дисциплина "${trimmedFilter}"`
+                                    : `Create new discipline "${trimmedFilter}"`}
+                        </div>
+                    )}
+
+                    {!trimmedFilter && filteredDisciplines.length === 0 && (
+                        <div style={{ padding: "10px 12px" }}>
+                            <Text type="secondary" style={{ fontSize: 12 }}>
+                                {isBg
+                                    ? "Няма създадени дисциплини. Започнете да пишете, за да създадете нова, или оставете празно."
+                                    : "No disciplines exist yet. Type to create one, or leave this optional field blank."}
+                            </Text>
+                        </div>
+                    )}
+                </div>
+            )}
+        </div>
+    );
+}
+
+/**
  * Collaborative course editor page managing topics, questions, and governance
  * proposals using MongoDB `_id` identifiers and resolving user display names.
  *
@@ -86,7 +282,6 @@ export default function CourseEditorPage() {
 
     const [course, setCourse] = useState(null);
     const [disciplines, setDisciplines] = useState([]);
-    const [departments, setDepartments] = useState([]);
     const [permissions, setPermissions] = useState({
         isMember: false,
         canContribute: false
@@ -99,8 +294,6 @@ export default function CourseEditorPage() {
     const [isEditCourseModalOpen, setIsEditCourseModalOpen] = useState(false);
     const [savingCourseInfo, setSavingCourseInfo] = useState(false);
     const [courseInfoForm] = Form.useForm();
-    const watchedDepartmentId = Form.useWatch("departmentId", courseInfoForm);
-    const watchedDisciplineId = Form.useWatch("disciplineId", courseInfoForm);
 
     const [isTopicModalOpen, setIsTopicModalOpen] = useState(false);
     const [editingTopic, setEditingTopic] = useState(null);
@@ -149,14 +342,13 @@ export default function CourseEditorPage() {
         deleteProposalTargetRef.current = deleteProposalTarget;
     }, [deleteProposalTarget]);
 
-    const fetchTaxonomies = useCallback(async (signal) => {
+    const fetchDisciplines = useCallback(async (signal) => {
         try {
-            const res = await fetch(`${API_BASE}/api/course-taxonomies`, { signal });
+            const res = await fetch(`${API_BASE}/api/disciplines`, { signal });
             if (!res.ok) return;
             const data = await parseJsonSafe(res);
             if (!signal?.aborted) {
                 setDisciplines(Array.isArray(data.disciplines) ? data.disciplines : []);
-                setDepartments(Array.isArray(data.departments) ? data.departments : []);
             }
         } catch (err) {
             if (err?.name === "AbortError") return;
@@ -267,10 +459,10 @@ export default function CourseEditorPage() {
     useEffect(() => {
         if (profileLoading) return;
         const controller = new AbortController();
-        fetchTaxonomies(controller.signal);
+        fetchDisciplines(controller.signal);
         fetchCourseDetails(controller.signal);
         return () => controller.abort();
-    }, [profileLoading, fetchTaxonomies, fetchCourseDetails]);
+    }, [profileLoading, fetchDisciplines, fetchCourseDetails]);
 
     const disciplineById = useMemo(() => {
         const map = new Map();
@@ -279,37 +471,6 @@ export default function CourseEditorPage() {
         }
         return map;
     }, [disciplines]);
-
-    const departmentById = useMemo(() => {
-        const map = new Map();
-        for (const d of departments) {
-            if (d?._id) map.set(String(d._id), d);
-        }
-        return map;
-    }, [departments]);
-
-    const departmentOptions = useMemo(
-        () =>
-            departments.map((dept) => ({
-                value: String(dept._id),
-                label: dept.name
-            })),
-        [departments]
-    );
-
-    const disciplineOptions = useMemo(() => {
-        const filtered = watchedDepartmentId
-            ? disciplines.filter(
-                (disc) =>
-                    !disc.departmentId ||
-                    String(disc.departmentId) === String(watchedDepartmentId)
-            )
-            : disciplines;
-        return filtered.map((disc) => ({
-            value: String(disc._id),
-            label: disc.name
-        }));
-    }, [disciplines, watchedDepartmentId]);
 
     useEffect(() => {
         if (!courseId) return;
@@ -513,27 +674,9 @@ export default function CourseEditorPage() {
         courseInfoForm.resetFields();
         courseInfoForm.setFieldsValue({
             title: course?.title || "",
-            departmentId: getTaxonomyId(course?.departmentId),
-            disciplineId: getTaxonomyId(course?.disciplineId)
+            disciplineId: getDisciplineId(course?.disciplineId)
         });
         setIsEditCourseModalOpen(true);
-    };
-
-    const handleEditDepartmentChange = (nextDeptId) => {
-        if (nextDeptId && watchedDisciplineId) {
-            const disc = disciplineById.get(String(watchedDisciplineId));
-            if (disc?.departmentId && String(disc.departmentId) !== String(nextDeptId)) {
-                courseInfoForm.setFieldValue("disciplineId", undefined);
-            }
-        }
-    };
-
-    const handleEditDisciplineChange = (nextDiscId) => {
-        if (!nextDiscId) return;
-        const disc = disciplineById.get(String(nextDiscId));
-        if (disc?.departmentId && !watchedDepartmentId) {
-            courseInfoForm.setFieldValue("departmentId", String(disc.departmentId));
-        }
     };
 
     const handleSaveCourseInfo = async () => {
@@ -543,7 +686,6 @@ export default function CourseEditorPage() {
 
             setSavingCourseInfo(true);
             const title = values.title.trim();
-            const departmentId = values.departmentId || null;
             const disciplineId = values.disciplineId || null;
 
             if (memberCount <= 1) {
@@ -555,7 +697,6 @@ export default function CourseEditorPage() {
                         body: JSON.stringify({
                             userId,
                             title,
-                            departmentId,
                             disciplineId
                         })
                     }
@@ -574,7 +715,6 @@ export default function CourseEditorPage() {
                             userId,
                             type: "edit_course",
                             title,
-                            departmentId,
                             disciplineId
                         })
                     }
@@ -1032,7 +1172,6 @@ export default function CourseEditorPage() {
                     getUserLabel={getUserLabel}
                     onCancelProposal={handleCancelOwnProposal}
                     onVoteProposal={handleVoteProposal}
-                    departmentById={departmentById}
                     disciplineById={disciplineById}
                 />
             )}
@@ -1111,8 +1250,8 @@ export default function CourseEditorPage() {
                             style={{ marginBottom: 14 }}
                             message={
                                 isBg
-                                    ? "Курсът има няколко съсобственици. Промяната на заглавието, департамента или дисциплината изисква одобрение с мнозинство."
-                                    : "This course has multiple co-owners. Changing the title, department, or discipline requires a majority vote."
+                                    ? "Курсът има няколко съсобственици. Промяната на заглавието или дисциплината изисква одобрение с мнозинство."
+                                    : "This course has multiple co-owners. Changing the title or discipline requires a majority vote."
                             }
                         />
                     )}
@@ -1139,46 +1278,24 @@ export default function CourseEditorPage() {
                     </Form.Item>
 
                     <Form.Item
-                        name="departmentId"
-                        label={isBg ? "Департамент" : "Department"}
-                    >
-                        <Select
-                            allowClear
-                            showSearch
-                            placeholder={
-                                isBg
-                                    ? "Изберете департамент (по избор)"
-                                    : "Select a department (optional)"
-                            }
-                            options={departmentOptions}
-                            onChange={handleEditDepartmentChange}
-                            filterOption={(input, option) =>
-                                (option?.label || "")
-                                    .toLowerCase()
-                                    .includes(input.toLowerCase())
-                            }
-                        />
-                    </Form.Item>
-
-                    <Form.Item
                         name="disciplineId"
-                        label={isBg ? "Дисциплина" : "Discipline"}
+                        label={isBg ? "Дисциплина (по избор)" : "Discipline (optional)"}
                     >
-                        <Select
-                            allowClear
-                            showSearch
-                            placeholder={
-                                isBg
-                                    ? "Изберете дисциплина (по избор)"
-                                    : "Select a discipline (optional)"
-                            }
-                            options={disciplineOptions}
-                            onChange={handleEditDisciplineChange}
-                            filterOption={(input, option) =>
-                                (option?.label || "")
-                                    .toLowerCase()
-                                    .includes(input.toLowerCase())
-                            }
+                        <DisciplineEditorCombobox
+                            apiBase={API_BASE}
+                            disciplines={disciplines}
+                            onDisciplineCreated={(createdDisc) => {
+                                setDisciplines((prev) =>
+                                    prev.some(
+                                        (d) =>
+                                            String(d._id) ===
+                                            String(createdDisc._id)
+                                    )
+                                        ? prev
+                                        : [...prev, createdDisc]
+                                );
+                            }}
+                            isBg={isBg}
                         />
                     </Form.Item>
                 </Form>

@@ -22,7 +22,6 @@ import {
     BookOutlined,
     CheckCircleOutlined,
     ClockCircleOutlined,
-    EditOutlined,
     KeyOutlined,
     PlayCircleOutlined,
     SearchOutlined,
@@ -61,13 +60,13 @@ function extractInviteCode(rawInput) {
     return trimmed.toUpperCase();
 }
 
-function getTaxonomyId(ref) {
+function getDisciplineId(ref) {
     if (!ref) return "";
     if (typeof ref === "object") return ref._id ? String(ref._id).trim() : "";
     return String(ref).trim();
 }
 
-function getTaxonomyName(ref) {
+function getDisciplineName(ref) {
     if (!ref) return "";
     if (typeof ref === "object") return String(ref.name || "").trim();
     return "";
@@ -88,12 +87,10 @@ export default function PublicCoursesPage() {
 
     const [courses, setCourses] = useState([]);
     const [disciplines, setDisciplines] = useState([]);
-    const [departments, setDepartments] = useState([]);
     const [loadingCourses, setLoadingCourses] = useState(true);
     const [fetchError, setFetchError] = useState(null);
 
     const [searchQuery, setSearchQuery] = useState("");
-    const [selectedDepartmentId, setSelectedDepartmentId] = useState(undefined);
     const [selectedDisciplineId, setSelectedDisciplineId] = useState(undefined);
 
     const [joinRequestCourse, setJoinRequestCourse] = useState(null);
@@ -104,14 +101,13 @@ export default function PublicCoursesPage() {
     const [inviteInput, setInviteInput] = useState("");
     const [joiningWithCode, setJoiningWithCode] = useState(false);
 
-    const fetchTaxonomies = useCallback(async (signal) => {
+    const fetchDisciplines = useCallback(async (signal) => {
         try {
-            const res = await fetch(`${API_BASE}/api/course-taxonomies`, { signal });
+            const res = await fetch(`${API_BASE}/api/disciplines`, { signal });
             if (!res.ok) return;
             const data = await res.json();
             if (!signal?.aborted) {
                 setDisciplines(Array.isArray(data.disciplines) ? data.disciplines : []);
-                setDepartments(Array.isArray(data.departments) ? data.departments : []);
             }
         } catch (err) {
             if (err?.name === "AbortError") return;
@@ -162,10 +158,10 @@ export default function PublicCoursesPage() {
     useEffect(() => {
         if (profileLoading) return;
         const controller = new AbortController();
-        fetchTaxonomies(controller.signal);
+        fetchDisciplines(controller.signal);
         fetchPublicCourses(controller.signal);
         return () => controller.abort();
-    }, [profileLoading, fetchTaxonomies, fetchPublicCourses]);
+    }, [profileLoading, fetchDisciplines, fetchPublicCourses]);
 
     const disciplineById = useMemo(() => {
         const map = new Map();
@@ -174,14 +170,6 @@ export default function PublicCoursesPage() {
         }
         return map;
     }, [disciplines]);
-
-    const departmentById = useMemo(() => {
-        const map = new Map();
-        for (const d of departments) {
-            if (d?._id) map.set(String(d._id), d);
-        }
-        return map;
-    }, [departments]);
 
     const subscribedIdsKey = useMemo(
         () =>
@@ -245,10 +233,6 @@ export default function PublicCoursesPage() {
                             incoming.disciplineId !== undefined
                                 ? incoming.disciplineId
                                 : existing.disciplineId,
-                        departmentId:
-                            incoming.departmentId !== undefined
-                                ? incoming.departmentId
-                                : existing.departmentId,
                         topics: Array.isArray(incoming.topics)
                             ? incoming.topics
                             : existing.topics,
@@ -277,52 +261,19 @@ export default function PublicCoursesPage() {
         };
     }, [subscribedIdsKey, userId]);
 
-    const departmentOptions = useMemo(() => {
-        return departments
-            .map((dept) => ({
-                label: dept.name,
-                value: String(dept._id)
-            }))
-            .sort((a, b) => a.label.localeCompare(b.label));
-    }, [departments]);
-
     const disciplineOptions = useMemo(() => {
-        const filtered = selectedDepartmentId
-            ? disciplines.filter(
-                (disc) =>
-                    !disc.departmentId ||
-                    String(disc.departmentId) === String(selectedDepartmentId)
-            )
-            : disciplines;
-        return filtered
+        return disciplines
             .map((disc) => ({
                 label: disc.name,
                 value: String(disc._id)
             }))
             .sort((a, b) => a.label.localeCompare(b.label));
-    }, [disciplines, selectedDepartmentId]);
-
-    const handleDepartmentFilterChange = (val) => {
-        const nextDeptId = val || undefined;
-        setSelectedDepartmentId(nextDeptId);
-
-        if (nextDeptId && selectedDisciplineId) {
-            const disc = disciplineById.get(String(selectedDisciplineId));
-            if (disc?.departmentId && String(disc.departmentId) !== String(nextDeptId)) {
-                setSelectedDisciplineId(undefined);
-            }
-        }
-    };
+    }, [disciplines]);
 
     const filteredCourses = useMemo(() => {
         const q = searchQuery.trim().toLowerCase();
         return courses.filter((c) => {
-            const deptId = getTaxonomyId(c.departmentId);
-            const discId = getTaxonomyId(c.disciplineId);
-
-            if (selectedDepartmentId && deptId !== String(selectedDepartmentId)) {
-                return false;
-            }
+            const discId = getDisciplineId(c.disciplineId);
 
             if (selectedDisciplineId && discId !== String(selectedDisciplineId)) {
                 return false;
@@ -330,30 +281,23 @@ export default function PublicCoursesPage() {
 
             if (!q) return true;
 
-            const deptName =
-                getTaxonomyName(c.departmentId) ||
-                departmentById.get(deptId)?.name ||
-                "";
             const discName =
-                getTaxonomyName(c.disciplineId) ||
+                getDisciplineName(c.disciplineId) ||
                 disciplineById.get(discId)?.name ||
                 "";
 
             const titleMatch = c.title?.toLowerCase().includes(q);
-            const deptMatch = deptName.toLowerCase().includes(q);
             const discMatch = discName.toLowerCase().includes(q);
             const topicMatch = Array.isArray(c.topics)
                 ? c.topics.some((t) => t?.title?.toLowerCase().includes(q))
                 : false;
 
-            return Boolean(titleMatch || deptMatch || discMatch || topicMatch);
+            return Boolean(titleMatch || discMatch || topicMatch);
         });
     }, [
         courses,
         searchQuery,
-        selectedDepartmentId,
         selectedDisciplineId,
-        departmentById,
         disciplineById
     ]);
 
@@ -572,29 +516,12 @@ export default function PublicCoursesPage() {
                         prefix={<SearchOutlined style={{ color: "#bfbfbf" }} />}
                         placeholder={
                             isBg
-                                ? "Търси по заглавие, департамент или дисциплина..."
-                                : "Search by course title, department, or discipline..."
+                                ? "Търси по заглавие, дисциплина или тема..."
+                                : "Search by course title, discipline, or topic..."
                         }
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         style={{ width: 320, maxWidth: "100%" }}
-                    />
-
-                    <Select
-                        allowClear
-                        showSearch
-                        placeholder={
-                            isBg ? "Всички департаменти" : "Filter by department"
-                        }
-                        options={departmentOptions}
-                        value={selectedDepartmentId}
-                        onChange={handleDepartmentFilterChange}
-                        filterOption={(input, option) =>
-                            (option?.label || "")
-                                .toLowerCase()
-                                .includes(input.toLowerCase())
-                        }
-                        style={{ minWidth: 200 }}
                     />
 
                     <Select
@@ -661,14 +588,9 @@ export default function PublicCoursesPage() {
                                     ? course.members.length
                                     : 1;
 
-                        const deptId = getTaxonomyId(course.departmentId);
-                        const discId = getTaxonomyId(course.disciplineId);
-                        const deptName =
-                            getTaxonomyName(course.departmentId) ||
-                            departmentById.get(deptId)?.name ||
-                            "";
+                        const discId = getDisciplineId(course.disciplineId);
                         const discName =
-                            getTaxonomyName(course.disciplineId) ||
+                            getDisciplineName(course.disciplineId) ||
                             disciplineById.get(discId)?.name ||
                             "";
 
@@ -677,14 +599,21 @@ export default function PublicCoursesPage() {
                             course.hasPendingJoinRequest
                         );
 
+                        const handleCardOpen = () => {
+                            if (!courseId) return;
+                            navigate(`/profile/courses/${encodeURIComponent(courseId)}`);
+                        };
+
                         return (
                             <Col xs={24} md={12} key={courseId}>
                                 <Card
                                     hoverable
+                                    onClick={handleCardOpen}
                                     style={{
                                         height: "100%",
                                         display: "flex",
-                                        flexDirection: "column"
+                                        flexDirection: "column",
+                                        cursor: "pointer"
                                     }}
                                     styles={{
                                         body: {
@@ -713,54 +642,31 @@ export default function PublicCoursesPage() {
                                             </Title>
                                         </div>
 
-                                        {(deptName || discName) && (
+                                        {discName && (
                                             <Space
                                                 size={[6, 6]}
                                                 wrap
                                                 style={{ marginBottom: 10 }}
                                             >
-                                                {deptName && (
-                                                    <Tag
-                                                        color="cyan"
-                                                        style={{ margin: 0 }}
-                                                    >
-                                                        {isBg
-                                                            ? `Департамент: ${deptName}`
-                                                            : `Department: ${deptName}`}
-                                                    </Tag>
-                                                )}
-                                                {discName && (
-                                                    <Tag
-                                                        color="geekblue"
-                                                        style={{ margin: 0 }}
-                                                    >
-                                                        {isBg
-                                                            ? `Дисциплина: ${discName}`
-                                                            : `Discipline: ${discName}`}
-                                                    </Tag>
-                                                )}
+                                                <Tag
+                                                    color="geekblue"
+                                                    style={{ margin: 0 }}
+                                                >
+                                                    {discName}
+                                                </Tag>
                                             </Space>
                                         )}
 
-                                        <Space
-                                            size={[8, 6]}
-                                            wrap
-                                            style={{ marginBottom: 14 }}
+                                        <div
+                                            style={{
+                                                display: "flex",
+                                                justifyContent: "space-between",
+                                                alignItems: "center",
+                                                gap: 8,
+                                                flexWrap: "wrap",
+                                                marginBottom: 14
+                                            }}
                                         >
-                                            <Tag
-                                                icon={<TeamOutlined />}
-                                                color="purple"
-                                            >
-                                                {memberCount}{" "}
-                                                {isBg
-                                                    ? memberCount === 1
-                                                        ? "съсобственик"
-                                                        : "съсобственици"
-                                                    : memberCount === 1
-                                                        ? "co-owner"
-                                                        : "co-owners"}
-                                            </Tag>
-
                                             <Text
                                                 type="secondary"
                                                 style={{ fontSize: 12 }}
@@ -782,7 +688,22 @@ export default function PublicCoursesPage() {
                                                         ? "question"
                                                         : "questions"}
                                             </Text>
-                                        </Space>
+
+                                            <Tag
+                                                icon={<TeamOutlined />}
+                                                color="purple"
+                                                style={{ margin: 0 }}
+                                            >
+                                                {memberCount}{" "}
+                                                {isBg
+                                                    ? memberCount === 1
+                                                        ? "съсобственик"
+                                                        : "съсобственици"
+                                                    : memberCount === 1
+                                                        ? "co-owner"
+                                                        : "co-owners"}
+                                            </Tag>
+                                        </div>
                                     </div>
 
                                     <div
@@ -800,40 +721,26 @@ export default function PublicCoursesPage() {
                                             size="small"
                                             icon={<PlayCircleOutlined />}
                                             disabled={questionCount === 0}
-                                            onClick={() => navigate("/")}
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                navigate("/");
+                                            }}
                                         >
                                             {isBg ? "Тествай" : "Practice Quiz"}
                                         </Button>
 
                                         {isMember ? (
-                                            <Space size={6}>
-                                                <Tag
-                                                    icon={
-                                                        <CheckCircleOutlined />
-                                                    }
-                                                    color="success"
-                                                    style={{ margin: 0 }}
-                                                >
-                                                    {isBg
-                                                        ? "Съсобственик"
-                                                        : "Co-owner"}
-                                                </Tag>
-                                                <Button
-                                                    size="small"
-                                                    type="primary"
-                                                    ghost
-                                                    icon={<EditOutlined />}
-                                                    onClick={() =>
-                                                        navigate(
-                                                            `/profile/courses/${encodeURIComponent(courseId)}`
-                                                        )
-                                                    }
-                                                >
-                                                    {isBg
-                                                        ? "Отвори"
-                                                        : "Open Editor"}
-                                                </Button>
-                                            </Space>
+                                            <Tag
+                                                icon={
+                                                    <CheckCircleOutlined />
+                                                }
+                                                color="success"
+                                                style={{ margin: 0 }}
+                                            >
+                                                {isBg
+                                                    ? "Съсобственик"
+                                                    : "Co-owner"}
+                                            </Tag>
                                         ) : hasPendingRequest ? (
                                             <Tag
                                                 icon={<ClockCircleOutlined />}
@@ -850,7 +757,8 @@ export default function PublicCoursesPage() {
                                                 type="primary"
                                                 icon={<UserAddOutlined />}
                                                 disabled={!userId}
-                                                onClick={() => {
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
                                                     setJoinReason("");
                                                     setJoinRequestCourse(
                                                         course

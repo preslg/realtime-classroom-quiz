@@ -3,7 +3,6 @@ import mongoose from "mongoose";
 import { Router } from "express";
 import { Course } from "../data/models/Course.js";
 import { Discipline } from "../data/models/Discipline.js";
-import { Department } from "../data/models/Department.js";
 import {
     getCourseSelectorCatalog,
     getMyCollaborativeCourses,
@@ -63,13 +62,13 @@ function normalizeId(value) {
 }
 
 /**
- * Parses an optional taxonomy ObjectId from query/body payloads.
- * Empty string, null, or undefined resolves to null (cleared/unset).
+ * Parses an optional discipline ObjectId from query/body payloads.
+ * Empty string, null, or undefined resolves to null (unset/cleared).
  *
- * @param {unknown} value - Candidate taxonomy ID.
+ * @param {unknown} value - Candidate discipline ID.
  * @returns {{ value: string | null, invalid: boolean }}
  */
-function parseOptionalTaxonomyId(value) {
+function parseOptionalDisciplineId(value) {
     if (value === undefined || value === null || value === "") {
         return { value: null, invalid: false };
     }
@@ -84,56 +83,53 @@ function parseOptionalTaxonomyId(value) {
 }
 
 /**
- * Validates that any supplied `disciplineId` or `departmentId` exists in its collection.
+ * Resolves an optional discipline from an existing `disciplineId` or creates
+ * a new `Discipline` document from `disciplineName` (case-insensitive match first).
+ * Returns `null` when omitted or blank so discipline remains optional.
  *
- * @param {{ disciplineId?: unknown, departmentId?: unknown }} input
- * @returns {Promise<{ disciplineId: string | null, departmentId: string | null, error?: string }>}
+ * @param {{ disciplineId?: unknown, disciplineName?: unknown }} input
+ * @returns {Promise<{ disciplineId: string | null, error?: string }>}
  */
-async function resolveTaxonomyRefs({ disciplineId, departmentId }) {
-    const parsedDisc = parseOptionalTaxonomyId(disciplineId);
-    if (parsedDisc.invalid) {
-        return { disciplineId: null, departmentId: null, error: "Invalid disciplineId" };
+async function resolveOrCreateDiscipline({ disciplineId, disciplineName } = {}) {
+    const cleanId = typeof disciplineId === "string" ? disciplineId.trim() : "";
+    if (cleanId) {
+        if (!isValidObjectId(cleanId)) {
+            return { disciplineId: null, error: "Invalid disciplineId" };
+        }
+        const existing = await Discipline.findById(cleanId).select("_id").lean();
+        if (!existing) {
+            return { disciplineId: null, error: "Discipline not found" };
+        }
+        return { disciplineId: String(existing._id) };
     }
 
-    const parsedDept = parseOptionalTaxonomyId(departmentId);
-    if (parsedDept.invalid) {
-        return { disciplineId: null, departmentId: null, error: "Invalid departmentId" };
+    const cleanName = typeof disciplineName === "string" ? disciplineName.trim() : "";
+    if (!cleanName) {
+        return { disciplineId: null };
     }
 
-    const [discDoc, deptDoc] = await Promise.all([
-        parsedDisc.value ? Discipline.findById(parsedDisc.value).select("_id").lean() : null,
-        parsedDept.value ? Department.findById(parsedDept.value).select("_id").lean() : null
-    ]);
+    let doc = await Discipline.findOne({
+        name: { $regex: new RegExp(`^${escapeRegex(cleanName)}$`, "i") }
+    }).select("_id");
 
-    if (parsedDisc.value && !discDoc) {
-        return { disciplineId: null, departmentId: null, error: "Discipline not found" };
-    }
-    if (parsedDept.value && !deptDoc) {
-        return { disciplineId: null, departmentId: null, error: "Department not found" };
+    if (!doc) {
+        doc = await Discipline.create({ name: cleanName });
     }
 
-    return {
-        disciplineId: discDoc ? String(discDoc._id) : null,
-        departmentId: deptDoc ? String(deptDoc._id) : null
-    };
+    return { disciplineId: String(doc._id) };
 }
 
 /**
- * Populates optional `disciplineId` and `departmentId` references on a Course query or doc.
+ * Populates optional `disciplineId` reference on a Course query or doc.
  *
  * @param {import("mongoose").Query | import("mongoose").Document} target
  */
-function populateCourseTaxonomies(target) {
+function populateCourseDiscipline(target) {
     if (!target) return target;
     if (typeof target.populate === "function" && target.constructor?.name === "Query") {
-        return target
-            .populate("disciplineId", "name departmentId")
-            .populate("departmentId", "name");
+        return target.populate("disciplineId", "name");
     }
-    return target.populate([
-        { path: "disciplineId", select: "name departmentId" },
-        { path: "departmentId", select: "name" }
-    ]);
+    return target.populate([{ path: "disciplineId", select: "name" }]);
 }
 
 /**
@@ -197,20 +193,59 @@ export function createCourseRouter({
     });
 
     /**
-     * GET /api/course-taxonomies
-     * Returns predefined disciplines and departments for dropdowns and filters.
+     * GET /api/disciplines
+     * @query {string} [q] - Optional search text to filter existing disciplines as user types.
      */
-    router.get("/api/course-taxonomies", async (_req, res) => {
+    router.get("/api/disciplines", async (req, res) => {
         try {
-            const [disciplines, departments] = await Promise.all([
-                Discipline.find().sort({ name: 1 }).lean(),
-                Department.find().sort({ name: 1 }).lean()
-            ]);
-
-            return res.json({ disciplines, departments });
+            const q = typeof req.query?.q === "string" ? req.query.q.trim() : "";
+            const filter = q
+                ? { name: { $regex: new RegExp(escapeRegex(q), "i") } }
+                : {};
+            const disciplines = await Discipline.find(filter).sort({ name: 1 }).lean();
+            return res.json({ disciplines });
         } catch (err) {
-            console.error("Failed to fetch course taxonomies:", err);
-            return res.status(500).json({ error: "Failed to load course taxonomies" });
+            console.error("Failed to fetch disciplines:", err);
+            return res.status(500).json({ error: "Failed to load disciplines" });
+        }
+    });
+
+    /**
+     * POST /api/disciplines
+     * Creates a new Discipline if no case-insensitive match exists, or returns the existing one.
+     * @body {string} name - Discipline name.
+     */
+    router.post("/api/disciplines", async (req, res) => {
+        try {
+            const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
+            if (!name) {
+                return res.status(400).json({ error: "Discipline name is required" });
+            }
+
+            const existing = await Discipline.findOne({
+                name: { $regex: new RegExp(`^${escapeRegex(name)}$`, "i") }
+            }).lean();
+
+            if (existing) {
+                return res.status(200).json({ discipline: existing, created: false });
+            }
+
+            const created = await Discipline.create({ name });
+            return res.status(201).json({ discipline: created, created: true });
+        } catch (err) {
+            if (err?.code === 11000) {
+                const duplicate = await Discipline.findOne({
+                    name: { $regex: new RegExp(`^${escapeRegex(String(req.body?.name || "").trim())}$`, "i") }
+                }).lean();
+                if (duplicate) {
+                    return res.status(200).json({ discipline: duplicate, created: false });
+                }
+            }
+            if (err?.name === "ValidationError") {
+                return res.status(400).json({ error: err.message });
+            }
+            console.error("Failed to create discipline:", err);
+            return res.status(500).json({ error: "Failed to create discipline" });
         }
     });
 
@@ -219,27 +254,21 @@ export function createCourseRouter({
      * @query {string} [userId] - Optional user `_id` to mark membership or filter `scope="mine"`.
      * @query {string} [scope="all"] - `"all"` or `"mine"`.
      * @query {string} [disciplineId] - Optional Discipline `_id` filter.
-     * @query {string} [departmentId] - Optional Department `_id` filter.
      */
     router.get("/api/courses/selector", async (req, res) => {
         try {
             const userId = normalizeId(req.query?.userId);
             const scope = req.query?.scope === "mine" ? "mine" : "all";
-            const parsedDisc = parseOptionalTaxonomyId(req.query?.disciplineId);
-            const parsedDept = parseOptionalTaxonomyId(req.query?.departmentId);
+            const parsedDisc = parseOptionalDisciplineId(req.query?.disciplineId);
 
             if (parsedDisc.invalid) {
                 return res.status(400).json({ error: "Invalid disciplineId" });
-            }
-            if (parsedDept.invalid) {
-                return res.status(400).json({ error: "Invalid departmentId" });
             }
 
             const catalog = await getCourseSelectorCatalog({
                 userId,
                 scope,
-                disciplineId: parsedDisc.value,
-                departmentId: parsedDept.value
+                disciplineId: parsedDisc.value
             });
 
             return res.json(catalog);
@@ -296,7 +325,6 @@ export function createCourseRouter({
             return res.json({
                 title: generatedQuiz.title,
                 disciplineId: generatedQuiz.disciplineId ?? null,
-                departmentId: generatedQuiz.departmentId ?? null,
                 totalQuestions: generatedQuiz.questions.length,
                 questions: generatedQuiz.questions
             });
@@ -325,7 +353,6 @@ export function createCourseRouter({
             roomId: room.roomId,
             title: room.title,
             disciplineId: room.disciplineId ?? null,
-            departmentId: room.departmentId ?? null,
             totalQuestions: room.totalQuestions,
             currentQuestionIndex: room.currentQuestionIndex,
             isRevealed: room.isRevealed,
@@ -337,30 +364,22 @@ export function createCourseRouter({
      * GET /api/public-courses
      * @query {string} [q] - Search text matched against title or topic titles.
      * @query {string} [disciplineId] - Optional Discipline `_id` filter.
-     * @query {string} [departmentId] - Optional Department `_id` filter.
      * @query {string} [userId] - Optional user `_id` to check membership and pending join proposals.
      */
     router.get("/api/public-courses", async (req, res) => {
         try {
             const queryText = typeof req.query?.q === "string" ? req.query.q.trim() : "";
-            const parsedDisc = parseOptionalTaxonomyId(req.query?.disciplineId);
-            const parsedDept = parseOptionalTaxonomyId(req.query?.departmentId);
+            const parsedDisc = parseOptionalDisciplineId(req.query?.disciplineId);
             const userId = normalizeId(req.query?.userId);
 
             if (parsedDisc.invalid) {
                 return res.status(400).json({ error: "Invalid disciplineId" });
-            }
-            if (parsedDept.invalid) {
-                return res.status(400).json({ error: "Invalid departmentId" });
             }
 
             const filter = {};
 
             if (parsedDisc.value) {
                 filter.disciplineId = new mongoose.Types.ObjectId(parsedDisc.value);
-            }
-            if (parsedDept.value) {
-                filter.departmentId = new mongoose.Types.ObjectId(parsedDept.value);
             }
 
             if (queryText) {
@@ -371,7 +390,7 @@ export function createCourseRouter({
                 ];
             }
 
-            const courses = await populateCourseTaxonomies(
+            const courses = await populateCourseDiscipline(
                 Course.find(filter).sort({ updatedAt: -1 })
             );
 
@@ -433,7 +452,7 @@ export function createCourseRouter({
                 return res.status(404).json({ error: "User profile not found" });
             }
 
-            const course = await populateCourseTaxonomies(
+            const course = await populateCourseDiscipline(
                 Course.findOne({ inviteCode })
             );
             if (!course) {
@@ -457,7 +476,7 @@ export function createCourseRouter({
                 }
 
                 await course.save();
-                await populateCourseTaxonomies(course);
+                await populateCourseDiscipline(course);
                 broadcastCourseUpdate(course, userId, "member_joined");
             }
 
@@ -478,8 +497,8 @@ export function createCourseRouter({
      * POST /api/courses
      * @body {string} userId - Creator's user `_id`.
      * @body {string} title - Course title.
-     * @body {string|null} [disciplineId] - Optional Discipline `_id`.
-     * @body {string|null} [departmentId] - Optional Department `_id`.
+     * @body {string|null} [disciplineId] - Optional existing Discipline `_id`.
+     * @body {string} [disciplineName] - Optional Discipline name (creates one if not found).
      * @body {Array<{title: string, questions?: Array}>} [topics=[]] - Initial topics.
      */
     router.post("/api/courses", async (req, res) => {
@@ -497,12 +516,12 @@ export function createCourseRouter({
                 return res.status(404).json({ error: "User profile not found" });
             }
 
-            const taxonomy = await resolveTaxonomyRefs({
+            const resolvedDisc = await resolveOrCreateDiscipline({
                 disciplineId: req.body?.disciplineId,
-                departmentId: req.body?.departmentId
+                disciplineName: req.body?.disciplineName
             });
-            if (taxonomy.error) {
-                return res.status(400).json({ error: taxonomy.error });
+            if (resolvedDisc.error) {
+                return res.status(400).json({ error: resolvedDisc.error });
             }
 
             const rawTopics = Array.isArray(req.body?.topics) ? req.body.topics : [];
@@ -528,8 +547,7 @@ export function createCourseRouter({
 
             const created = await Course.create({
                 title,
-                disciplineId: taxonomy.disciplineId,
-                departmentId: taxonomy.departmentId,
+                disciplineId: resolvedDisc.disciplineId,
                 createdBy: userId,
                 inviteCode: generateInviteCode(),
                 members: [{ userId, joinedAt: new Date() }],
@@ -537,7 +555,7 @@ export function createCourseRouter({
                 topics
             });
 
-            await populateCourseTaxonomies(created);
+            await populateCourseDiscipline(created);
 
             return res.status(201).json(serializeCourse(created));
         } catch (err) {
@@ -563,7 +581,7 @@ export function createCourseRouter({
                 return res.status(400).json({ error: "Invalid course id" });
             }
 
-            const course = await populateCourseTaxonomies(Course.findById(id));
+            const course = await populateCourseDiscipline(Course.findById(id));
             if (!course) {
                 return res.status(404).json({ error: "Course not found" });
             }
@@ -600,7 +618,7 @@ export function createCourseRouter({
      * @body {string} userId - Member user `_id` making the update.
      * @body {string} [title] - New title (allowed directly only when course has 1 member).
      * @body {string|null} [disciplineId] - Optional Discipline `_id` (allowed directly only when course has 1 member).
-     * @body {string|null} [departmentId] - Optional Department `_id` (allowed directly only when course has 1 member).
+     * @body {string} [disciplineName] - Optional Discipline name (creates one if not found).
      * @body {Array<{_id?: string, title: string, questions?: Array}>} [topics] - Full topic list.
      */
     router.patch("/api/courses/:id", async (req, res) => {
@@ -640,31 +658,24 @@ export function createCourseRouter({
                 course.title = nextTitle;
             }
 
-            const hasDisciplineChange = req.body?.disciplineId !== undefined;
-            const hasDepartmentChange = req.body?.departmentId !== undefined;
+            const hasDisciplineChange =
+                req.body?.disciplineId !== undefined || req.body?.disciplineName !== undefined;
 
-            if (hasDisciplineChange || hasDepartmentChange) {
+            if (hasDisciplineChange) {
                 if (!isSoloMember) {
                     return res.status(403).json({
-                        error: "Changing the discipline or department of a multi-member course requires a majority vote proposal"
+                        error: "Changing the discipline of a multi-member course requires a majority vote proposal"
                     });
                 }
 
-                const taxonomy = await resolveTaxonomyRefs({
-                    disciplineId: hasDisciplineChange ? req.body.disciplineId : course.disciplineId,
-                    departmentId: hasDepartmentChange ? req.body.departmentId : course.departmentId
+                const resolvedDisc = await resolveOrCreateDiscipline({
+                    disciplineId: req.body?.disciplineId,
+                    disciplineName: req.body?.disciplineName
                 });
-
-                if (taxonomy.error) {
-                    return res.status(400).json({ error: taxonomy.error });
+                if (resolvedDisc.error) {
+                    return res.status(400).json({ error: resolvedDisc.error });
                 }
-
-                if (hasDisciplineChange) {
-                    course.disciplineId = taxonomy.disciplineId;
-                }
-                if (hasDepartmentChange) {
-                    course.departmentId = taxonomy.departmentId;
-                }
+                course.disciplineId = resolvedDisc.disciplineId;
             }
 
             if (Array.isArray(req.body?.topics)) {
@@ -710,7 +721,7 @@ export function createCourseRouter({
             }
 
             await course.save();
-            await populateCourseTaxonomies(course);
+            await populateCourseDiscipline(course);
             broadcastCourseUpdate(course, userId, "course_updated");
             return res.json(serializeCourse(course));
         } catch (err) {
@@ -764,7 +775,7 @@ export function createCourseRouter({
             }
 
             await course.save();
-            await populateCourseTaxonomies(course);
+            await populateCourseDiscipline(course);
             broadcastCourseUpdate(course, userId, "member_left");
             return res.json({
                 deleted: false,
@@ -827,7 +838,7 @@ export function createCourseRouter({
             });
 
             await course.save();
-            await populateCourseTaxonomies(course);
+            await populateCourseDiscipline(course);
             broadcastCourseUpdate(course, userId, "topic_created");
 
             const createdTopic = course.topics[course.topics.length - 1];
@@ -901,7 +912,7 @@ export function createCourseRouter({
             const stampedQuestions = qResult.value.map((q) => ({ ...q, createdBy: userId }));
             topic.questions.push(...stampedQuestions);
             await course.save();
-            await populateCourseTaxonomies(course);
+            await populateCourseDiscipline(course);
             broadcastCourseUpdate(course, userId, "questions_added");
 
             return res.status(201).json({
@@ -1028,7 +1039,7 @@ export function createCourseRouter({
             }
 
             await course.save();
-            await populateCourseTaxonomies(course);
+            await populateCourseDiscipline(course);
             broadcastCourseUpdate(course, userId, "topic_updated");
             return res.json({
                 topic,
@@ -1098,7 +1109,7 @@ export function createCourseRouter({
 
             topic.deleteOne();
             await course.save();
-            await populateCourseTaxonomies(course);
+            await populateCourseDiscipline(course);
             broadcastCourseUpdate(course, userId, "topic_deleted");
 
             return res.json({

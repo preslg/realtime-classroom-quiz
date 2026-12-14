@@ -7,11 +7,9 @@ import {
     Card,
     Divider,
     Empty,
-    Form,
     Input,
     List,
     Modal,
-    Select,
     Space,
     Spin,
     Tag,
@@ -108,13 +106,13 @@ function extractInviteCode(rawInput) {
     return trimmed.toUpperCase();
 }
 
-function getTaxonomyName(ref) {
+function getDisciplineName(ref) {
     if (!ref) return "";
     if (typeof ref === "object") return String(ref.name || "").trim();
     return "";
 }
 
-function getTaxonomyId(ref) {
+function getDisciplineId(ref) {
     if (!ref) return "";
     if (typeof ref === "object") return ref._id ? String(ref._id).trim() : "";
     return String(ref).trim();
@@ -122,7 +120,7 @@ function getTaxonomyId(ref) {
 
 /**
  * Displays the current user's collaborative courses (keyed by `_id`), live open
- * proposal counts, invite link copying, course creation, and invite-code joining.
+ * proposal counts, invite link copying, course creation routing, and invite-code joining.
  *
  * Expects from `useUserProfile()`: `{ userId, loading }`.
  * Expects from `useLanguage()`: `{ lang }`.
@@ -140,7 +138,6 @@ export default function MyCoursesPage() {
 
     const [courses, setCourses] = useState([]);
     const [disciplines, setDisciplines] = useState([]);
-    const [departments, setDepartments] = useState([]);
     const [loadingCourses, setLoadingCourses] = useState(true);
     const [hasFetchError, setHasFetchError] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
@@ -151,21 +148,13 @@ export default function MyCoursesPage() {
     const [inviteInput, setInviteInput] = useState("");
     const [joiningCourse, setJoiningCourse] = useState(false);
 
-    const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-    const [creatingCourse, setCreatingCourse] = useState(false);
-
-    const [form] = Form.useForm();
-    const watchedDepartmentId = Form.useWatch("departmentId", form);
-    const watchedDisciplineId = Form.useWatch("disciplineId", form);
-
-    const loadTaxonomies = useCallback(async (signal) => {
+    const loadDisciplines = useCallback(async (signal) => {
         try {
-            const res = await fetch(`${API_BASE}/api/course-taxonomies`, { signal });
+            const res = await fetch(`${API_BASE}/api/disciplines`, { signal });
             if (!res.ok) return;
             const data = await res.json();
             if (!signal?.aborted) {
                 setDisciplines(Array.isArray(data.disciplines) ? data.disciplines : []);
-                setDepartments(Array.isArray(data.departments) ? data.departments : []);
             }
         } catch (err) {
             if (err?.name === "AbortError") return;
@@ -215,10 +204,10 @@ export default function MyCoursesPage() {
     useEffect(() => {
         if (profileLoading) return;
         const controller = new AbortController();
-        loadTaxonomies(controller.signal);
+        loadDisciplines(controller.signal);
         loadUserCourses(controller.signal);
         return () => controller.abort();
-    }, [profileLoading, loadTaxonomies, loadUserCourses]);
+    }, [profileLoading, loadDisciplines, loadUserCourses]);
 
     const disciplineById = useMemo(() => {
         const map = new Map();
@@ -227,37 +216,6 @@ export default function MyCoursesPage() {
         }
         return map;
     }, [disciplines]);
-
-    const departmentById = useMemo(() => {
-        const map = new Map();
-        for (const d of departments) {
-            if (d?._id) map.set(String(d._id), d);
-        }
-        return map;
-    }, [departments]);
-
-    const departmentOptions = useMemo(
-        () =>
-            departments.map((dept) => ({
-                value: String(dept._id),
-                label: dept.name
-            })),
-        [departments]
-    );
-
-    const disciplineOptions = useMemo(() => {
-        const filtered = watchedDepartmentId
-            ? disciplines.filter(
-                (disc) =>
-                    !disc.departmentId ||
-                    String(disc.departmentId) === String(watchedDepartmentId)
-            )
-            : disciplines;
-        return filtered.map((disc) => ({
-            value: String(disc._id),
-            label: disc.name
-        }));
-    }, [disciplines, watchedDepartmentId]);
 
     const subscribedCourseIdsKey = useMemo(
         () =>
@@ -336,25 +294,19 @@ export default function MyCoursesPage() {
         const q = searchQuery.trim().toLowerCase();
         if (!q) return courses;
         return courses.filter((c) => {
-            const discId = getTaxonomyId(c.disciplineId);
-            const deptId = getTaxonomyId(c.departmentId);
+            const discId = getDisciplineId(c.disciplineId);
             const discName =
-                getTaxonomyName(c.disciplineId) ||
+                getDisciplineName(c.disciplineId) ||
                 disciplineById.get(discId)?.name ||
-                "";
-            const deptName =
-                getTaxonomyName(c.departmentId) ||
-                departmentById.get(deptId)?.name ||
                 "";
 
             return (
                 c.title?.toLowerCase().includes(q) ||
                 discName.toLowerCase().includes(q) ||
-                deptName.toLowerCase().includes(q) ||
                 c._id?.toLowerCase().includes(q)
             );
         });
-    }, [courses, searchQuery, disciplineById, departmentById]);
+    }, [courses, searchQuery, disciplineById]);
 
     const handleCopyInviteLink = async (course) => {
         const courseId = course?._id;
@@ -441,87 +393,8 @@ export default function MyCoursesPage() {
         }
     };
 
-    const openCreateModal = () => {
-        form.resetFields();
-        form.setFieldsValue({
-            title: "",
-            disciplineId: undefined,
-            departmentId: undefined
-        });
-        setIsCreateModalOpen(true);
-    };
-
-    const handleCreateDepartmentChange = (nextDeptId) => {
-        if (nextDeptId && watchedDisciplineId) {
-            const disc = disciplineById.get(String(watchedDisciplineId));
-            if (disc?.departmentId && String(disc.departmentId) !== String(nextDeptId)) {
-                form.setFieldValue("disciplineId", undefined);
-            }
-        }
-    };
-
-    const handleCreateDisciplineChange = (nextDiscId) => {
-        if (!nextDiscId) return;
-        const disc = disciplineById.get(String(nextDiscId));
-        if (disc?.departmentId && !watchedDepartmentId) {
-            form.setFieldValue("departmentId", String(disc.departmentId));
-        }
-    };
-
-    const handleCreateCourse = async () => {
-        try {
-            const values = await form.validateFields();
-            if (!userId) return;
-
-            const payload = {
-                userId,
-                title: values.title.trim(),
-                topics: []
-            };
-            if (values.disciplineId) {
-                payload.disciplineId = values.disciplineId;
-            }
-            if (values.departmentId) {
-                payload.departmentId = values.departmentId;
-            }
-
-            setCreatingCourse(true);
-            const res = await fetch(`${API_BASE}/api/courses`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(payload)
-            });
-            const data = await res.json();
-            if (!res.ok) throw new Error(data.error || "Failed to create course");
-
-            const createdCourse = data?.course?._id ? data.course : data;
-            const createdCourseId =
-                typeof createdCourse?._id === "string" ? createdCourse._id.trim() : "";
-
-            if (createdCourse?._id) {
-                setCourses((prev) => {
-                    const exists = prev.some((c) => c._id === createdCourse._id);
-                    return exists
-                        ? prev.map((c) =>
-                            c._id === createdCourse._id ? { ...c, ...createdCourse } : c
-                        )
-                        : [createdCourse, ...prev];
-                });
-            }
-
-            message.success(isBg ? "Курсът е създаден!" : "Course created!");
-            setIsCreateModalOpen(false);
-            form.resetFields();
-
-            if (createdCourseId) {
-                navigate(`/profile/courses/${encodeURIComponent(createdCourseId)}`);
-            }
-        } catch (err) {
-            if (err?.errorFields) return;
-            message.error(err.message || "Failed to create course");
-        } finally {
-            setCreatingCourse(false);
-        }
+    const handleNavigateToCreateCourse = () => {
+        navigate("/profile/courses/new");
     };
 
     const handleStartCourseQuiz = (course) => {
@@ -644,7 +517,7 @@ export default function MyCoursesPage() {
                         <Button
                             type="primary"
                             icon={<PlusOutlined />}
-                            onClick={openCreateModal}
+                            onClick={handleNavigateToCreateCourse}
                         >
                             {isBg ? "Нов курс" : "New Course"}
                         </Button>
@@ -662,8 +535,8 @@ export default function MyCoursesPage() {
                             }
                             placeholder={
                                 isBg
-                                    ? "Търси по заглавие, департамент или дисциплина..."
-                                    : "Filter by title, discipline, or department..."
+                                    ? "Търси по заглавие или дисциплина..."
+                                    : "Filter by title or discipline..."
                             }
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
@@ -703,7 +576,7 @@ export default function MyCoursesPage() {
                             <Button
                                 type="primary"
                                 icon={<PlusOutlined />}
-                                onClick={openCreateModal}
+                                onClick={handleNavigateToCreateCourse}
                             >
                                 {isBg ? "Създай курс" : "Create Course"}
                             </Button>
@@ -753,15 +626,10 @@ export default function MyCoursesPage() {
                                     ? course.openProposalCount
                                     : 0;
 
-                            const discId = getTaxonomyId(course.disciplineId);
-                            const deptId = getTaxonomyId(course.departmentId);
+                            const discId = getDisciplineId(course.disciplineId);
                             const discName =
-                                getTaxonomyName(course.disciplineId) ||
+                                getDisciplineName(course.disciplineId) ||
                                 disciplineById.get(discId)?.name ||
-                                "";
-                            const deptName =
-                                getTaxonomyName(course.departmentId) ||
-                                departmentById.get(deptId)?.name ||
                                 "";
 
                             return (
@@ -811,14 +679,6 @@ export default function MyCoursesPage() {
                                                         style={{ margin: 0 }}
                                                     >
                                                         {discName}
-                                                    </Tag>
-                                                )}
-                                                {deptName && (
-                                                    <Tag
-                                                        color="cyan"
-                                                        style={{ margin: 0 }}
-                                                    >
-                                                        {deptName}
                                                     </Tag>
                                                 )}
                                             </Space>
@@ -961,98 +821,6 @@ export default function MyCoursesPage() {
                     />
                 )}
             </Card>
-
-            <Modal
-                open={isCreateModalOpen}
-                style={{ maxWidth: "calc(100vw - 24px)" }}
-                title={
-                    isBg
-                        ? "Създаване на нов съвместен курс"
-                        : "Create New Collaborative Course"
-                }
-                okText={isBg ? "Създай" : "Create"}
-                cancelText={isBg ? "Отказ" : "Cancel"}
-                confirmLoading={creatingCourse}
-                onOk={handleCreateCourse}
-                onCancel={() => {
-                    setIsCreateModalOpen(false);
-                    form.resetFields();
-                }}
-                destroyOnHidden
-            >
-                <Form
-                    form={form}
-                    layout="vertical"
-                    style={{ marginTop: 12 }}
-                >
-                    <Form.Item
-                        name="title"
-                        label={
-                            isBg ? "Заглавие на курса" : "Course Title"
-                        }
-                        rules={[
-                            {
-                                required: true,
-                                message: isBg
-                                    ? "Въведете заглавие"
-                                    : "Please enter a course title"
-                            }
-                        ]}
-                    >
-                        <Input
-                            placeholder={
-                                isBg
-                                    ? "напр. Основи на уеб разработката"
-                                    : "e.g., Web Development Fundamentals"
-                            }
-                        />
-                    </Form.Item>
-
-                    <Form.Item
-                        name="departmentId"
-                        label={isBg ? "Департамент" : "Department"}
-                    >
-                        <Select
-                            allowClear
-                            showSearch
-                            placeholder={
-                                isBg
-                                    ? "Изберете департамент (по избор)"
-                                    : "Select a department (optional)"
-                            }
-                            options={departmentOptions}
-                            onChange={handleCreateDepartmentChange}
-                            filterOption={(input, option) =>
-                                (option?.label || "")
-                                    .toLowerCase()
-                                    .includes(input.toLowerCase())
-                            }
-                        />
-                    </Form.Item>
-
-                    <Form.Item
-                        name="disciplineId"
-                        label={isBg ? "Дисциплина" : "Discipline"}
-                    >
-                        <Select
-                            allowClear
-                            showSearch
-                            placeholder={
-                                isBg
-                                    ? "Изберете дисциплина (по избор)"
-                                    : "Select a discipline (optional)"
-                            }
-                            options={disciplineOptions}
-                            onChange={handleCreateDisciplineChange}
-                            filterOption={(input, option) =>
-                                (option?.label || "")
-                                    .toLowerCase()
-                                    .includes(input.toLowerCase())
-                            }
-                        />
-                    </Form.Item>
-                </Form>
-            </Modal>
 
             <Modal
                 open={isJoinModalOpen}

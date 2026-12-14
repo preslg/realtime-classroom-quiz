@@ -27,6 +27,7 @@ import { UserProfileProvider } from "./context/UserProfileContext";
 import ProfilePage from "./pages/ProfilePage";
 import ProfileSetupScreen from "./pages/ProfileSetupScreen";
 import CourseEditorPage from "./pages/CourseEditorPage";
+import CreateCoursePage from "./pages/CreateCoursePage";
 import JoinCoursePage from "./pages/JoinCoursePage";
 import PublicCoursesPage from "./pages/PublicCoursesPage";
 import MyCoursesPage from "./pages/MyCoursesPage";
@@ -143,6 +144,14 @@ export default function App() {
                                     element={
                                         <RequireProfile>
                                             <MyCoursesPage />
+                                        </RequireProfile>
+                                    }
+                                />
+                                <Route
+                                    path="/profile/courses/new"
+                                    element={
+                                        <RequireProfile>
+                                            <CreateCoursePage />
                                         </RequireProfile>
                                     }
                                 />

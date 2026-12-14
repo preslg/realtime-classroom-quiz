@@ -2,7 +2,6 @@ import mongoose from "mongoose";
 import { Router } from "express";
 import { Course } from "../data/models/Course.js";
 import { Discipline } from "../data/models/Discipline.js";
-import { Department } from "../data/models/Department.js";
 import { serializeCourse } from "../services/quizCatalog.js";
 import {
     evaluateProposalMajority,
@@ -27,41 +26,46 @@ function isValidObjectId(id) {
     return OBJECT_ID_REGEX.test(trimmed) && mongoose.Types.ObjectId.isValid(trimmed);
 }
 
-function parseOptionalTaxonomyId(value) {
-    if (value === undefined || value === null || value === "") {
-        return { value: null, invalid: false };
-    }
-    const str = String(value).trim();
-    if (!str) {
-        return { value: null, invalid: false };
-    }
-    if (!isValidObjectId(str)) {
-        return { value: null, invalid: true };
-    }
-    return { value: str, invalid: false };
+function escapeRegex(value) {
+    return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); //
 }
 
-async function resolveOptionalTaxonomyId(value, Model, label) {
-    const parsed = parseOptionalTaxonomyId(value);
-    if (parsed.invalid) {
-        return { value: null, error: `Invalid ${label}` };
+async function resolveOrCreateDiscipline({ disciplineId, disciplineName, allowClear = false }) {
+    if (disciplineId === null && allowClear && (disciplineName === undefined || disciplineName === null || String(disciplineName).trim() === "")) {
+        return { disciplineId: null };
     }
-    if (!parsed.value) {
-        return { value: null };
+
+    const cleanId = typeof disciplineId === "string" ? disciplineId.trim() : "";
+    if (cleanId) {
+        if (!isValidObjectId(cleanId)) {
+            return { error: "Invalid disciplineId" };
+        }
+        const existing = await Discipline.findById(cleanId).select("_id").lean();
+        if (!existing) {
+            return { error: "Discipline not found" };
+        }
+        return { disciplineId: String(existing._id) };
     }
-    const doc = await Model.findById(parsed.value).select("_id").lean();
+
+    const cleanName = typeof disciplineName === "string" ? disciplineName.trim() : "";
+    if (!cleanName) {
+        return { disciplineId: null };
+    }
+
+    let doc = await Discipline.findOne({
+        name: { $regex: new RegExp(`^${escapeRegex(cleanName)}$`, "i") }
+    }).select("_id");
+
     if (!doc) {
-        return { value: null, error: `${label} not found` };
+        doc = await Discipline.create({ name: cleanName });
     }
-    return { value: String(doc._id) };
+
+    return { disciplineId: String(doc._id) };
 }
 
-async function populateCourseTaxonomies(courseDoc) {
+async function populateCourseDiscipline(courseDoc) {
     if (!courseDoc || typeof courseDoc.populate !== "function") return courseDoc;
-    await courseDoc.populate([
-        { path: "disciplineId", select: "name departmentId" },
-        { path: "departmentId", select: "name" }
-    ]);
+    await courseDoc.populate([{ path: "disciplineId", select: "name" }]);
     return courseDoc;
 }
 
@@ -133,7 +137,7 @@ export function createProposalRouter({ emitCourseUpdated, syncUserCourseRooms } 
                     createdAt: new Date()
                 });
                 await course.save();
-                await populateCourseTaxonomies(course);
+                await populateCourseDiscipline(course);
                 broadcastCourseUpdate(course, userId, "proposal_created");
 
                 const created = course.proposals[course.proposals.length - 1];
@@ -195,40 +199,28 @@ export function createProposalRouter({ emitCourseUpdated, syncUserCourseRooms } 
             if (type === "edit_course") {
                 const nextTitle = typeof req.body?.title === "string" ? req.body.title.trim() : "";
                 const hasDisciplineId = req.body?.disciplineId !== undefined;
-                const hasDepartmentId = req.body?.departmentId !== undefined;
+                const hasDisciplineName = req.body?.disciplineName !== undefined;
 
                 const metaPatch = {};
                 if (nextTitle) {
                     metaPatch.title = nextTitle;
                 }
 
-                if (hasDisciplineId) {
-                    const resolvedDisc = await resolveOptionalTaxonomyId(
-                        req.body.disciplineId,
-                        Discipline,
-                        "disciplineId"
-                    );
+                if (hasDisciplineId || hasDisciplineName) {
+                    const resolvedDisc = await resolveOrCreateDiscipline({
+                        disciplineId: req.body?.disciplineId,
+                        disciplineName: req.body?.disciplineName,
+                        allowClear: true
+                    });
                     if (resolvedDisc.error) {
                         return res.status(400).json({ error: resolvedDisc.error });
                     }
-                    metaPatch.disciplineId = resolvedDisc.value;
-                }
-
-                if (hasDepartmentId) {
-                    const resolvedDept = await resolveOptionalTaxonomyId(
-                        req.body.departmentId,
-                        Department,
-                        "departmentId"
-                    );
-                    if (resolvedDept.error) {
-                        return res.status(400).json({ error: resolvedDept.error });
-                    }
-                    metaPatch.departmentId = resolvedDept.value;
+                    metaPatch.disciplineId = resolvedDisc.disciplineId;
                 }
 
                 if (Object.keys(metaPatch).length === 0) {
                     return res.status(400).json({
-                        error: "Provide a new title, disciplineId, or departmentId to propose a course update"
+                        error: "Provide a new title, disciplineId, or disciplineName to propose a course update"
                     });
                 }
 
@@ -251,7 +243,7 @@ export function createProposalRouter({ emitCourseUpdated, syncUserCourseRooms } 
             const savedProposal = course.proposals[course.proposals.length - 1];
             evaluateProposalMajority(course, savedProposal);
             await course.save();
-            await populateCourseTaxonomies(course);
+            await populateCourseDiscipline(course);
 
             if (
                 savedProposal.type === "join_course" &&
@@ -326,7 +318,7 @@ export function createProposalRouter({ emitCourseUpdated, syncUserCourseRooms } 
 
             evaluateProposalMajority(course, proposal);
             await course.save();
-            await populateCourseTaxonomies(course);
+            await populateCourseDiscipline(course);
 
             if (
                 proposal.type === "join_course" &&
@@ -396,7 +388,7 @@ export function createProposalRouter({ emitCourseUpdated, syncUserCourseRooms } 
 
             proposal.deleteOne();
             await course.save();
-            await populateCourseTaxonomies(course);
+            await populateCourseDiscipline(course);
             broadcastCourseUpdate(course, userId, "proposal_cancelled");
 
             return res.json({
