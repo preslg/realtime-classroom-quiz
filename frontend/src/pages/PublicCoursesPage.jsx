@@ -29,6 +29,7 @@ import {
     UserAddOutlined
 } from "@ant-design/icons";
 import { useLanguage } from "../App";
+import { useQuizSelections } from "../context/QuizSelectionsContext";
 import { useUserProfile } from "../context/UserProfileContext";
 import { socket } from "../socket";
 
@@ -42,6 +43,7 @@ function getCourseId(course) {
 }
 
 function getCourseQuestionTotal(course) {
+    if (typeof course?.questionTotal === "number") return course.questionTotal;
     if (!Array.isArray(course?.topics)) return 0;
     return course.topics.reduce((sum, topic) => {
         if (typeof topic?.questionCount === "number") return sum + topic.questionCount;
@@ -84,6 +86,7 @@ export default function PublicCoursesPage() {
     const isBg = lang === "bg";
 
     const { userId, loading: profileLoading } = useUserProfile();
+    const { setSelections } = useQuizSelections();
 
     const [courses, setCourses] = useState([]);
     const [disciplines, setDisciplines] = useState([]);
@@ -115,9 +118,11 @@ export default function PublicCoursesPage() {
     }, []);
 
     const fetchPublicCourses = useCallback(
-        async (signal) => {
-            setLoadingCourses(true);
-            setFetchError(null);
+        async (signal, { silent = false } = {}) => {
+            if (!silent) {
+                setLoadingCourses(true);
+                setFetchError(null);
+            }
 
             try {
                 const url = new URL(`${API_BASE}/api/public-courses`);
@@ -135,10 +140,11 @@ export default function PublicCoursesPage() {
 
                 if (!signal?.aborted) {
                     setCourses(Array.isArray(data.courses) ? data.courses : []);
+                    setFetchError(null);
                 }
             } catch (err) {
                 if (err?.name === "AbortError") return;
-                if (!signal?.aborted) {
+                if (!signal?.aborted && !silent) {
                     setFetchError(
                         err.message ||
                         (isBg
@@ -147,7 +153,7 @@ export default function PublicCoursesPage() {
                     );
                 }
             } finally {
-                if (!signal?.aborted) {
+                if (!signal?.aborted && !silent) {
                     setLoadingCourses(false);
                 }
             }
@@ -171,28 +177,12 @@ export default function PublicCoursesPage() {
         return map;
     }, [disciplines]);
 
-    const subscribedIdsKey = useMemo(
-        () =>
-            courses
-                .map((c) => getCourseId(c))
-                .filter(Boolean)
-                .sort()
-                .join(","),
-        [courses]
-    );
-
     useEffect(() => {
-        if (!subscribedIdsKey) return;
-        const courseIds = subscribedIdsKey.split(",");
+        if (profileLoading) return;
 
-        const subscribeAll = () => {
-            for (const courseId of courseIds) {
-                socket.emit("course:subscribe", { courseId });
-            }
+        const handleUserSynced = () => {
+            fetchPublicCourses(undefined, { silent: true });
         };
-
-        subscribeAll();
-        socket.on("connect", subscribeAll);
 
         const handleCourseUpdated = (payload = {}) => {
             const incoming = payload.course;
@@ -251,15 +241,13 @@ export default function PublicCoursesPage() {
         };
 
         socket.on("course:updated", handleCourseUpdated);
+        window.addEventListener("course:user-synced", handleUserSynced);
 
         return () => {
-            socket.off("connect", subscribeAll);
             socket.off("course:updated", handleCourseUpdated);
-            for (const courseId of courseIds) {
-                socket.emit("course:unsubscribe", { courseId });
-            }
+            window.removeEventListener("course:user-synced", handleUserSynced);
         };
-    }, [subscribedIdsKey, userId]);
+    }, [profileLoading, userId, fetchPublicCourses]);
 
     const disciplineOptions = useMemo(() => {
         return disciplines
@@ -424,6 +412,36 @@ export default function PublicCoursesPage() {
         }
     };
 
+    const handleStartCourseQuiz = (course) => {
+        const courseId = getCourseId(course);
+        const rawTopics = Array.isArray(course?.topics) ? course.topics : [];
+        if (!courseId || rawTopics.length === 0) return;
+
+        const nextSelections = rawTopics
+            .map((topic, topicIndex) => {
+                const count =
+                    typeof topic?.questionCount === "number"
+                        ? topic.questionCount
+                        : Array.isArray(topic?.questions)
+                            ? topic.questions.length
+                            : 0;
+
+                if (count <= 0) return null;
+
+                return {
+                    courseId,
+                    topicIndex,
+                    questionCount: count
+                };
+            })
+            .filter(Boolean);
+
+        if (nextSelections.length === 0) return;
+
+        setSelections(nextSelections);
+        navigate("/setup");
+    };
+
     if (profileLoading) {
         return (
             <div style={{ padding: 56, textAlign: "center" }}>
@@ -470,7 +488,7 @@ export default function PublicCoursesPage() {
                     >
                         {isBg ? "Имам код за покана" : "Have an Invite Code?"}
                     </Button>
-                    <Button onClick={() => navigate("/profile")}>
+                    <Button onClick={() => navigate("/profile/courses")}>
                         {isBg ? "Моите курсове" : "My Courses"}
                     </Button>
                 </Space>
@@ -636,7 +654,11 @@ export default function PublicCoursesPage() {
                                         >
                                             <Title
                                                 level={4}
-                                                style={{ margin: 0, fontSize: 17 }}
+                                                style={{
+                                                    margin: 0,
+                                                    fontSize: 17,
+                                                    overflowWrap: "anywhere"
+                                                }}
                                             >
                                                 {course.title}
                                             </Title>
@@ -723,7 +745,7 @@ export default function PublicCoursesPage() {
                                             disabled={questionCount === 0}
                                             onClick={(e) => {
                                                 e.stopPropagation();
-                                                navigate("/");
+                                                handleStartCourseQuiz(course);
                                             }}
                                         >
                                             {isBg ? "Тествай" : "Practice Quiz"}

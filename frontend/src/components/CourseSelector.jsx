@@ -25,6 +25,24 @@ const { Title, Text } = Typography;
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:4000";
 
+const selectShimmerStyle = `
+@keyframes courseSelectShimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+}
+.course-select-loading .ant-select-selector {
+    background: linear-gradient(
+        90deg,
+        rgba(22, 119, 255, 0.04) 25%,
+        rgba(22, 119, 255, 0.14) 50%,
+        rgba(22, 119, 255, 0.04) 75%
+    ) !important;
+    background-size: 200% 100% !important;
+    animation: courseSelectShimmer 1.3s ease-in-out infinite !important;
+    border-color: #91caff !important;
+}
+`;
+
 /**
  * Returns the question count for a topic at `topicIndex` on a course.
  *
@@ -61,7 +79,8 @@ export default function CourseSelector({ onProceedToSetup }) {
     const [courses, setCourses] = useState([]);
     const [disciplines, setDisciplines] = useState([]);
     const [hasAnyCoursesInCatalog, setHasAnyCoursesInCatalog] = useState(true);
-    const [loading, setLoading] = useState(true);
+    const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
+    const [loadingCourses, setLoadingCourses] = useState(true);
     const [error, setError] = useState(null);
 
     const [onlyCollaborativeCourses, setOnlyCollaborativeCourses] = useState(false);
@@ -87,7 +106,7 @@ export default function CourseSelector({ onProceedToSetup }) {
 
     const loadSelectorCourses = useCallback(
         async (signal) => {
-            setLoading(true);
+            setLoadingCourses(true);
             setError(null);
 
             const scope = onlyCollaborativeCourses && userId ? "mine" : "all";
@@ -112,6 +131,7 @@ export default function CourseSelector({ onProceedToSetup }) {
 
                 if (!signal?.aborted) {
                     setCourses(list);
+                    setHasLoadedOnce(true);
 
                     const hasActiveFilter =
                         Boolean(selectedDisciplineId) || scope === "mine";
@@ -126,7 +146,7 @@ export default function CourseSelector({ onProceedToSetup }) {
                 }
             } finally {
                 if (!signal?.aborted) {
-                    setLoading(false);
+                    setLoadingCourses(false);
                 }
             }
         },
@@ -157,22 +177,25 @@ export default function CourseSelector({ onProceedToSetup }) {
     );
 
     useEffect(() => {
-        if (currentCourseId && !currentCourse && !loading) {
+        if (currentCourseId && !currentCourse && !loadingCourses) {
             setCurrentCourseId(undefined);
             setStagedTopicIndices([]);
             setIsTopicModalOpen(false);
         }
-    }, [currentCourseId, currentCourse, loading]);
+    }, [currentCourseId, currentCourse, loadingCourses]);
 
     const handleScopeChange = (val) => {
+        setCurrentCourseId(undefined);
         setOnlyCollaborativeCourses(val === "mine");
     };
 
     const handleDisciplineFilterChange = (val) => {
+        setCurrentCourseId(undefined);
         setSelectedDisciplineId(val || undefined);
     };
 
     const handleResetFilters = () => {
+        setCurrentCourseId(undefined);
         setOnlyCollaborativeCourses(false);
         setSelectedDisciplineId(undefined);
     };
@@ -180,6 +203,9 @@ export default function CourseSelector({ onProceedToSetup }) {
     const activeFilterCount =
         (onlyCollaborativeCourses ? 1 : 0) +
         (selectedDisciplineId ? 1 : 0);
+
+    const isInitialLoad = profileLoading || (!hasLoadedOnce && loadingCourses);
+    const isFilteringCourses = hasLoadedOnce && loadingCourses;
 
     const topics = currentCourse?.topics || [];
 
@@ -359,8 +385,9 @@ export default function CourseSelector({ onProceedToSetup }) {
                 boxSizing: "border-box"
             }}
         >
+            <style>{selectShimmerStyle}</style>
             <Card style={{ width: "100%", maxWidth: 640 }}>
-                {loading || profileLoading ? (
+                {isInitialLoad ? (
                     <div style={{ padding: 36, textAlign: "center" }}>
                         <Spin size="large" />
                         <div style={{ marginTop: 12 }}>
@@ -433,13 +460,21 @@ export default function CourseSelector({ onProceedToSetup }) {
                                 size="large"
                                 showSearch
                                 allowClear
+                                disabled={isFilteringCourses}
+                                className={isFilteringCourses ? "course-select-loading" : undefined}
                                 filterOption={(input, option) =>
                                     (option?.searchText || option?.label || "")
                                         .toLowerCase()
                                         .includes(input.toLowerCase())
                                 }
-                                placeholder={t.chooseCoursePlaceholder}
-                                value={currentCourseId}
+                                placeholder={
+                                    isFilteringCourses
+                                        ? isBg
+                                            ? "Зареждане на курсове..."
+                                            : "Loading courses..."
+                                        : t.chooseCoursePlaceholder
+                                }
+                                value={isFilteringCourses ? undefined : currentCourseId}
                                 onChange={handleCourseChange}
                                 style={{ width: "100%" }}
                                 options={courseOptions.map((opt) => ({
@@ -449,7 +484,7 @@ export default function CourseSelector({ onProceedToSetup }) {
                                 }))}
                             />
 
-                            {activeFilterCount > 0 && courses.length === 0 && (
+                            {!isFilteringCourses && activeFilterCount > 0 && courses.length === 0 && (
                                 <Text
                                     type="secondary"
                                     style={{ display: "block", marginTop: 8, fontSize: 12 }}

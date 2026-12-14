@@ -5,11 +5,12 @@ import {
     Badge,
     Button,
     Card,
+    Col,
     Divider,
     Empty,
     Input,
-    List,
     Modal,
+    Row,
     Space,
     Spin,
     Tag,
@@ -33,7 +34,7 @@ import { useQuizSelections } from "../context/QuizSelectionsContext";
 import { useUserProfile } from "../context/UserProfileContext";
 import { socket } from "../socket";
 
-const { Text } = Typography;
+const { Title, Text } = Typography;
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:4000";
 
@@ -162,15 +163,17 @@ export default function MyCoursesPage() {
     }, []);
 
     const loadUserCourses = useCallback(
-        async (signal) => {
+        async (signal, { silent = false } = {}) => {
             if (!userId) {
                 setCourses([]);
                 setLoadingCourses(false);
                 return;
             }
 
-            setLoadingCourses(true);
-            setHasFetchError(false);
+            if (!silent) {
+                setLoadingCourses(true);
+                setHasFetchError(false);
+            }
 
             try {
                 const url = new URL(`${API_BASE}/api/my-courses`);
@@ -186,14 +189,15 @@ export default function MyCoursesPage() {
 
                 if (!signal?.aborted) {
                     setCourses(memberCourses);
+                    setHasFetchError(false);
                 }
             } catch (err) {
                 if (err?.name === "AbortError") return;
-                if (!signal?.aborted) {
+                if (!signal?.aborted && !silent) {
                     setHasFetchError(true);
                 }
             } finally {
-                if (!signal?.aborted) {
+                if (!signal?.aborted && !silent) {
                     setLoadingCourses(false);
                 }
             }
@@ -209,36 +213,12 @@ export default function MyCoursesPage() {
         return () => controller.abort();
     }, [profileLoading, loadDisciplines, loadUserCourses]);
 
-    const disciplineById = useMemo(() => {
-        const map = new Map();
-        for (const d of disciplines) {
-            if (d?._id) map.set(String(d._id), d);
-        }
-        return map;
-    }, [disciplines]);
-
-    const subscribedCourseIdsKey = useMemo(
-        () =>
-            courses
-                .map((c) => (typeof c?._id === "string" ? c._id.trim() : ""))
-                .filter(Boolean)
-                .sort()
-                .join(","),
-        [courses]
-    );
-
     useEffect(() => {
-        if (!subscribedCourseIdsKey) return;
-        const courseIds = subscribedCourseIdsKey.split(",");
+        if (profileLoading || !userId) return;
 
-        const subscribeAll = () => {
-            for (const courseId of courseIds) {
-                socket.emit("course:subscribe", { courseId });
-            }
+        const handleUserSynced = () => {
+            loadUserCourses(undefined, { silent: true });
         };
-
-        subscribeAll();
-        socket.on("connect", subscribeAll);
 
         const handleCourseUpdated = (payload = {}) => {
             const incoming = payload.course;
@@ -251,8 +231,13 @@ export default function MyCoursesPage() {
             if (!updatedId || !incoming) return;
 
             setCourses((prev) => {
-                if (userId && !isUserMemberOfCourse(incoming, userId)) {
+                if (!isUserMemberOfCourse(incoming, userId)) {
                     return prev.filter((c) => c._id !== updatedId);
+                }
+
+                const exists = prev.some((c) => c._id === updatedId);
+                if (!exists) {
+                    return [incoming, ...prev];
                 }
 
                 return prev.map((existing) => {
@@ -267,15 +252,21 @@ export default function MyCoursesPage() {
         };
 
         socket.on("course:updated", handleCourseUpdated);
+        window.addEventListener("course:user-synced", handleUserSynced);
 
         return () => {
-            socket.off("connect", subscribeAll);
             socket.off("course:updated", handleCourseUpdated);
-            for (const courseId of courseIds) {
-                socket.emit("course:unsubscribe", { courseId });
-            }
+            window.removeEventListener("course:user-synced", handleUserSynced);
         };
-    }, [subscribedCourseIdsKey, userId]);
+    }, [profileLoading, userId, loadUserCourses]);
+
+    const disciplineById = useMemo(() => {
+        const map = new Map();
+        for (const d of disciplines) {
+            if (d?._id) map.set(String(d._id), d);
+        }
+        return map;
+    }, [disciplines]);
 
     const openVotesTotal = useMemo(
         () =>
@@ -438,10 +429,10 @@ export default function MyCoursesPage() {
     return (
         <div
             style={{
-                maxWidth: 980,
+                maxWidth: 1060,
                 width: "100%",
                 margin: "0 auto",
-                padding: isMobile ? "16px 12px 48px" : "24px 16px 48px",
+                padding: isMobile ? "16px 12px 56px" : "24px 16px 56px",
                 overflowX: "clip"
             }}
         >
@@ -480,24 +471,26 @@ export default function MyCoursesPage() {
                 </Space>
             </div>
 
-            <Card styles={{ body: { padding: isMobile ? "14px 12px" : "20px 24px" } }}>
+            <Card
+                style={{ marginBottom: 24 }}
+                styles={{ body: { padding: isMobile ? "14px 12px" : "20px 24px" } }}
+            >
                 <div
                     style={{
                         display: "flex",
                         flexDirection: isMobile ? "column" : "row",
                         justifyContent: "space-between",
                         alignItems: isMobile ? "stretch" : "center",
-                        gap: 12,
-                        marginBottom: 16
+                        gap: 12
                     }}
                 >
                     <Space size={8} wrap>
-                        <TeamOutlined />
-                        <Text strong style={{ fontSize: 16 }}>
+                        <TeamOutlined style={{ fontSize: 20, color: "#722ed1" }} />
+                        <Title level={3} style={{ margin: 0 }}>
                             {isBg
                                 ? "Моите съвместни курсове"
                                 : "My Collaborative Courses"}
-                        </Text>
+                        </Title>
                         <Tag color="blue" style={{ margin: 0 }}>
                             {courses.length}
                         </Tag>
@@ -524,10 +517,9 @@ export default function MyCoursesPage() {
                     </div>
                 </div>
 
-                <Divider style={{ margin: "0 0 16px 0" }} />
-
                 {courses.length > 0 && (
-                    <div style={{ marginBottom: 16 }}>
+                    <>
+                        <Divider style={{ margin: "16px 0" }} />
                         <Input
                             allowClear
                             prefix={
@@ -542,29 +534,31 @@ export default function MyCoursesPage() {
                             onChange={(e) => setSearchQuery(e.target.value)}
                             style={{ maxWidth: isMobile ? "100%" : 360 }}
                         />
-                    </div>
+                    </>
                 )}
+            </Card>
 
-                {loadingCourses ? (
-                    <div style={{ padding: 36, textAlign: "center" }}>
-                        <Spin />
-                    </div>
-                ) : hasFetchError ? (
-                    <Alert
-                        type="error"
-                        showIcon
-                        message={
-                            isBg
-                                ? "Грешка при зареждане"
-                                : "Error loading courses"
-                        }
-                        description={
-                            isBg
-                                ? "Неуспешно зареждане на курсовете."
-                                : "Could not load your courses."
-                        }
-                    />
-                ) : courses.length === 0 ? (
+            {loadingCourses ? (
+                <div style={{ padding: 48, textAlign: "center" }}>
+                    <Spin size="large" />
+                </div>
+            ) : hasFetchError ? (
+                <Alert
+                    type="error"
+                    showIcon
+                    message={
+                        isBg
+                            ? "Грешка при зареждане"
+                            : "Error loading courses"
+                    }
+                    description={
+                        isBg
+                            ? "Неуспешно зареждане на курсовете."
+                            : "Could not load your courses."
+                    }
+                />
+            ) : courses.length === 0 ? (
+                <Card>
                     <Empty
                         description={
                             isBg
@@ -598,7 +592,9 @@ export default function MyCoursesPage() {
                             </Button>
                         </Space>
                     </Empty>
-                ) : filteredCourses.length === 0 ? (
+                </Card>
+            ) : filteredCourses.length === 0 ? (
+                <Card>
                     <Empty
                         description={
                             isBg
@@ -606,182 +602,192 @@ export default function MyCoursesPage() {
                                 : "No matching courses found."
                         }
                     />
-                ) : (
-                    <List
-                        dataSource={filteredCourses}
-                        renderItem={(course) => {
-                            const courseId = course._id;
-                            const topicCount = Array.isArray(course.topics)
-                                ? course.topics.length
+                </Card>
+            ) : (
+                <Row gutter={[16, 16]}>
+                    {filteredCourses.map((course) => {
+                        const courseId = course._id;
+                        const topicCount = Array.isArray(course.topics)
+                            ? course.topics.length
+                            : 0;
+                        const questionCount = getCourseQuestionTotal(course);
+                        const memberCount = Array.isArray(course.members)
+                            ? course.members.length
+                            : 1;
+                        const openProposalsCount = Array.isArray(course.proposals)
+                            ? course.proposals.filter(
+                                (p) => p?.status === "open"
+                            ).length
+                            : typeof course.openProposalCount === "number"
+                                ? course.openProposalCount
                                 : 0;
-                            const questionCount = getCourseQuestionTotal(course);
-                            const memberCount = Array.isArray(course.members)
-                                ? course.members.length
-                                : 1;
-                            const openProposalsCount = Array.isArray(course.proposals)
-                                ? course.proposals.filter(
-                                    (p) => p?.status === "open"
-                                ).length
-                                : typeof course.openProposalCount === "number"
-                                    ? course.openProposalCount
-                                    : 0;
 
-                            const discId = getDisciplineId(course.disciplineId);
-                            const discName =
-                                getDisciplineName(course.disciplineId) ||
-                                disciplineById.get(discId)?.name ||
-                                "";
+                        const discId = getDisciplineId(course.disciplineId);
+                        const discName =
+                            getDisciplineName(course.disciplineId) ||
+                            disciplineById.get(discId)?.name ||
+                            "";
 
-                            return (
-                                <List.Item
-                                    key={courseId}
+                        const handleCardOpen = () => {
+                            if (!courseId) return;
+                            navigate(`/profile/courses/${encodeURIComponent(courseId)}`);
+                        };
+
+                        return (
+                            <Col xs={24} md={12} key={courseId}>
+                                <Card
+                                    hoverable
+                                    onClick={handleCardOpen}
                                     style={{
-                                        display: "block",
-                                        paddingInline: 0
+                                        height: "100%",
+                                        display: "flex",
+                                        flexDirection: "column",
+                                        cursor: "pointer"
+                                    }}
+                                    styles={{
+                                        body: {
+                                            flex: 1,
+                                            display: "flex",
+                                            flexDirection: "column",
+                                            justifyContent: "space-between"
+                                        }
                                     }}
                                 >
-                                    <div
-                                        style={{
-                                            display: "flex",
-                                            flexDirection: isMobile ? "column" : "row",
-                                            justifyContent: "space-between",
-                                            alignItems: isMobile
-                                                ? "stretch"
-                                                : "flex-start",
-                                            gap: 12,
-                                            minWidth: 0
-                                        }}
-                                    >
-                                        <div style={{ flex: 1, minWidth: 0 }}>
-                                            <Space
-                                                wrap
-                                                size={[6, 4]}
-                                                style={{ marginBottom: 4 }}
-                                            >
-                                                <Text
-                                                    strong
-                                                    style={{
-                                                        fontSize: 15,
-                                                        cursor: "pointer",
-                                                        overflowWrap: "anywhere"
-                                                    }}
-                                                    onClick={() =>
-                                                        navigate(
-                                                            `/profile/courses/${encodeURIComponent(courseId)}`
-                                                        )
-                                                    }
-                                                >
-                                                    {course.title}
-                                                </Text>
-                                                {discName && (
-                                                    <Tag
-                                                        color="geekblue"
-                                                        style={{ margin: 0 }}
-                                                    >
-                                                        {discName}
-                                                    </Tag>
-                                                )}
-                                            </Space>
-
-                                            <div style={{ marginBottom: 10 }}>
-                                                <Text
-                                                    type="secondary"
-                                                    style={{ fontSize: 12 }}
-                                                >
-                                                    {topicCount}{" "}
-                                                    {isBg
-                                                        ? topicCount === 1
-                                                            ? "тема"
-                                                            : "теми"
-                                                        : topicCount === 1
-                                                            ? "topic"
-                                                            : "topics"}{" "}
-                                                    · {questionCount}{" "}
-                                                    {isBg
-                                                        ? questionCount === 1
-                                                            ? "въпрос"
-                                                            : "въпроса"
-                                                        : questionCount === 1
-                                                            ? "question"
-                                                            : "questions"}
-                                                </Text>
-                                            </div>
-
-                                            <div
+                                    <div>
+                                        <div
+                                            style={{
+                                                display: "flex",
+                                                justifyContent: "space-between",
+                                                alignItems: "flex-start",
+                                                gap: 8,
+                                                marginBottom: 8
+                                            }}
+                                        >
+                                            <Title
+                                                level={4}
                                                 style={{
-                                                    display: "flex",
-                                                    flexWrap: "wrap",
-                                                    gap: 8
+                                                    margin: 0,
+                                                    fontSize: 17,
+                                                    overflowWrap: "anywhere"
                                                 }}
                                             >
-                                                <Button
-                                                    size="small"
-                                                    icon={<PlayCircleOutlined />}
-                                                    disabled={questionCount === 0}
-                                                    onClick={() => handleStartCourseQuiz(course)}
-                                                >
-                                                    {isBg ? "Тествай" : "Quiz"}
-                                                </Button>
-                                            </div>
+                                                {course.title}
+                                            </Title>
                                         </div>
+
+                                        {discName && (
+                                            <Space
+                                                size={[6, 6]}
+                                                wrap
+                                                style={{ marginBottom: 10 }}
+                                            >
+                                                <Tag
+                                                    color="geekblue"
+                                                    style={{ margin: 0 }}
+                                                >
+                                                    {discName}
+                                                </Tag>
+                                            </Space>
+                                        )}
 
                                         <div
                                             style={{
                                                 display: "flex",
-                                                flexDirection: isMobile
-                                                    ? "row"
-                                                    : "column",
-                                                flexWrap: "wrap",
-                                                alignItems: isMobile
-                                                    ? "center"
-                                                    : "flex-end",
+                                                justifyContent: "space-between",
+                                                alignItems: "center",
                                                 gap: 8,
-                                                flexShrink: 0
+                                                flexWrap: "wrap",
+                                                marginBottom: 14
                                             }}
                                         >
-                                            <Space size={6} wrap>
-                                                <Tag
-                                                    icon={<TeamOutlined />}
-                                                    color="purple"
-                                                    style={{ margin: 0 }}
-                                                >
-                                                    {memberCount}{" "}
-                                                    {isBg
-                                                        ? memberCount === 1
-                                                            ? "съсобственик"
-                                                            : "съсобственици"
-                                                        : memberCount === 1
-                                                            ? "member"
-                                                            : "members"}
-                                                </Tag>
+                                            <Text
+                                                type="secondary"
+                                                style={{ fontSize: 12 }}
+                                            >
+                                                {topicCount}{" "}
+                                                {isBg
+                                                    ? topicCount === 1
+                                                        ? "тема"
+                                                        : "теми"
+                                                    : topicCount === 1
+                                                        ? "topic"
+                                                        : "topics"}{" "}
+                                                · {questionCount}{" "}
+                                                {isBg
+                                                    ? questionCount === 1
+                                                        ? "въпрос"
+                                                        : "въпроса"
+                                                    : questionCount === 1
+                                                        ? "question"
+                                                        : "questions"}
+                                            </Text>
 
-                                                <Badge
-                                                    count={openProposalsCount}
+                                            <Tag
+                                                icon={<TeamOutlined />}
+                                                color="purple"
+                                                style={{ margin: 0 }}
+                                            >
+                                                {memberCount}{" "}
+                                                {isBg
+                                                    ? memberCount === 1
+                                                        ? "съсобственик"
+                                                        : "съсобственици"
+                                                    : memberCount === 1
+                                                        ? "co-owner"
+                                                        : "co-owners"}
+                                            </Tag>
+                                        </div>
+                                    </div>
+
+                                    <div
+                                        style={{
+                                            display: "flex",
+                                            justifyContent: "space-between",
+                                            alignItems: "center",
+                                            flexWrap: "wrap",
+                                            gap: 8,
+                                            paddingTop: 12,
+                                            borderTop: "1px solid #f0f0f0"
+                                        }}
+                                    >
+                                        <Button
+                                            size="small"
+                                            icon={<PlayCircleOutlined />}
+                                            disabled={questionCount === 0}
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                handleStartCourseQuiz(course);
+                                            }}
+                                        >
+                                            {isBg ? "Тествай" : "Practice Quiz"}
+                                        </Button>
+
+                                        <Space size={8} wrap>
+                                            <Badge
+                                                count={openProposalsCount}
+                                                size="small"
+                                            >
+                                                <Button
                                                     size="small"
+                                                    icon={<AuditOutlined />}
+                                                    type={
+                                                        openProposalsCount > 0
+                                                            ? "primary"
+                                                            : "default"
+                                                    }
+                                                    ghost={
+                                                        openProposalsCount > 0
+                                                    }
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        handleCardOpen();
+                                                    }}
                                                 >
-                                                    <Button
-                                                        size="small"
-                                                        icon={<AuditOutlined />}
-                                                        type={
-                                                            openProposalsCount > 0
-                                                                ? "primary"
-                                                                : "default"
-                                                        }
-                                                        ghost={
-                                                            openProposalsCount > 0
-                                                        }
-                                                        onClick={() =>
-                                                            navigate(
-                                                                `/profile/courses/${encodeURIComponent(courseId)}`
-                                                            )
-                                                        }
-                                                    >
-                                                        {isBg
-                                                            ? "Гласувания"
-                                                            : "Votes"}
-                                                    </Button>
-                                                </Badge>
-                                            </Space>
+                                                    {isBg
+                                                        ? "Гласувания"
+                                                        : "Votes"}
+                                                </Button>
+                                            </Badge>
 
                                             {course.inviteCode && (
                                                 <Button
@@ -798,29 +804,31 @@ export default function MyCoursesPage() {
                                                             <LinkOutlined />
                                                         )
                                                     }
-                                                    onClick={() =>
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
                                                         handleCopyInviteLink(
                                                             course
-                                                        )
-                                                    }
+                                                        );
+                                                    }}
                                                 >
-                                                    {copiedInviteCourseId === courseId
+                                                    {copiedInviteCourseId ===
+                                                        courseId
                                                         ? isBg
                                                             ? "Копирано!"
-                                                            : "Link Copied!"
+                                                            : "Copied!"
                                                         : isBg
                                                             ? `Покана (${course.inviteCode})`
-                                                            : `Copy Invite (${course.inviteCode})`}
+                                                            : `Invite (${course.inviteCode})`}
                                                 </Button>
                                             )}
-                                        </div>
+                                        </Space>
                                     </div>
-                                </List.Item>
-                            );
-                        }}
-                    />
-                )}
-            </Card>
+                                </Card>
+                            </Col>
+                        );
+                    })}
+                </Row>
+            )}
 
             <Modal
                 open={isJoinModalOpen}
