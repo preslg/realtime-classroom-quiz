@@ -15,10 +15,12 @@ export default function DeleteProposalModal({
 }) {
     return (
         <Modal
+            className="collab-navy-modal"
+            style={{ maxWidth: "calc(100vw - 24px)" }}
             open={Boolean(target)}
             title={
-                <Space>
-                    <ExclamationCircleOutlined style={{ color: "#ff4d4f" }} />
+                <Space style={{ color: "#ffffff" }}>
+                    <ExclamationCircleOutlined style={{ color: "#ff7875" }} />
                     <span>
                         {isBg
                             ? "Предложение за изтриване (Гласуване)"
@@ -29,13 +31,14 @@ export default function DeleteProposalModal({
             okText={isBg ? "Пусни за гласуване" : "Submit Proposal"}
             okButtonProps={{ danger: true }}
             cancelText={isBg ? "Отказ" : "Cancel"}
+            cancelButtonProps={{ className: "collab-navy-cancel-btn" }}
             confirmLoading={submitting}
             onOk={onOk}
             onCancel={onCancel}
-            destroyOnClose
+            destroyOnHidden
         >
             <Space direction="vertical" style={{ width: "100%", marginTop: 8 }}>
-                <Text>
+                <Text style={{ color: "#ffffff" }}>
                     {target?.kind === "topic"
                         ? isBg
                             ? `Изтриването на чужда тема изисква одобрение с мнозинство: „${target.label}“.`
@@ -45,6 +48,7 @@ export default function DeleteProposalModal({
                             : `Deleting a co-owner's question requires a majority vote: "${target?.label}".`}
                 </Text>
                 <Input
+                    className="collab-navy-input"
                     placeholder={
                         isBg
                             ? "Причина за изтриването (по избор)..."

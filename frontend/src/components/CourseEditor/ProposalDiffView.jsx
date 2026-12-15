@@ -74,39 +74,31 @@ export default function ProposalDiffView({ proposal, targetTopic, isBg = false }
     }
 
     return (
-        <div
-            style={{
-                marginTop: 8,
-                padding: "8px 12px",
-                borderRadius: 6,
-                background: "#fafafa",
-                border: "1px solid #f0f0f0"
-            }}
-        >
+        <div className="collab-navy-diff-box">
             {existingQ ? (
                 <>
                     {promptChanged ? (
                         <div style={{ marginBottom: 8 }}>
-                            <Text strong style={{ fontSize: 12, display: "block" }}>
+                            <Text strong style={{ fontSize: 12, display: "block", color: "#ffffff" }}>
                                 {isBg ? "Въпрос:" : "Question Prompt:"}
                             </Text>
                             <div>
-                                <Text delete type="danger" style={{ fontSize: 12 }}>
+                                <Text delete className="collab-navy-diff-removed" style={{ fontSize: 12 }}>
                                     {oldPrompt}
                                 </Text>
                             </div>
                             <div>
-                                <Text strong type="success" style={{ fontSize: 12 }}>
+                                <Text strong className="collab-navy-diff-added" style={{ fontSize: 12 }}>
                                     {newPrompt}
                                 </Text>
                             </div>
                         </div>
                     ) : (
                         <div style={{ marginBottom: 8 }}>
-                            <Text strong style={{ fontSize: 12 }}>
+                            <Text strong style={{ fontSize: 12, color: "#ffffff" }}>
                                 {isBg ? "Въпрос:" : "Question:"}{" "}
                             </Text>
-                            <Text style={{ fontSize: 12 }}>{newPrompt}</Text>
+                            <Text style={{ fontSize: 12, color: "#ffffff" }}>{newPrompt}</Text>
                         </div>
                     )}
 
@@ -117,13 +109,13 @@ export default function ProposalDiffView({ proposal, targetTopic, isBg = false }
                                 if (item.type === "added") {
                                     return (
                                         <div key={item.index} style={{ fontSize: 12 }}>
-                                            <Tag color="green">
+                                            <Tag className="collab-navy-tag">
                                                 {isBg ? "Добавена" : "Added"}
                                             </Tag>
-                                            <Text strong>{optLabel}:</Text>{" "}
-                                            <Text type="success">{item.newText}</Text>
+                                            <Text strong style={{ color: "#ffffff" }}>{optLabel}:</Text>{" "}
+                                            <Text className="collab-navy-diff-added">{item.newText}</Text>
                                             {item.newCorrect && (
-                                                <Tag color="success" style={{ marginLeft: 6 }}>
+                                                <Tag className="collab-navy-tag" style={{ marginLeft: 6 }}>
                                                     {isBg ? "Верен" : "Correct"}
                                                 </Tag>
                                             )}
@@ -133,11 +125,11 @@ export default function ProposalDiffView({ proposal, targetTopic, isBg = false }
                                 if (item.type === "removed") {
                                     return (
                                         <div key={item.index} style={{ fontSize: 12 }}>
-                                            <Tag color="red">
+                                            <Tag className="collab-navy-tag">
                                                 {isBg ? "Премахната" : "Removed"}
                                             </Tag>
-                                            <Text strong>{optLabel}:</Text>{" "}
-                                            <Text delete type="danger">
+                                            <Text strong style={{ color: "#ffffff" }}>{optLabel}:</Text>{" "}
+                                            <Text delete className="collab-navy-diff-removed">
                                                 {item.oldText}
                                             </Text>
                                         </div>
@@ -145,21 +137,21 @@ export default function ProposalDiffView({ proposal, targetTopic, isBg = false }
                                 }
                                 return (
                                     <div key={item.index} style={{ fontSize: 12 }}>
-                                        <Text strong>{optLabel}: </Text>
+                                        <Text strong style={{ color: "#ffffff" }}>{optLabel}: </Text>
                                         {item.textChanged && (
                                             <>
-                                                <Text delete type="danger">
+                                                <Text delete className="collab-navy-diff-removed">
                                                     {item.oldText}
                                                 </Text>{" "}
-                                                →{" "}
-                                                <Text strong type="success">
+                                                <span className="collab-navy-diff-arrow">→</span>{" "}
+                                                <Text strong className="collab-navy-diff-added">
                                                     {item.newText}
                                                 </Text>
                                             </>
                                         )}
                                         {item.correctChanged && (
                                             <Tag
-                                                color={item.newCorrect ? "success" : "default"}
+                                                className="collab-navy-tag"
                                                 style={{ marginLeft: 6 }}
                                             >
                                                 {item.newCorrect
@@ -173,7 +165,7 @@ export default function ProposalDiffView({ proposal, targetTopic, isBg = false }
                                         )}
                                         {item.explanationChanged && (
                                             <div style={{ marginTop: 2 }}>
-                                                <Text type="secondary">
+                                                <Text className="collab-navy-muted">
                                                     {isBg ? "Обяснение:" : "Explanation:"}{" "}
                                                     {item.newExplanation || "—"}
                                                 </Text>
@@ -184,7 +176,7 @@ export default function ProposalDiffView({ proposal, targetTopic, isBg = false }
                             })}
                         </div>
                     ) : (
-                        <Text type="secondary" style={{ fontSize: 12 }}>
+                        <Text className="collab-navy-muted" style={{ fontSize: 12 }}>
                             {isBg
                                 ? "Няма промени в опциите."
                                 : "No option changes."}
@@ -192,7 +184,7 @@ export default function ProposalDiffView({ proposal, targetTopic, isBg = false }
                     )}
                 </>
             ) : (
-                <Text type="secondary" style={{ fontSize: 12 }}>
+                <Text className="collab-navy-muted" style={{ fontSize: 12 }}>
                     {newPrompt}
                 </Text>
             )}

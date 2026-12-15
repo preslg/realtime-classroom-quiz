@@ -18,7 +18,6 @@ import {
     message
 } from "antd";
 import {
-    ArrowLeftOutlined,
     AuditOutlined,
     BookOutlined,
     CheckOutlined,
@@ -420,7 +419,7 @@ export default function MyCoursesPage() {
 
     if (profileLoading) {
         return (
-            <div style={{ padding: 48, textAlign: "center" }}>
+            <div className="collab-page-shell" style={{ padding: 48, textAlign: "center" }}>
                 <Spin size="large" />
             </div>
         );
@@ -428,444 +427,435 @@ export default function MyCoursesPage() {
 
     return (
         <div
+            className="collab-page-shell"
             style={{
-                maxWidth: 1060,
-                width: "100%",
-                margin: "0 auto",
                 padding: isMobile ? "16px 12px 56px" : "24px 16px 56px",
                 overflowX: "clip"
             }}
         >
-            <div
-                style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    flexWrap: "wrap",
-                    gap: 10,
-                    marginBottom: 16
-                }}
-            >
-                <Button
-                    type="text"
-                    icon={<ArrowLeftOutlined />}
-                    onClick={() => navigate("/")}
-                    style={{ paddingInline: 0 }}
+            <div style={{ maxWidth: 1060, width: "100%", margin: "0 auto" }}>
+                <Card
+                    className="collab-navy-card"
+                    style={{ marginBottom: 24 }}
+                    styles={{ body: { padding: isMobile ? "14px 12px" : "20px 24px" } }}
                 >
-                    {isBg ? "Обратно към тестовете" : "Back to Quiz Builder"}
-                </Button>
-
-                <Space wrap size={8}>
-                    <Button
-                        icon={<BookOutlined />}
-                        onClick={() => navigate("/public-courses")}
-                    >
-                        {isBg ? "Публични курсове" : "Public Courses"}
-                    </Button>
-                    <Button
-                        icon={<UserAddOutlined />}
-                        onClick={() => setIsJoinModalOpen(true)}
-                    >
-                        {isBg ? "Присъедини се с код" : "Join with Code"}
-                    </Button>
-                </Space>
-            </div>
-
-            <Card
-                style={{ marginBottom: 24 }}
-                styles={{ body: { padding: isMobile ? "14px 12px" : "20px 24px" } }}
-            >
-                <div
-                    style={{
-                        display: "flex",
-                        flexDirection: isMobile ? "column" : "row",
-                        justifyContent: "space-between",
-                        alignItems: isMobile ? "stretch" : "center",
-                        gap: 12
-                    }}
-                >
-                    <Space size={8} wrap>
-                        <TeamOutlined style={{ fontSize: 20, color: "#722ed1" }} />
-                        <Title level={3} style={{ margin: 0 }}>
-                            {isBg
-                                ? "Моите съвместни курсове"
-                                : "My Collaborative Courses"}
-                        </Title>
-                        <Tag color="blue" style={{ margin: 0 }}>
-                            {courses.length}
-                        </Tag>
-                        {openVotesTotal > 0 && (
-                            <Badge count={openVotesTotal} size="small" />
-                        )}
-                    </Space>
-
                     <div
                         style={{
                             display: "flex",
-                            flexWrap: "wrap",
-                            gap: 8,
-                            justifyContent: isMobile ? "flex-start" : "flex-end"
+                            flexDirection: isMobile ? "column" : "row",
+                            justifyContent: "space-between",
+                            alignItems: isMobile ? "stretch" : "center",
+                            gap: 12
                         }}
                     >
-                        <Button
-                            type="primary"
-                            icon={<PlusOutlined />}
-                            onClick={handleNavigateToCreateCourse}
+                        <Space size={8} wrap>
+                            <TeamOutlined style={{ fontSize: 20, color: "var(--collab-navy-text-light)" }} />
+                            <Title level={3} style={{ margin: 0, color: "#ffffff" }}>
+                                {isBg
+                                    ? "Моите съвместни курсове"
+                                    : "My Collaborative Courses"}
+                            </Title>
+                            <Tag className="collab-navy-tag" style={{ margin: 0 }}>
+                                {courses.length}
+                            </Tag>
+                            {openVotesTotal > 0 && (
+                                <Badge
+                                    className="collab-navy-badge"
+                                    count={openVotesTotal}
+                                    size="small"
+                                />
+                            )}
+                        </Space>
+
+                        <Space
+                            wrap
+                            size={8}
+                            style={{
+                                justifyContent: isMobile ? "flex-start" : "flex-end"
+                            }}
                         >
-                            {isBg ? "Нов курс" : "New Course"}
-                        </Button>
-                    </div>
-                </div>
-
-                {courses.length > 0 && (
-                    <>
-                        <Divider style={{ margin: "16px 0" }} />
-                        <Input
-                            allowClear
-                            prefix={
-                                <SearchOutlined style={{ color: "#bfbfbf" }} />
-                            }
-                            placeholder={
-                                isBg
-                                    ? "Търси по заглавие или дисциплина..."
-                                    : "Filter by title or discipline..."
-                            }
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            style={{ maxWidth: isMobile ? "100%" : 360 }}
-                        />
-                    </>
-                )}
-            </Card>
-
-            {loadingCourses ? (
-                <div style={{ padding: 48, textAlign: "center" }}>
-                    <Spin size="large" />
-                </div>
-            ) : hasFetchError ? (
-                <Alert
-                    type="error"
-                    showIcon
-                    message={
-                        isBg
-                            ? "Грешка при зареждане"
-                            : "Error loading courses"
-                    }
-                    description={
-                        isBg
-                            ? "Неуспешно зареждане на курсовете."
-                            : "Could not load your courses."
-                    }
-                />
-            ) : courses.length === 0 ? (
-                <Card>
-                    <Empty
-                        description={
-                            isBg
-                                ? "Все още не участвате в нито един курс. Създайте нов, присъединете се чрез код или разгледайте публичните курсове."
-                                : "You haven't joined or created any courses yet."
-                        }
-                    >
-                        <Space wrap style={{ justifyContent: "center" }}>
+                            <Button
+                                className="collab-navy-action-btn"
+                                icon={<UserAddOutlined />}
+                                onClick={() => setIsJoinModalOpen(true)}
+                            >
+                                {isBg ? "Присъедини се с код" : "Join with Code"}
+                            </Button>
                             <Button
                                 type="primary"
                                 icon={<PlusOutlined />}
                                 onClick={handleNavigateToCreateCourse}
                             >
-                                {isBg ? "Създай курс" : "Create Course"}
-                            </Button>
-                            <Button
-                                icon={<UserAddOutlined />}
-                                onClick={() => setIsJoinModalOpen(true)}
-                            >
-                                {isBg
-                                    ? "Въведи код за покана"
-                                    : "Join with Code"}
-                            </Button>
-                            <Button
-                                icon={<BookOutlined />}
-                                onClick={() => navigate("/public-courses")}
-                            >
-                                {isBg
-                                    ? "Публични курсове"
-                                    : "Public Courses"}
+                                {isBg ? "Нов курс" : "New Course"}
                             </Button>
                         </Space>
-                    </Empty>
+                    </div>
+
+                    {courses.length > 0 && (
+                        <>
+                            <Divider className="collab-navy-divider" style={{ margin: "16px 0" }} />
+                            <Input
+                                allowClear
+                                className="collab-navy-input"
+                                prefix={
+                                    <SearchOutlined style={{ color: "var(--collab-navy-text-light)" }} />
+                                }
+                                placeholder={
+                                    isBg
+                                        ? "Търси по заглавие или дисциплина..."
+                                        : "Filter by title or discipline..."
+                                }
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                style={{ maxWidth: isMobile ? "100%" : 360 }}
+                            />
+                        </>
+                    )}
                 </Card>
-            ) : filteredCourses.length === 0 ? (
-                <Card>
-                    <Empty
+
+                {loadingCourses ? (
+                    <div style={{ padding: 48, textAlign: "center" }}>
+                        <Spin size="large" />
+                    </div>
+                ) : hasFetchError ? (
+                    <Alert
+                        type="error"
+                        showIcon
+                        message={
+                            isBg
+                                ? "Грешка при зареждане"
+                                : "Error loading courses"
+                        }
                         description={
                             isBg
-                                ? "Няма намерени курсове."
-                                : "No matching courses found."
+                                ? "Неуспешно зареждане на курсовете."
+                                : "Could not load your courses."
                         }
                     />
-                </Card>
-            ) : (
-                <Row gutter={[16, 16]}>
-                    {filteredCourses.map((course) => {
-                        const courseId = course._id;
-                        const topicCount = Array.isArray(course.topics)
-                            ? course.topics.length
-                            : 0;
-                        const questionCount = getCourseQuestionTotal(course);
-                        const memberCount = Array.isArray(course.members)
-                            ? course.members.length
-                            : 1;
-                        const openProposalsCount = Array.isArray(course.proposals)
-                            ? course.proposals.filter(
-                                (p) => p?.status === "open"
-                            ).length
-                            : typeof course.openProposalCount === "number"
-                                ? course.openProposalCount
+                ) : courses.length === 0 ? (
+                    <Card className="collab-navy-card">
+                        <Empty
+                            className="collab-navy-empty"
+                            description={
+                                isBg
+                                    ? "Все още не участвате в нито един курс. Създайте нов, присъединете се чрез код или разгледайте публичните курсове."
+                                    : "You haven't joined or created any courses yet."
+                            }
+                        >
+                            <Space wrap style={{ justifyContent: "center" }}>
+                                <Button
+                                    type="primary"
+                                    icon={<PlusOutlined />}
+                                    onClick={handleNavigateToCreateCourse}
+                                >
+                                    {isBg ? "Създай курс" : "Create Course"}
+                                </Button>
+                                <Button
+                                    className="collab-navy-action-btn"
+                                    icon={<UserAddOutlined />}
+                                    onClick={() => setIsJoinModalOpen(true)}
+                                >
+                                    {isBg
+                                        ? "Въведи код за покана"
+                                        : "Join with Code"}
+                                </Button>
+                                <Button
+                                    className="collab-navy-action-btn"
+                                    icon={<BookOutlined />}
+                                    onClick={() => navigate("/public-courses")}
+                                >
+                                    {isBg
+                                        ? "Публични курсове"
+                                        : "Public Courses"}
+                                </Button>
+                            </Space>
+                        </Empty>
+                    </Card>
+                ) : filteredCourses.length === 0 ? (
+                    <Card className="collab-navy-card">
+                        <Empty
+                            className="collab-navy-empty"
+                            description={
+                                isBg
+                                    ? "Няма намерени курсове."
+                                    : "No matching courses found."
+                            }
+                        />
+                    </Card>
+                ) : (
+                    <Row gutter={[16, 16]}>
+                        {filteredCourses.map((course) => {
+                            const courseId = course._id;
+                            const topicCount = Array.isArray(course.topics)
+                                ? course.topics.length
                                 : 0;
+                            const questionCount = getCourseQuestionTotal(course);
+                            const memberCount = Array.isArray(course.members)
+                                ? course.members.length
+                                : 1;
+                            const openProposalsCount = Array.isArray(course.proposals)
+                                ? course.proposals.filter(
+                                    (p) => p?.status === "open"
+                                ).length
+                                : typeof course.openProposalCount === "number"
+                                    ? course.openProposalCount
+                                    : 0;
 
-                        const discId = getDisciplineId(course.disciplineId);
-                        const discName =
-                            getDisciplineName(course.disciplineId) ||
-                            disciplineById.get(discId)?.name ||
-                            "";
+                            const discId = getDisciplineId(course.disciplineId);
+                            const discName =
+                                getDisciplineName(course.disciplineId) ||
+                                disciplineById.get(discId)?.name ||
+                                "";
 
-                        const handleCardOpen = () => {
-                            if (!courseId) return;
-                            navigate(`/profile/courses/${encodeURIComponent(courseId)}`);
-                        };
+                            const handleCardOpen = () => {
+                                if (!courseId) return;
+                                navigate(`/profile/courses/${encodeURIComponent(courseId)}`);
+                            };
 
-                        return (
-                            <Col xs={24} md={12} key={courseId}>
-                                <Card
-                                    hoverable
-                                    onClick={handleCardOpen}
-                                    style={{
-                                        height: "100%",
-                                        display: "flex",
-                                        flexDirection: "column",
-                                        cursor: "pointer"
-                                    }}
-                                    styles={{
-                                        body: {
-                                            flex: 1,
+                            return (
+                                <Col xs={24} md={12} key={courseId}>
+                                    <Card
+                                        hoverable
+                                        className="collab-navy-card"
+                                        onClick={handleCardOpen}
+                                        style={{
+                                            height: "100%",
                                             display: "flex",
                                             flexDirection: "column",
-                                            justifyContent: "space-between"
-                                        }
-                                    }}
-                                >
-                                    <div>
-                                        <div
-                                            style={{
+                                            cursor: "pointer"
+                                        }}
+                                        styles={{
+                                            body: {
+                                                flex: 1,
                                                 display: "flex",
-                                                justifyContent: "space-between",
-                                                alignItems: "flex-start",
-                                                gap: 8,
-                                                marginBottom: 8
-                                            }}
-                                        >
-                                            <Title
-                                                level={4}
+                                                flexDirection: "column",
+                                                justifyContent: "space-between"
+                                            }
+                                        }}
+                                    >
+                                        <div>
+                                            <div
                                                 style={{
-                                                    margin: 0,
-                                                    fontSize: 17,
-                                                    overflowWrap: "anywhere"
+                                                    display: "flex",
+                                                    justifyContent: "space-between",
+                                                    alignItems: "flex-start",
+                                                    gap: 8,
+                                                    marginBottom: 8
                                                 }}
                                             >
-                                                {course.title}
-                                            </Title>
-                                        </div>
+                                                <Title
+                                                    level={4}
+                                                    style={{
+                                                        margin: 0,
+                                                        fontSize: 17,
+                                                        color: "#ffffff",
+                                                        overflowWrap: "anywhere"
+                                                    }}
+                                                >
+                                                    {course.title}
+                                                </Title>
+                                            </div>
 
-                                        {discName && (
-                                            <Space
-                                                size={[6, 6]}
-                                                wrap
-                                                style={{ marginBottom: 10 }}
+                                            {discName && (
+                                                <Space
+                                                    size={[6, 6]}
+                                                    wrap
+                                                    style={{ marginBottom: 10 }}
+                                                >
+                                                    <Tag
+                                                        className="collab-navy-tag"
+                                                        style={{ margin: 0 }}
+                                                    >
+                                                        {discName}
+                                                    </Tag>
+                                                </Space>
+                                            )}
+
+                                            <div
+                                                style={{
+                                                    display: "flex",
+                                                    justifyContent: "space-between",
+                                                    alignItems: "center",
+                                                    gap: 8,
+                                                    flexWrap: "wrap",
+                                                    marginBottom: 14
+                                                }}
                                             >
+                                                <Text
+                                                    className="collab-navy-muted"
+                                                    style={{ fontSize: 12 }}
+                                                >
+                                                    {topicCount}{" "}
+                                                    {isBg
+                                                        ? topicCount === 1
+                                                            ? "тема"
+                                                            : "теми"
+                                                        : topicCount === 1
+                                                            ? "topic"
+                                                            : "topics"}{" "}
+                                                    · {questionCount}{" "}
+                                                    {isBg
+                                                        ? questionCount === 1
+                                                            ? "въпрос"
+                                                            : "въпроса"
+                                                        : questionCount === 1
+                                                            ? "question"
+                                                            : "questions"}
+                                                </Text>
+
                                                 <Tag
-                                                    color="geekblue"
+                                                    className="collab-navy-tag"
+                                                    icon={<TeamOutlined />}
                                                     style={{ margin: 0 }}
                                                 >
-                                                    {discName}
+                                                    {memberCount}{" "}
+                                                    {isBg
+                                                        ? memberCount === 1
+                                                            ? "съсобственик"
+                                                            : "съсобственици"
+                                                        : memberCount === 1
+                                                            ? "co-owner"
+                                                            : "co-owners"}
                                                 </Tag>
-                                            </Space>
-                                        )}
+                                            </div>
+                                        </div>
 
                                         <div
                                             style={{
                                                 display: "flex",
                                                 justifyContent: "space-between",
                                                 alignItems: "center",
-                                                gap: 8,
                                                 flexWrap: "wrap",
-                                                marginBottom: 14
+                                                gap: 8,
+                                                paddingTop: 12,
+                                                borderTop: "1px solid var(--collab-navy-border)"
                                             }}
                                         >
-                                            <Text
-                                                type="secondary"
-                                                style={{ fontSize: 12 }}
-                                            >
-                                                {topicCount}{" "}
-                                                {isBg
-                                                    ? topicCount === 1
-                                                        ? "тема"
-                                                        : "теми"
-                                                    : topicCount === 1
-                                                        ? "topic"
-                                                        : "topics"}{" "}
-                                                · {questionCount}{" "}
-                                                {isBg
-                                                    ? questionCount === 1
-                                                        ? "въпрос"
-                                                        : "въпроса"
-                                                    : questionCount === 1
-                                                        ? "question"
-                                                        : "questions"}
-                                            </Text>
-
-                                            <Tag
-                                                icon={<TeamOutlined />}
-                                                color="purple"
-                                                style={{ margin: 0 }}
-                                            >
-                                                {memberCount}{" "}
-                                                {isBg
-                                                    ? memberCount === 1
-                                                        ? "съсобственик"
-                                                        : "съсобственици"
-                                                    : memberCount === 1
-                                                        ? "co-owner"
-                                                        : "co-owners"}
-                                            </Tag>
-                                        </div>
-                                    </div>
-
-                                    <div
-                                        style={{
-                                            display: "flex",
-                                            justifyContent: "space-between",
-                                            alignItems: "center",
-                                            flexWrap: "wrap",
-                                            gap: 8,
-                                            paddingTop: 12,
-                                            borderTop: "1px solid #f0f0f0"
-                                        }}
-                                    >
-                                        <Button
-                                            size="small"
-                                            icon={<PlayCircleOutlined />}
-                                            disabled={questionCount === 0}
-                                            onClick={(e) => {
-                                                e.stopPropagation();
-                                                handleStartCourseQuiz(course);
-                                            }}
-                                        >
-                                            {isBg ? "Тествай" : "Practice Quiz"}
-                                        </Button>
-
-                                        <Space size={8} wrap>
-                                            <Badge
-                                                count={openProposalsCount}
+                                            <Button
                                                 size="small"
+                                                className="collab-navy-action-btn"
+                                                icon={<PlayCircleOutlined />}
+                                                disabled={questionCount === 0}
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    handleStartCourseQuiz(course);
+                                                }}
                                             >
-                                                <Button
-                                                    size="small"
-                                                    icon={<AuditOutlined />}
-                                                    type={
-                                                        openProposalsCount > 0
-                                                            ? "primary"
-                                                            : "default"
-                                                    }
-                                                    ghost={
-                                                        openProposalsCount > 0
-                                                    }
-                                                    onClick={(e) => {
-                                                        e.stopPropagation();
-                                                        handleCardOpen();
-                                                    }}
-                                                >
-                                                    {isBg
-                                                        ? "Гласувания"
-                                                        : "Votes"}
-                                                </Button>
-                                            </Badge>
+                                                {isBg ? "Тествай" : "Practice Quiz"}
+                                            </Button>
 
-                                            {course.inviteCode && (
-                                                <Button
+                                            <Space size={8} wrap>
+                                                <Badge
+                                                    className="collab-navy-badge"
+                                                    count={openProposalsCount}
                                                     size="small"
-                                                    icon={
-                                                        copiedInviteCourseId ===
-                                                            courseId ? (
-                                                            <CheckOutlined
-                                                                style={{
-                                                                    color: "#52c41a"
-                                                                }}
-                                                            />
-                                                        ) : (
-                                                            <LinkOutlined />
-                                                        )
-                                                    }
-                                                    onClick={(e) => {
-                                                        e.stopPropagation();
-                                                        handleCopyInviteLink(
-                                                            course
-                                                        );
-                                                    }}
                                                 >
-                                                    {copiedInviteCourseId ===
-                                                        courseId
-                                                        ? isBg
-                                                            ? "Копирано!"
-                                                            : "Copied!"
-                                                        : isBg
-                                                            ? `Покана (${course.inviteCode})`
-                                                            : `Invite (${course.inviteCode})`}
-                                                </Button>
-                                            )}
-                                        </Space>
-                                    </div>
-                                </Card>
-                            </Col>
-                        );
-                    })}
-                </Row>
-            )}
+                                                    <Button
+                                                        size="small"
+                                                        icon={<AuditOutlined />}
+                                                        type={
+                                                            openProposalsCount > 0
+                                                                ? "primary"
+                                                                : "default"
+                                                        }
+                                                        className={
+                                                            openProposalsCount > 0
+                                                                ? undefined
+                                                                : "collab-navy-action-btn"
+                                                        }
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            handleCardOpen();
+                                                        }}
+                                                    >
+                                                        {isBg
+                                                            ? "Гласувания"
+                                                            : "Votes"}
+                                                    </Button>
+                                                </Badge>
 
-            <Modal
-                open={isJoinModalOpen}
-                style={{ maxWidth: "calc(100vw - 24px)" }}
-                title={
-                    isBg
-                        ? "Присъединяване с код за покана"
-                        : "Join with Invite Code"
-                }
-                okText={isBg ? "Присъедини се" : "Join Course"}
-                cancelText={isBg ? "Отказ" : "Cancel"}
-                confirmLoading={joiningCourse}
-                onOk={handleJoinByInvite}
-                onCancel={() => {
-                    setIsJoinModalOpen(false);
-                    setInviteInput("");
-                }}
-                destroyOnHidden
-            >
-                <Space
-                    direction="vertical"
-                    style={{ width: "100%", marginTop: 8 }}
+                                                {course.inviteCode && (
+                                                    <Button
+                                                        size="small"
+                                                        className="collab-navy-action-btn"
+                                                        icon={
+                                                            copiedInviteCourseId ===
+                                                                courseId ? (
+                                                                <CheckOutlined
+                                                                    style={{
+                                                                        color: "#52c41a"
+                                                                    }}
+                                                                />
+                                                            ) : (
+                                                                <LinkOutlined />
+                                                            )
+                                                        }
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            handleCopyInviteLink(
+                                                                course
+                                                            );
+                                                        }}
+                                                    >
+                                                        {copiedInviteCourseId ===
+                                                            courseId
+                                                            ? isBg
+                                                                ? "Копирано!"
+                                                                : "Copied!"
+                                                            : isBg
+                                                                ? `Покана (${course.inviteCode})`
+                                                                : `Invite (${course.inviteCode})`}
+                                                    </Button>
+                                                )}
+                                            </Space>
+                                        </div>
+                                    </Card>
+                                </Col>
+                            );
+                        })}
+                    </Row>
+                )}
+
+                <Modal
+                    className="collab-navy-modal"
+                    open={isJoinModalOpen}
+                    style={{ maxWidth: "calc(100vw - 24px)" }}
+                    title={
+                        isBg
+                            ? "Присъединяване с код за покана"
+                            : "Join with Invite Code"
+                    }
+                    okText={isBg ? "Присъедини се" : "Join Course"}
+                    cancelText={isBg ? "Отказ" : "Cancel"}
+                    cancelButtonProps={{ className: "collab-navy-cancel-btn" }}
+                    confirmLoading={joiningCourse}
+                    onOk={handleJoinByInvite}
+                    onCancel={() => {
+                        setIsJoinModalOpen(false);
+                        setInviteInput("");
+                    }}
+                    destroyOnHidden
                 >
-                    <Text type="secondary">
-                        {isBg
-                            ? "Поставете връзката за покана или 8-символния код, за да станете съсобственик веднага."
-                            : "Paste the invite link or 8-character code to join as a co-owner right away."}
-                    </Text>
-                    <Input
-                        size="large"
-                        placeholder="e.g., A1B2C3D4 or https://.../join/A1B2C3D4"
-                        value={inviteInput}
-                        onChange={(e) => setInviteInput(e.target.value)}
-                        onPressEnter={handleJoinByInvite}
-                    />
-                </Space>
-            </Modal>
+                    <Space
+                        direction="vertical"
+                        style={{ width: "100%", marginTop: 8 }}
+                    >
+                        <Text className="collab-navy-muted">
+                            {isBg
+                                ? "Поставете връзката за покана или 8-символния код, за да станете съсобственик веднага."
+                                : "Paste the invite link or 8-character code to join as a co-owner right away."}
+                        </Text>
+                        <Input
+                            size="large"
+                            className="collab-navy-input"
+                            placeholder="e.g., A1B2C3D4 or https://.../join/A1B2C3D4"
+                            value={inviteInput}
+                            onChange={(e) => setInviteInput(e.target.value)}
+                            onPressEnter={handleJoinByInvite}
+                        />
+                    </Space>
+                </Modal>
+            </div>
         </div>
     );
 }

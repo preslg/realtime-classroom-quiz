@@ -35,6 +35,38 @@ const REVEAL_STYLES = `
     }
 }
 
+.practice-navy-shell {
+    min-height: 100%;
+    width: 100%;
+    background: var(--collab-page-bg, #0c294a);
+    color: #ffffff;
+    box-sizing: border-box;
+}
+
+.practice-navy-card.adm-card {
+    background: var(--collab-navy-bg, #001529) !important;
+    border: 1px solid var(--collab-navy-border, rgba(255, 255, 255, 0.16)) !important;
+    border-top: 3px solid var(--collab-navy-accent, #1677ff) !important;
+    box-shadow: 0 12px 32px rgba(0, 8, 20, 0.45);
+    color: #ffffff !important;
+}
+
+.practice-navy-card .adm-result-title,
+.practice-navy-card .adm-result-description {
+    color: #ffffff !important;
+}
+
+.practice-navy-notice.adm-notice-bar {
+    background: var(--collab-navy-bg, #001529) !important;
+    border: 1px solid var(--collab-navy-border, rgba(255, 255, 255, 0.16)) !important;
+    color: #ffffff !important;
+    border-radius: 8px;
+}
+
+.practice-navy-progress.adm-progress-bar .adm-progress-bar-track {
+    background: var(--collab-navy-bg, #001529) !important;
+}
+
 .practice-option-card {
     transition:
         background-color 320ms ease,
@@ -255,7 +287,8 @@ export default function PracticeScreen({ selections: propSelections }) {
 
     if (loading) {
         return (
-            <div style={{ padding: 40, textAlign: "center" }}>
+            <div className="practice-navy-shell" style={{ padding: 40, textAlign: "center" }}>
+                <style>{REVEAL_STYLES}</style>
                 {t.loadingPracticeQuiz}
             </div>
         );
@@ -268,15 +301,20 @@ export default function PracticeScreen({ selections: propSelections }) {
         quizData.questions.length === 0
     ) {
         return (
-            <div style={{ padding: 24, maxWidth: 500, margin: "0 auto" }}>
-                <Result
-                    status="error"
-                    title={t.unableToStartPractice}
-                    description={error}
-                />
-                <Button block color="primary" onClick={() => navigate("/")}>
-                    {t.backToCourses}
-                </Button>
+            <div className="practice-navy-shell" style={{ padding: 24 }}>
+                <style>{REVEAL_STYLES}</style>
+                <div style={{ maxWidth: 500, margin: "0 auto" }}>
+                    <Card className="practice-navy-card" style={{ marginBottom: 16 }}>
+                        <Result
+                            status="error"
+                            title={t.unableToStartPractice}
+                            description={error}
+                        />
+                    </Card>
+                    <Button block color="primary" onClick={() => navigate("/")}>
+                        {t.backToCourses}
+                    </Button>
+                </div>
             </div>
         );
     }
@@ -326,291 +364,311 @@ export default function PracticeScreen({ selections: propSelections }) {
         const percentage = Math.round((correctCount / totalQuestions) * 100);
 
         return (
-            <div
-                style={{
-                    padding: 16,
-                    maxWidth: 500,
-                    margin: "0 auto",
-                    paddingBottom: 40,
-                    boxSizing: "border-box"
-                }}
-            >
+            <div className="practice-navy-shell" style={{ padding: 16, paddingBottom: 40 }}>
                 <style>{REVEAL_STYLES}</style>
-                <Card>
-                    <Result
-                        status={percentage >= 50 ? "success" : "warning"}
-                        title={t.practiceCompleteTitle}
-                        description={`${t.scoreSummary(correctCount, totalQuestions)} (${percentage}%)`}
-                    />
-
-                    <div style={{ margin: "12px 0 20px" }}>
-                        <ProgressBar
-                            percent={percentage}
-                            style={{
-                                "--fill-color": percentage >= 50 ? "#52c41a" : "#faad14"
-                            }}
+                <div
+                    style={{
+                        maxWidth: 500,
+                        margin: "0 auto",
+                        boxSizing: "border-box"
+                    }}
+                >
+                    <Card className="practice-navy-card">
+                        <Result
+                            status={percentage >= 50 ? "success" : "warning"}
+                            title={t.practiceCompleteTitle}
+                            description={`${t.scoreSummary(correctCount, totalQuestions)} (${percentage}%)`}
                         />
-                    </div>
 
-                    <Space direction="vertical" block style={{ "--gap": "10px" }}>
-                        <Button block color="primary" size="large" onClick={loadPracticeQuiz}>
-                            {t.restartPractice}
-                        </Button>
-                        <Button block fill="outline" size="large" onClick={() => navigate("/")}>
-                            {t.backToCourses}
-                        </Button>
-                    </Space>
-                </Card>
+                        <div style={{ margin: "12px 0 20px" }}>
+                            <ProgressBar
+                                className="practice-navy-progress"
+                                percent={percentage}
+                                style={{
+                                    "--fill-color": percentage >= 50 ? "#52c41a" : "#faad14"
+                                }}
+                            />
+                        </div>
+
+                        <Space direction="vertical" block style={{ "--gap": "10px" }}>
+                            <Button block color="primary" size="large" onClick={loadPracticeQuiz}>
+                                {t.restartPractice}
+                            </Button>
+                            <Button
+                                block
+                                fill="outline"
+                                size="large"
+                                onClick={() => navigate("/")}
+                                style={{
+                                    "--background-color": "var(--collab-navy-surface, #092b4d)",
+                                    "--border-color": "var(--collab-navy-border, rgba(255, 255, 255, 0.16))",
+                                    "--text-color": "#ffffff"
+                                }}
+                            >
+                                {t.backToCourses}
+                            </Button>
+                        </Space>
+                    </Card>
+                </div>
             </div>
         );
     }
 
     return (
-        <div
-            style={{
-                padding: 16,
-                maxWidth: 500,
-                margin: "0 auto",
-                paddingBottom: 40,
-                boxSizing: "border-box"
-            }}
-        >
+        <div className="practice-navy-shell" style={{ padding: 16, paddingBottom: 40 }}>
             <style>{REVEAL_STYLES}</style>
 
-            <NoticeBar
-                icon={null}
-                content={t.questionOf(currentIndex + 1, totalQuestions)}
-                color="info"
-                style={{ "--height": "auto", padding: "10px 12px" }}
-            />
-
-            <div style={{ marginTop: 10 }}>
-                <ProgressBar
-                    percent={Math.round(((currentIndex + 1) / totalQuestions) * 100)}
+            <div
+                style={{
+                    maxWidth: 500,
+                    margin: "0 auto",
+                    boxSizing: "border-box"
+                }}
+            >
+                <NoticeBar
+                    className="practice-navy-notice"
+                    icon={null}
+                    content={t.questionOf(currentIndex + 1, totalQuestions)}
+                    color="info"
+                    style={{ "--height": "auto", padding: "10px 12px" }}
                 />
-            </div>
 
-            <div key={currentIndex}>
-                <Card style={{ marginTop: 16 }}>
-                    {(courseLabel || currentQuestion.topicTitle) && (
-                        <div
-                            style={{
-                                display: "flex",
-                                flexWrap: "wrap",
-                                gap: 6,
-                                marginBottom: 8
-                            }}
-                        >
-                            {courseLabel && (
-                                <span
-                                    style={{
-                                        display: "inline-block",
-                                        fontSize: 12,
-                                        fontWeight: 500,
-                                        color: "#0958d9",
-                                        background: "#e6f4ff",
-                                        border: "1px solid #91caff",
-                                        borderRadius: 6,
-                                        padding: "2px 8px",
-                                        overflowWrap: "anywhere"
-                                    }}
-                                >
-                                    {courseLabel}
-                                </span>
-                            )}
-                            {currentQuestion.topicTitle && (
-                                <span
-                                    style={{
-                                        display: "inline-block",
-                                        fontSize: 12,
-                                        fontWeight: 500,
-                                        color: "#531dab",
-                                        background: "#f9f0ff",
-                                        border: "1px solid #d3adf7",
-                                        borderRadius: 6,
-                                        padding: "2px 8px",
-                                        overflowWrap: "anywhere"
-                                    }}
-                                >
-                                    {currentQuestion.topicTitle}
-                                </span>
-                            )}
-                        </div>
-                    )}
-                    <h2 style={{ margin: 0, overflowWrap: "anywhere" }}>
-                        {currentQuestion.question}
-                    </h2>
-                </Card>
+                <div style={{ marginTop: 10 }}>
+                    <ProgressBar
+                        className="practice-navy-progress"
+                        percent={Math.round(((currentIndex + 1) / totalQuestions) * 100)}
+                        style={{ "--fill-color": "#1677ff" }}
+                    />
+                </div>
 
-                <div style={{ marginTop: 16 }}>
-                    <Space direction="vertical" block style={{ "--gap": "12px" }}>
-                        {currentQuestion.options.map((opt, idx) => {
-                            const optionId = opt._id;
-                            const isSelected = selectedOptionId === optionId;
-                            const isCorrectOption = Boolean(opt.isCorrect);
-                            const shouldShowExplanation = isRevealed && Boolean(opt.explanation);
-                            const explanationDelayMs = 280 + idx * 70;
-
-                            const cardStyle = {
-                                padding: "16px",
-                                borderRadius: "8px",
-                                border: "1px solid #e5e5e5",
-                                background: "#fff",
-                                cursor: isRevealed ? "default" : "pointer",
-                                boxSizing: "border-box"
-                            };
-
-                            let phaseClass = "";
-                            if (isRevealed) {
-                                if (isCorrectOption && isSelected) {
-                                    cardStyle.border = "2px solid #389e0d";
-                                    cardStyle.background = "#f6ffed";
-                                    phaseClass = "practice-option-card--picked";
-                                } else if (isSelected) {
-                                    cardStyle.border = "2px solid #ff4d4f";
-                                    cardStyle.background = "#fff2f0";
-                                    phaseClass = "practice-option-card--picked";
-                                } else if (isCorrectOption) {
-                                    cardStyle.border = "2px dashed #52c41a";
-                                    cardStyle.background = "#fcffe6";
-                                    phaseClass = "practice-option-card--correct-reveal";
-                                } else {
-                                    cardStyle.opacity = 0.72;
-                                    phaseClass = "practice-option-card--dimmed";
-                                }
-                            }
-
-                            const cardClassName = [
-                                "practice-option-card",
-                                !instantReset ? phaseClass : "",
-                                !isRevealed ? "practice-option-card--interactive" : ""
-                            ]
-                                .filter(Boolean)
-                                .join(" ");
-
-                            return (
-                                <div
-                                    key={optionId}
-                                    className={cardClassName}
-                                    style={cardStyle}
-                                    onClick={() => handleSelectAndRevealOption(optionId)}
-                                >
-                                    <div
+                <div key={currentIndex}>
+                    <Card className="practice-navy-card" style={{ marginTop: 16 }}>
+                        {(courseLabel || currentQuestion.topicTitle) && (
+                            <div
+                                style={{
+                                    display: "flex",
+                                    flexWrap: "wrap",
+                                    gap: 6,
+                                    marginBottom: 8
+                                }}
+                            >
+                                {courseLabel && (
+                                    <span
                                         style={{
-                                            display: "flex",
-                                            justifyContent: "space-between",
-                                            alignItems: "flex-start",
-                                            gap: 8
+                                            display: "inline-block",
+                                            fontSize: 12,
+                                            fontWeight: 500,
+                                            color: "var(--collab-navy-text-light, #91caff)",
+                                            background: "var(--collab-navy-surface, #092b4d)",
+                                            border: "1px solid rgba(22, 119, 255, 0.55)",
+                                            borderRadius: 6,
+                                            padding: "2px 8px",
+                                            overflowWrap: "anywhere"
                                         }}
                                     >
-                                        <span
+                                        {courseLabel}
+                                    </span>
+                                )}
+                                {currentQuestion.topicTitle && (
+                                    <span
+                                        style={{
+                                            display: "inline-block",
+                                            fontSize: 12,
+                                            fontWeight: 500,
+                                            color: "#d3adf7",
+                                            background: "rgba(114, 46, 209, 0.22)",
+                                            border: "1px solid rgba(179, 127, 235, 0.5)",
+                                            borderRadius: 6,
+                                            padding: "2px 8px",
+                                            overflowWrap: "anywhere"
+                                        }}
+                                    >
+                                        {currentQuestion.topicTitle}
+                                    </span>
+                                )}
+                            </div>
+                        )}
+                        <h2 style={{ margin: 0, color: "#ffffff", overflowWrap: "anywhere" }}>
+                            {currentQuestion.question}
+                        </h2>
+                    </Card>
+
+                    <div style={{ marginTop: 16 }}>
+                        <Space direction="vertical" block style={{ "--gap": "12px" }}>
+                            {currentQuestion.options.map((opt, idx) => {
+                                const optionId = opt._id;
+                                const isSelected = selectedOptionId === optionId;
+                                const isCorrectOption = Boolean(opt.isCorrect);
+                                const shouldShowExplanation = isRevealed && Boolean(opt.explanation);
+                                const explanationDelayMs = 280 + idx * 70;
+
+                                const cardStyle = {
+                                    padding: "16px",
+                                    borderRadius: "8px",
+                                    border: "1px solid var(--collab-navy-border, rgba(255, 255, 255, 0.16))",
+                                    background: "var(--collab-navy-bg, #001529)",
+                                    color: "#ffffff",
+                                    cursor: isRevealed ? "default" : "pointer",
+                                    boxSizing: "border-box"
+                                };
+
+                                let phaseClass = "";
+                                if (isRevealed) {
+                                    if (isCorrectOption && isSelected) {
+                                        cardStyle.border = "2px solid #52c41a";
+                                        cardStyle.background = "rgba(82, 196, 26, 0.16)";
+                                        phaseClass = "practice-option-card--picked";
+                                    } else if (isSelected) {
+                                        cardStyle.border = "2px solid #ff4d4f";
+                                        cardStyle.background = "rgba(255, 77, 79, 0.16)";
+                                        phaseClass = "practice-option-card--picked";
+                                    } else if (isCorrectOption) {
+                                        cardStyle.border = "2px dashed #52c41a";
+                                        cardStyle.background = "rgba(82, 196, 26, 0.1)";
+                                        phaseClass = "practice-option-card--correct-reveal";
+                                    } else {
+                                        cardStyle.opacity = 0.65;
+                                        phaseClass = "practice-option-card--dimmed";
+                                    }
+                                }
+
+                                const cardClassName = [
+                                    "practice-option-card",
+                                    !instantReset ? phaseClass : "",
+                                    !isRevealed ? "practice-option-card--interactive" : ""
+                                ]
+                                    .filter(Boolean)
+                                    .join(" ");
+
+                                return (
+                                    <div
+                                        key={optionId}
+                                        className={cardClassName}
+                                        style={cardStyle}
+                                        onClick={() => handleSelectAndRevealOption(optionId)}
+                                    >
+                                        <div
                                             style={{
-                                                fontSize: 16,
-                                                fontWeight: "normal",
-                                                overflowWrap: "anywhere"
+                                                display: "flex",
+                                                justifyContent: "space-between",
+                                                alignItems: "flex-start",
+                                                gap: 8
                                             }}
                                         >
-                                            {opt.text}
-                                        </span>
-
-                                        {isRevealed && !instantReset && (isCorrectOption || isSelected) && (
-                                            <Space
-                                                direction="vertical"
-                                                align="end"
-                                                style={{ "--gap": "4px", flexShrink: 0 }}
+                                            <span
+                                                style={{
+                                                    fontSize: 16,
+                                                    fontWeight: "normal",
+                                                    color: "#ffffff",
+                                                    overflowWrap: "anywhere"
+                                                }}
                                             >
-                                                {isSelected && (
-                                                    <span className="practice-badge--picked">
-                                                        <Tag
-                                                            color={isCorrectOption ? "primary" : "danger"}
-                                                            fill={isCorrectOption ? "solid" : "outline"}
-                                                        >
-                                                            {!isCorrectOption && <CloseCircleOutline />}{" "}
-                                                            {t.yourPick}
-                                                        </Tag>
-                                                    </span>
-                                                )}
+                                                {opt.text}
+                                            </span>
 
-                                                {isCorrectOption && (
-                                                    <span className="practice-badge--correct">
-                                                        <Tag color="success">{t.correct}</Tag>
-                                                    </span>
-                                                )}
-                                            </Space>
-                                        )}
-                                    </div>
-
-                                    {opt.explanation && (
-                                        <div
-                                            className={[
-                                                "practice-explanation-collapse",
-                                                shouldShowExplanation
-                                                    ? "practice-explanation-collapse--open"
-                                                    : "",
-                                                instantReset ? "practice-explanation-collapse--instant" : ""
-                                            ]
-                                                .filter(Boolean)
-                                                .join(" ")}
-                                            style={
-                                                !instantReset && shouldShowExplanation
-                                                    ? { transitionDelay: `${explanationDelayMs}ms` }
-                                                    : undefined
-                                            }
-                                        >
-                                            <div className="practice-explanation-inner">
-                                                <div
-                                                    className="practice-explanation-box"
-                                                    style={{
-                                                        background: isCorrectOption ? "#f6ffed" : "#fffbe6",
-                                                        border: `1px solid ${
-                                                            isCorrectOption ? "#b7eb8f" : "#ffe58f"
-                                                        }`,
-                                                        color: isCorrectOption ? "#237804" : "#d48806"
-                                                    }}
+                                            {isRevealed && !instantReset && (isCorrectOption || isSelected) && (
+                                                <Space
+                                                    direction="vertical"
+                                                    align="end"
+                                                    style={{ "--gap": "4px", flexShrink: 0 }}
                                                 >
-                                                    {isCorrectOption ? (
-                                                        <CheckCircleOutline
-                                                            aria-label={t.explanationLabel}
-                                                            style={{
-                                                                fontSize: 16,
-                                                                marginTop: 1,
-                                                                flexShrink: 0
-                                                            }}
-                                                        />
-                                                    ) : (
-                                                        <ExclamationCircleOutline
-                                                            aria-label={t.explanationLabel}
-                                                            style={{
-                                                                fontSize: 16,
-                                                                marginTop: 1,
-                                                                flexShrink: 0
-                                                            }}
-                                                        />
+                                                    {isSelected && (
+                                                        <span className="practice-badge--picked">
+                                                            <Tag
+                                                                color={isCorrectOption ? "primary" : "danger"}
+                                                                fill={isCorrectOption ? "solid" : "outline"}
+                                                            >
+                                                                {!isCorrectOption && <CloseCircleOutline />}{" "}
+                                                                {t.yourPick}
+                                                            </Tag>
+                                                        </span>
                                                     )}
-                                                    <span>{opt.explanation}</span>
+
+                                                    {isCorrectOption && (
+                                                        <span className="practice-badge--correct">
+                                                            <Tag color="success">{t.correct}</Tag>
+                                                        </span>
+                                                    )}
+                                                </Space>
+                                            )}
+                                        </div>
+
+                                        {opt.explanation && (
+                                            <div
+                                                className={[
+                                                    "practice-explanation-collapse",
+                                                    shouldShowExplanation
+                                                        ? "practice-explanation-collapse--open"
+                                                        : "",
+                                                    instantReset ? "practice-explanation-collapse--instant" : ""
+                                                ]
+                                                    .filter(Boolean)
+                                                    .join(" ")}
+                                                style={
+                                                    !instantReset && shouldShowExplanation
+                                                        ? { transitionDelay: `${explanationDelayMs}ms` }
+                                                        : undefined
+                                                }
+                                            >
+                                                <div className="practice-explanation-inner">
+                                                    <div
+                                                        className="practice-explanation-box"
+                                                        style={{
+                                                            background: isCorrectOption
+                                                                ? "rgba(82, 196, 26, 0.14)"
+                                                                : "rgba(255, 77, 79, 0.14)",
+                                                            border: `1px solid ${
+                                                                isCorrectOption
+                                                                    ? "rgba(82, 196, 26, 0.45)"
+                                                                    : "rgba(255, 77, 79, 0.45)"
+                                                            }`,
+                                                            color: isCorrectOption ? "#95de64" : "#ffa39e"
+                                                        }}
+                                                    >
+                                                        {isCorrectOption ? (
+                                                            <CheckCircleOutline
+                                                                aria-label={t.explanationLabel}
+                                                                style={{
+                                                                    fontSize: 16,
+                                                                    marginTop: 1,
+                                                                    flexShrink: 0
+                                                                }}
+                                                            />
+                                                        ) : (
+                                                            <ExclamationCircleOutline
+                                                                aria-label={t.explanationLabel}
+                                                                style={{
+                                                                    fontSize: 16,
+                                                                    marginTop: 1,
+                                                                    flexShrink: 0
+                                                                }}
+                                                            />
+                                                        )}
+                                                        <span>{opt.explanation}</span>
+                                                    </div>
                                                 </div>
                                             </div>
-                                        </div>
-                                    )}
-                                </div>
-                            );
-                        })}
-                    </Space>
+                                        )}
+                                    </div>
+                                );
+                            })}
+                        </Space>
+                    </div>
                 </div>
-            </div>
 
-            {isRevealed && !instantReset && (
-                <div ref={nextButtonRef} className="practice-next-wrap" style={{ marginTop: 24 }}>
-                    <Button
-                        block
-                        color="success"
-                        size="large"
-                        onClick={handleNext}
-                    >
-                        {isLastQuestion ? t.finishPractice : t.nextQuestion}
-                    </Button>
-                </div>
-            )}
+                {isRevealed && !instantReset && (
+                    <div ref={nextButtonRef} className="practice-next-wrap" style={{ marginTop: 24 }}>
+                        <Button
+                            block
+                            color="success"
+                            size="large"
+                            onClick={handleNext}
+                        >
+                            {isLastQuestion ? t.finishPractice : t.nextQuestion}
+                        </Button>
+                    </div>
+                )}
+            </div>
         </div>
     );
 }

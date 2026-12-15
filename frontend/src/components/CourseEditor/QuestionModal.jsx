@@ -66,24 +66,26 @@ export default function QuestionModal({
         }
     };
 
+    const modalTitleText =
+        mode === "create"
+            ? isBg
+                ? "Добавяне на въпрос"
+                : "Add Question"
+            : mode === "edit"
+                ? isBg
+                    ? "Редактиране на въпрос"
+                    : "Edit Question"
+                : isBg
+                    ? "Предложи редакция на въпрос (Гласуване)"
+                    : "Propose Question Edit (Majority Vote)";
+
     return (
         <Modal
+            className="collab-navy-modal"
             open={open}
             width={640}
             style={{ maxWidth: "calc(100vw - 24px)" }}
-            title={
-                mode === "create"
-                    ? isBg
-                        ? "Добавяне на въпрос"
-                        : "Add Question"
-                    : mode === "edit"
-                        ? isBg
-                            ? "Редактиране на въпрос"
-                            : "Edit Question"
-                        : isBg
-                            ? "Предложи редакция на въпрос (Гласуване)"
-                            : "Propose Question Edit (Majority Vote)"
-            }
+            title={<span style={{ color: "#ffffff" }}>{modalTitleText}</span>}
             okText={
                 mode === "propose"
                     ? isBg
@@ -93,11 +95,13 @@ export default function QuestionModal({
                         ? "Запази"
                         : "Save"
             }
+            okButtonProps={{ type: "primary" }}
             cancelText={isBg ? "Отказ" : "Cancel"}
+            cancelButtonProps={{ className: "collab-navy-cancel-btn" }}
             confirmLoading={saving}
             onOk={onOk}
             onCancel={onCancel}
-            destroyOnClose
+            destroyOnHidden
         >
             <Form
                 form={form}
@@ -120,7 +124,11 @@ export default function QuestionModal({
 
                 <Form.Item
                     name="question"
-                    label={isBg ? "Текст на въпроса" : "Question Prompt"}
+                    label={
+                        <span style={{ color: "#ffffff" }}>
+                            {isBg ? "Текст на въпроса" : "Question Prompt"}
+                        </span>
+                    }
                     rules={[
                         {
                             required: true,
@@ -132,6 +140,7 @@ export default function QuestionModal({
                 >
                     <TextArea
                         rows={2}
+                        className="collab-navy-input"
                         placeholder={
                             isBg
                                 ? "Въведете въпроса..."
@@ -142,11 +151,15 @@ export default function QuestionModal({
 
                 <Form.Item
                     name="correctIndex"
-                    label={isBg ? "Верен отговор" : "Correct Option"}
+                    label={
+                        <span style={{ color: "#ffffff" }}>
+                            {isBg ? "Верен отговор" : "Correct Option"}
+                        </span>
+                    }
                 >
-                    <Radio.Group style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                    <Radio.Group className="collab-navy-radio" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                         {Array.from({ length: optionCount }, (_, idx) => (
-                            <Radio key={idx} value={idx}>
+                            <Radio key={idx} value={idx} className="collab-navy-radio">
                                 {isBg ? `Опция ${idx + 1}` : `Option ${idx + 1}`}
                             </Radio>
                         ))}
@@ -160,10 +173,11 @@ export default function QuestionModal({
                                 <Card
                                     key={field.key}
                                     size="small"
+                                    className="collab-navy-subcard"
                                     style={{ marginBottom: 10 }}
                                     title={
                                         <Space wrap>
-                                            <Text strong>
+                                            <Text strong style={{ color: "#ffffff" }}>
                                                 {isBg
                                                     ? `Отговор ${index + 1}`
                                                     : `Option ${index + 1}`}
@@ -171,9 +185,10 @@ export default function QuestionModal({
                                             {fields.length > 2 && (
                                                 <Button
                                                     type="text"
+                                                    className="collab-navy-ghost-btn"
                                                     danger
                                                     size="small"
-                                                    icon={<MinusCircleOutlined />}
+                                                    icon={<MinusCircleOutlined style={{ color: "#ff7875" }} />}
                                                     onClick={() => handleRemoveOption(remove, field.name)}
                                                 />
                                             )}
@@ -182,7 +197,11 @@ export default function QuestionModal({
                                 >
                                     <Form.Item
                                         name={[field.name, "text"]}
-                                        label={isBg ? "Текст на отговора" : "Answer Text"}
+                                        label={
+                                            <span style={{ color: "#ffffff" }}>
+                                                {isBg ? "Текст на отговора" : "Answer Text"}
+                                            </span>
+                                        }
                                         rules={[
                                             {
                                                 required: true,
@@ -194,6 +213,7 @@ export default function QuestionModal({
                                         style={{ marginBottom: 10 }}
                                     >
                                         <Input
+                                            className="collab-navy-input"
                                             placeholder={
                                                 isBg
                                                     ? "Въведете възможен отговор..."
@@ -205,14 +225,17 @@ export default function QuestionModal({
                                     <Form.Item
                                         name={[field.name, "explanation"]}
                                         label={
-                                            isBg
-                                                ? "Обяснение на отговора (вижда се след разкриване)"
-                                                : "Answer Explanation (shown after reveal)"
+                                            <span style={{ color: "#ffffff" }}>
+                                                {isBg
+                                                    ? "Обяснение на отговора (вижда се след разкриване)"
+                                                    : "Answer Explanation (shown after reveal)"}
+                                            </span>
                                         }
                                         style={{ marginBottom: 0 }}
                                     >
                                         <TextArea
                                             rows={2}
+                                            className="collab-navy-input"
                                             placeholder={
                                                 isBg
                                                     ? "Обяснение: защо този отговор е верен или грешен (по избор)..."
@@ -226,6 +249,8 @@ export default function QuestionModal({
                                 <Button
                                     type="dashed"
                                     block
+                                    className="collab-navy-outline-primary-btn"
+                                    style={{ borderStyle: "dashed", color: "var(--collab-navy-text-light)" }}
                                     icon={<PlusOutlined />}
                                     onClick={() =>
                                         add({ text: "", explanation: "" })
@@ -242,13 +267,16 @@ export default function QuestionModal({
                     <Form.Item
                         name="reason"
                         label={
-                            isBg
-                                ? "Причина за редакцията (по избор)"
-                                : "Reason for Edit (optional)"
+                            <span style={{ color: "#ffffff" }}>
+                                {isBg
+                                    ? "Причина за редакцията (по избор)"
+                                    : "Reason for Edit (optional)"}
+                            </span>
                         }
                         style={{ marginTop: 14, marginBottom: 0 }}
                     >
                         <Input
+                            className="collab-navy-input"
                             placeholder={
                                 isBg
                                     ? "Пояснете защо предлагате промяната..."

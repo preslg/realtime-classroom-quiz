@@ -35,7 +35,7 @@ export default function CourseHeaderCard({
     const disciplineName = getDisciplineName(course.disciplineId, disciplineById);
 
     return (
-        <Card style={{ marginBottom: 24 }}>
+        <Card className="collab-navy-card" style={{ marginBottom: 24 }}>
             <div
                 style={{
                     display: "flex",
@@ -46,7 +46,7 @@ export default function CourseHeaderCard({
                 }}
             >
                 <div>
-                    <Title level={3} style={{ margin: 0 }}>
+                    <Title level={3} style={{ margin: 0, color: "#ffffff" }}>
                         {course.title}
                     </Title>
 
@@ -56,7 +56,7 @@ export default function CourseHeaderCard({
                             size={[6, 6]}
                             style={{ marginTop: 8 }}
                         >
-                            <Tag color="geekblue" style={{ margin: 0 }}>
+                            <Tag className="collab-navy-tag" style={{ margin: 0 }}>
                                 {isBg
                                     ? `Дисциплина: ${disciplineName}`
                                     : `Discipline: ${disciplineName}`}
@@ -66,12 +66,12 @@ export default function CourseHeaderCard({
 
                     <div style={{ marginTop: 12 }}>
                         <Space size={[6, 6]} wrap align="center">
-                            <TeamOutlined style={{ color: "#722ed1" }} />
-                            <Text type="secondary" style={{ fontSize: 12 }}>
+                            <TeamOutlined style={{ color: "var(--collab-navy-text-light)" }} />
+                            <Text className="collab-navy-muted" style={{ fontSize: 12 }}>
                                 {isBg ? "Съсобственици:" : "Co-owners:"}
                             </Text>
                             {(course.members || []).map((m) => (
-                                <Tag key={m.userId} color="purple">
+                                <Tag key={m.userId} className="collab-navy-tag">
                                     {getUserLabel(m.userId)}
                                 </Tag>
                             ))}
@@ -82,6 +82,7 @@ export default function CourseHeaderCard({
                 {isMember && (
                     <Space wrap>
                         <Button
+                            className="collab-navy-action-btn"
                             icon={<EditOutlined />}
                             onClick={onOpenEditCourse}
                         >

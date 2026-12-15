@@ -55,6 +55,9 @@ export function CollaborativeInlineNav({
     }, [location.pathname]);
 
     const items = useMemo(() => {
+        const isDesktopCollapsed = !isMobile && collapsed;
+        const badgeOffset = isDesktopCollapsed ? [0, 8] : [0, -3];
+
         const quizBuilderItem = {
             key: "quiz-builder",
             icon: <AppstoreOutlined />,
@@ -104,7 +107,12 @@ export function CollaborativeInlineNav({
                 key: "collaborative-courses",
                 icon:
                     openVotesCount > 0 ? (
-                        <Badge count={openVotesCount} size="small" offset={[4, 0]}>
+                        <Badge
+                            className="collab-navy-badge"
+                            count={openVotesCount}
+                            size="small"
+                            offset={badgeOffset}
+                        >
                             <TeamOutlined />
                         </Badge>
                     ) : (
@@ -117,9 +125,6 @@ export function CollaborativeInlineNav({
                                 ? "Моите съвместни курсове"
                                 : "My Collaborative Courses"}
                         </span>
-                        {openVotesCount > 0 && (
-                            <Badge count={openVotesCount} size="small" />
-                        )}
                     </Space>
                 ),
                 onClick: () => {
@@ -137,7 +142,7 @@ export function CollaborativeInlineNav({
                 }
             }
         ];
-    }, [isBg, loading, navigate, onClose, openVotesCount, userId]);
+    }, [collapsed, isBg, isMobile, loading, navigate, onClose, openVotesCount, userId]);
 
     const langSwitcher = (
         <ConfigProvider
@@ -171,7 +176,7 @@ export function CollaborativeInlineNav({
             style={{
                 width: collapsed ? 80 : 256,
                 flexShrink: 0,
-                background: "#001529",
+                background: "var(--collab-navy-bg)",
                 display: "flex",
                 flexDirection: "column",
                 justifyContent: "space-between",
@@ -233,7 +238,7 @@ export function CollaborativeInlineNav({
                         zIndex: 100
                     }}
                 >
-                    <Badge count={openVotesCount} size="small">
+                    <Badge className="collab-navy-badge" count={openVotesCount} size="small">
                         <Button
                             type="primary"
                             icon={<MenuOutlined />}
@@ -252,7 +257,7 @@ export function CollaborativeInlineNav({
                         header: { display: "none" },
                         body: {
                             padding: 0,
-                            background: "#001529",
+                            background: "var(--collab-navy-bg)",
                             display: "flex",
                             flexDirection: "column",
                             justifyContent: "space-between",

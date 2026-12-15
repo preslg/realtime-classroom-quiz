@@ -77,11 +77,11 @@ export default function ProposalsSection({
                 const applicant = getUserLabel(proposal.targetUserId);
                 return (
                     <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
-                        <Tag color="cyan">
+                        <Tag className="collab-navy-tag">
                             {isBg ? "Заявка за присъединяване" : "Join Request"}
                         </Tag>
-                        <Text strong>{applicant}</Text>{" "}
-                        <Text type="secondary">
+                        <Text strong style={{ color: "#ffffff" }}>{applicant}</Text>{" "}
+                        <Text className="collab-navy-muted">
                             {isBg
                                 ? "иска да стане съсобственик в курса."
                                 : "wants to join as a co-owner."}
@@ -93,11 +93,11 @@ export default function ProposalsSection({
             case "edit_question":
                 return (
                     <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
-                        <Tag color="gold">
+                        <Tag className="collab-navy-tag">
                             {isBg ? "Редакция на въпрос" : "Edit Question"}
                         </Tag>
-                        <Text strong>{proposer}</Text>{" "}
-                        <Text type="secondary">
+                        <Text strong style={{ color: "#ffffff" }}>{proposer}</Text>{" "}
+                        <Text className="collab-navy-muted">
                             {isBg
                                 ? `предлага промени по въпрос в „${targetTopic?.title || "тема"}“:`
                                 : `proposes changes to a question in "${targetTopic?.title || "topic"}":`}
@@ -113,11 +113,11 @@ export default function ProposalsSection({
             case "delete_question":
                 return (
                     <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
-                        <Tag color="red">
+                        <Tag className="collab-navy-tag-red">
                             {isBg ? "Изтриване на въпрос" : "Delete Question"}
                         </Tag>
-                        <Text strong>{proposer}</Text>{" "}
-                        <Text type="secondary">
+                        <Text strong style={{ color: "#ffffff" }}>{proposer}</Text>{" "}
+                        <Text className="collab-navy-muted">
                             {isBg
                                 ? `предлага изтриване на въпрос от „${targetTopic?.title || "тема"}“.`
                                 : `proposes deleting a question from "${targetTopic?.title || "topic"}".`}
@@ -128,11 +128,11 @@ export default function ProposalsSection({
             case "delete_topic":
                 return (
                     <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
-                        <Tag color="red">
+                        <Tag className="collab-navy-tag-red">
                             {isBg ? "Изтриване на тема" : "Delete Topic"}
                         </Tag>
-                        <Text strong>{proposer}</Text>{" "}
-                        <Text type="secondary">
+                        <Text strong style={{ color: "#ffffff" }}>{proposer}</Text>{" "}
+                        <Text className="collab-navy-muted">
                             {isBg
                                 ? `предлага изтриване на тема „${targetTopic?.title || proposal.topicId}“.`
                                 : `proposes deleting topic "${targetTopic?.title || proposal.topicId}".`}
@@ -155,11 +155,11 @@ export default function ProposalsSection({
 
                 return (
                     <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
-                        <Tag color="blue">
+                        <Tag className="collab-navy-tag">
                             {isBg ? "Промяна на курса" : "Update Course Info"}
                         </Tag>
-                        <Text strong>{proposer}</Text>{" "}
-                        <Text type="secondary">
+                        <Text strong style={{ color: "#ffffff" }}>{proposer}</Text>{" "}
+                        <Text className="collab-navy-muted">
                             {isBg
                                 ? "предлага промяна на информацията за курса:"
                                 : "proposes updating course info:"}
@@ -167,26 +167,26 @@ export default function ProposalsSection({
                         <div style={{ marginTop: 4 }}>
                             {meta.title && (
                                 <div>
-                                    <Text strong>
+                                    <Text strong style={{ color: "#ffffff" }}>
                                         {isBg ? "Заглавие:" : "Title:"}{" "}
                                     </Text>
-                                    <Text>{meta.title}</Text>
+                                    <Text style={{ color: "#ffffff" }}>{meta.title}</Text>
                                 </div>
                             )}
                             {hasDepartment && (
                                 <div>
-                                    <Text strong>
+                                    <Text strong style={{ color: "#ffffff" }}>
                                         {isBg ? "Департамент:" : "Department:"}{" "}
                                     </Text>
-                                    <Text>{departmentLabel}</Text>
+                                    <Text style={{ color: "#ffffff" }}>{departmentLabel}</Text>
                                 </div>
                             )}
                             {hasDiscipline && (
                                 <div>
-                                    <Text strong>
+                                    <Text strong style={{ color: "#ffffff" }}>
                                         {isBg ? "Дисциплина:" : "Discipline:"}{" "}
                                     </Text>
-                                    <Text>{disciplineLabel}</Text>
+                                    <Text style={{ color: "#ffffff" }}>{disciplineLabel}</Text>
                                 </div>
                             )}
                         </div>
@@ -201,22 +201,28 @@ export default function ProposalsSection({
 
     return (
         <Card
+            className="collab-navy-card"
             style={{ marginBottom: 24 }}
             styles={{ body: { padding: "12px 12px" } }}
             title={
-                <Space size={8} wrap>
-                    <AuditOutlined />
+                <Space size={8} wrap style={{ color: "#ffffff" }}>
+                    <AuditOutlined style={{ color: "var(--collab-navy-text-light)" }} />
                     <span>
                         {isBg
                             ? "Отворени предложения за гласуване"
                             : "Open Proposals (Majority Vote)"}
                     </span>
-                    <Badge count={totalOpenCount} size="small" />
+                    <Badge
+                        className="collab-navy-badge"
+                        count={totalOpenCount}
+                        size="small"
+                    />
                 </Space>
             }
         >
             {totalOpenCount === 0 ? (
                 <Empty
+                    className="collab-navy-empty"
                     image={Empty.PRESENTED_IMAGE_SIMPLE}
                     description={
                         isBg
@@ -230,7 +236,7 @@ export default function ProposalsSection({
                         <div style={{ marginBottom: 20 }}>
                             <Text
                                 strong
-                                style={{ display: "block", marginBottom: 10 }}
+                                style={{ display: "block", marginBottom: 10, color: "#ffffff" }}
                             >
                                 {isBg
                                     ? `Вашите отворени предложения (${myOpenProposals.length})`
@@ -249,7 +255,7 @@ export default function ProposalsSection({
                                     const proposalId = proposal._id;
 
                                     return (
-                                        <Card key={proposalId} size="small">
+                                        <Card key={proposalId} size="small" className="collab-navy-subcard">
                                             <div
                                                 style={{
                                                     display: "flex",
@@ -269,7 +275,7 @@ export default function ProposalsSection({
                                                             }}
                                                         >
                                                             <Text
-                                                                type="secondary"
+                                                                className="collab-navy-muted"
                                                                 style={{ fontSize: 12 }}
                                                             >
                                                                 {isBg
@@ -288,18 +294,18 @@ export default function ProposalsSection({
                                                             marginTop: 8
                                                         }}
                                                     >
-                                                        <Tag color="green" style={{ margin: 0 }}>
+                                                        <Tag className="collab-navy-tag-green" style={{ margin: 0 }}>
                                                             {isBg ? "За:" : "Yes:"}{" "}
                                                             {proposal.yesCount}
                                                         </Tag>
-                                                        <Tag color="volcano" style={{ margin: 0 }}>
+                                                        <Tag className="collab-navy-tag-red" style={{ margin: 0 }}>
                                                             {isBg
                                                                 ? "Против:"
                                                                 : "No:"}{" "}
                                                             {proposal.noCount}
                                                         </Tag>
                                                         <Text
-                                                            type="secondary"
+                                                            className="collab-navy-muted"
                                                             style={{ fontSize: 12 }}
                                                         >
                                                             {isBg
@@ -317,7 +323,7 @@ export default function ProposalsSection({
                                                     }}
                                                 >
                                                     <Button
-                                                        danger
+                                                        className="collab-navy-danger-btn"
                                                         size="small"
                                                         icon={<CloseOutlined />}
                                                         loading={
@@ -341,7 +347,7 @@ export default function ProposalsSection({
                             </div>
 
                             {incomingOpenProposals.length > 0 && (
-                                <Divider style={{ margin: "16px 0" }} />
+                                <Divider className="collab-navy-divider" style={{ margin: "16px 0" }} />
                             )}
                         </div>
                     )}
@@ -356,7 +362,7 @@ export default function ProposalsSection({
                             }}
                         >
                             {myOpenProposals.length > 0 && (
-                                <Text strong>
+                                <Text strong style={{ color: "#ffffff" }}>
                                     {isBg
                                         ? `Предложения от съсобственици (${incomingOpenProposals.length})`
                                         : `Co-Owner Proposals to Vote On (${incomingOpenProposals.length})`}
@@ -374,7 +380,7 @@ export default function ProposalsSection({
                                 const noKey = `${proposalId}:no`;
 
                                 return (
-                                    <Card key={proposalId} size="small">
+                                    <Card key={proposalId} size="small" className="collab-navy-subcard">
                                         {renderProposalBody(proposal)}
 
                                         {proposal.reason && (
@@ -385,7 +391,7 @@ export default function ProposalsSection({
                                                 }}
                                             >
                                                 <Text
-                                                    type="secondary"
+                                                    className="collab-navy-muted"
                                                     style={{ fontSize: 12 }}
                                                 >
                                                     {isBg
@@ -396,7 +402,7 @@ export default function ProposalsSection({
                                             </div>
                                         )}
 
-                                        <Divider style={{ margin: "10px 0" }} />
+                                        <Divider className="collab-navy-divider" style={{ margin: "10px 0" }} />
 
                                         <div
                                             style={{
@@ -415,18 +421,18 @@ export default function ProposalsSection({
                                                     gap: 6
                                                 }}
                                             >
-                                                <Tag color="green" style={{ margin: 0 }}>
+                                                <Tag className="collab-navy-tag-green" style={{ margin: 0 }}>
                                                     {isBg ? "За:" : "Yes:"}{" "}
                                                     {proposal.yesCount}
                                                 </Tag>
-                                                <Tag color="volcano" style={{ margin: 0 }}>
+                                                <Tag className="collab-navy-tag-red" style={{ margin: 0 }}>
                                                     {isBg
                                                         ? "Против:"
                                                         : "No:"}{" "}
                                                     {proposal.noCount}
                                                 </Tag>
                                                 <Text
-                                                    type="secondary"
+                                                    className="collab-navy-muted"
                                                     style={{ fontSize: 12 }}
                                                 >
                                                     {isBg
@@ -448,6 +454,11 @@ export default function ProposalsSection({
                                                         myVote === "yes"
                                                             ? "primary"
                                                             : "default"
+                                                    }
+                                                    className={
+                                                        myVote === "yes"
+                                                            ? undefined
+                                                            : "collab-navy-action-btn"
                                                     }
                                                     icon={<CheckOutlined />}
                                                     loading={
@@ -472,6 +483,11 @@ export default function ProposalsSection({
                                                         myVote === "no"
                                                             ? "primary"
                                                             : "default"
+                                                    }
+                                                    className={
+                                                        myVote === "no"
+                                                            ? "collab-navy-danger-btn"
+                                                            : "collab-navy-action-btn"
                                                     }
                                                     icon={<CloseOutlined />}
                                                     loading={

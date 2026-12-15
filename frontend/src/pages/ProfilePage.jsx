@@ -15,8 +15,6 @@ import {
     message
 } from "antd";
 import {
-    ArrowLeftOutlined,
-    BookOutlined,
     CheckOutlined,
     CopyOutlined,
     EyeInvisibleOutlined,
@@ -24,7 +22,6 @@ import {
     KeyOutlined,
     LogoutOutlined,
     SaveOutlined,
-    TeamOutlined,
     UserOutlined
 } from "@ant-design/icons";
 import { useLanguage } from "../App";
@@ -182,7 +179,7 @@ export default function ProfilePage() {
 
     if (profileLoading) {
         return (
-            <div style={{ padding: 56, textAlign: "center" }}>
+            <div className="collab-page-shell" style={{ padding: 56, textAlign: "center" }}>
                 <Spin size="large" />
             </div>
         );
@@ -195,425 +192,350 @@ export default function ProfilePage() {
         : "—";
 
     return (
-        <div
-            style={{
-                maxWidth: 760,
-                width: "100%",
-                margin: "0 auto",
-                padding: "24px 16px 56px"
-            }}
-        >
-            {/* Top Navigation */}
-            <div
-                style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    flexWrap: "wrap",
-                    gap: 12,
-                    marginBottom: 16
-                }}
-            >
-                <Button
-                    type="text"
-                    icon={<ArrowLeftOutlined />}
-                    onClick={() => navigate("/")}
-                    style={{ paddingInline: 0 }}
-                >
-                    {isBg ? "Обратно към тестовете" : "Back to Quiz Builder"}
-                </Button>
-
-                <Space wrap>
-                    <Button
-                        icon={<TeamOutlined />}
-                        onClick={() => navigate("/profile/courses")}
-                    >
-                        {isBg
-                            ? "Моите съвместни курсове"
-                            : "My Collaborative Courses"}
-                    </Button>
-                    <Button
-                        icon={<BookOutlined />}
-                        onClick={() => navigate("/public-courses")}
-                    >
-                        {isBg ? "Публични курсове" : "Public Courses"}
-                    </Button>
-                </Space>
-            </div>
-
-            {/* Identity & Display Name */}
-            <Card style={{ marginBottom: 20 }}>
-                <Space align="center" size="middle" style={{ marginBottom: 20 }}>
-                    <div
-                        style={{
-                            width: 48,
-                            height: 48,
-                            borderRadius: "50%",
-                            background: "#e6f4ff",
-                            color: "#1677ff",
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            fontSize: 22
-                        }}
-                    >
-                        <UserOutlined />
-                    </div>
-                    <div>
-                        <Title level={4} style={{ margin: 0 }}>
-                            {displayName ||
-                                (isBg ? "Моят профил" : "My Profile")}
-                        </Title>
-                        <Text type="secondary" style={{ fontSize: 12 }}>
-                            ID: {userId || "—"}
-                        </Text>
-                    </div>
-                </Space>
-
-                <Form
-                    form={nameForm}
-                    layout="inline"
-                    onFinish={handleSaveDisplayName}
-                    style={{ gap: 8, flexWrap: "wrap" }}
-                >
-                    <Form.Item
-                        name="displayName"
-                        rules={[
-                            {
-                                required: true,
-                                message: isBg
-                                    ? "Въведете име"
-                                    : "Please enter a display name"
-                            },
-                            {
-                                max: 60,
-                                message: isBg
-                                    ? "Максимум 60 символа"
-                                    : "Max 60 characters"
-                            }
-                        ]}
-                        style={{ marginBottom: 0, flex: "1 1 240px" }}
-                    >
-                        <Input
-                            placeholder={
-                                isBg
-                                    ? "Вашето име (вижда се от съсобствениците)"
-                                    : "Your display name (shown to co-owners)"
-                            }
-                        />
-                    </Form.Item>
-                    <Form.Item style={{ marginBottom: 0 }}>
-                        <Button
-                            type="primary"
-                            htmlType="submit"
-                            icon={<SaveOutlined />}
-                            loading={savingName}
-                        >
-                            {isBg ? "Запази името" : "Save Name"}
-                        </Button>
-                    </Form.Item>
-                </Form>
-            </Card>
-
-            {/* Save & Recover Code Card */}
-            <Card
-                title={
-                    <Space size={8}>
-                        <KeyOutlined />
-                        <span>
-                            {isBg
-                                ? "Код за запазване и възстановяване"
-                                : "Save & Recover Profile Code"}
-                        </span>
-                    </Space>
-                }
-            >
-                <Paragraph type="secondary" style={{ marginBottom: 16 }}>
-                    {isBg
-                        ? "Запазете този код на сигурно място. Ако отворите приложението от друг браузър или устройство, въведете кода, за да възстановите профила и съвместните си курсове."
-                        : "Save this code somewhere safe. If you open the app on another browser or device, enter this code to restore your profile and collaborative courses."}
-                </Paragraph>
-
-                <div
-                    style={{
-                        display: "flex",
-                        flexWrap: "wrap",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        gap: 12,
-                        padding: "12px 16px",
-                        borderRadius: 8,
-                        background: "#fafafa",
-                        border: "1px solid #d9d9d9",
-                        marginBottom: 16
-                    }}
-                >
-                    <Space size={10}>
-                        <KeyOutlined style={{ color: "#8c8c8c" }} />
-                        <Text
-                            code
-                            strong
+        <div className="collab-page-shell">
+            <div className="collab-page-inner">
+                {/* Identity & Display Name */}
+                <Card className="collab-navy-card" style={{ marginBottom: 20 }}>
+                    <Space align="center" size="middle" style={{ marginBottom: 20 }}>
+                        <div
                             style={{
-                                fontSize: 16,
-                                letterSpacing: codeVisible ? 1 : 2
+                                width: 48,
+                                height: 48,
+                                borderRadius: "50%",
+                                background: "var(--collab-navy-surface)",
+                                border: "1px solid rgba(22, 119, 255, 0.5)",
+                                color: "var(--collab-navy-text-light)",
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                fontSize: 22
                             }}
                         >
-                            {displayedRecoveryCode}
-                        </Text>
+                            <UserOutlined />
+                        </div>
+                        <div>
+                            <Title level={4} style={{ margin: 0, color: "#ffffff" }}>
+                                {displayName ||
+                                    (isBg ? "Моят профил" : "My Profile")}
+                            </Title>
+                            <Text className="collab-navy-muted" style={{ fontSize: 12 }}>
+                                ID: {userId || "—"}
+                            </Text>
+                        </div>
                     </Space>
 
-                    <Space wrap>
-                        <Button
-                            icon={
-                                codeVisible ? (
-                                    <EyeInvisibleOutlined />
-                                ) : (
-                                    <EyeOutlined />
-                                )
-                            }
-                            onClick={() => setCodeVisible((prev) => !prev)}
-                            disabled={!recoveryCode}
+                    <Form
+                        form={nameForm}
+                        layout="inline"
+                        onFinish={handleSaveDisplayName}
+                        style={{ gap: 8, flexWrap: "wrap" }}
+                    >
+                        <Form.Item
+                            name="displayName"
+                            rules={[
+                                {
+                                    required: true,
+                                    message: isBg
+                                        ? "Въведете име"
+                                        : "Please enter a display name"
+                                },
+                                {
+                                    max: 60,
+                                    message: isBg
+                                        ? "Максимум 60 символа"
+                                        : "Max 60 characters"
+                                }
+                            ]}
+                            style={{ marginBottom: 0, flex: "1 1 240px" }}
                         >
-                            {codeVisible
-                                ? isBg
-                                    ? "Скрий кода"
-                                    : "Hide Code"
-                                : isBg
-                                    ? "Покажи кода"
-                                    : "Show Code"}
-                        </Button>
-
-                        <Tooltip
-                            title={
-                                copiedRecovery
-                                    ? isBg
-                                        ? "Копирано"
-                                        : "Copied"
-                                    : isBg
-                                        ? "Копирай кода"
-                                        : "Copy code"
-                            }
-                        >
+                            <Input
+                                className="collab-navy-input"
+                                placeholder={
+                                    isBg
+                                        ? "Вашето име (вижда се от съсобствениците)"
+                                        : "Your display name (shown to co-owners)"
+                                }
+                            />
+                        </Form.Item>
+                        <Form.Item style={{ marginBottom: 0 }}>
                             <Button
+                                type="primary"
+                                htmlType="submit"
+                                icon={<SaveOutlined />}
+                                loading={savingName}
+                            >
+                                {isBg ? "Запази името" : "Save Name"}
+                            </Button>
+                        </Form.Item>
+                    </Form>
+                </Card>
+
+                {/* Save & Recover Code Card */}
+                <Card
+                    className="collab-navy-card"
+                    title={
+                        <Space size={8} style={{ color: "#ffffff" }}>
+                            <KeyOutlined style={{ color: "var(--collab-navy-text-light)" }} />
+                            <span>
+                                {isBg
+                                    ? "Код за запазване и възстановяване"
+                                    : "Save & Recover Profile Code"}
+                            </span>
+                        </Space>
+                    }
+                >
+                    <Paragraph className="collab-navy-muted" style={{ marginBottom: 16 }}>
+                        {isBg
+                            ? "Запазете този код на сигурно място. Ако отворите приложението от друг браузър или устройство, въведете кода, за да възстановите профила и съвместните си курсове."
+                            : "Save this code somewhere safe. If you open the app on another browser or device, enter this code to restore your profile and collaborative courses."}
+                    </Paragraph>
+
+                    <div
+                        className="collab-navy-code-box"
+                        style={{ marginBottom: 16 }}
+                    >
+                        <Space size={10}>
+                            <KeyOutlined style={{ color: "var(--collab-navy-text-light)" }} />
+                            <Text
+                                code
+                                strong
+                                style={{
+                                    fontSize: 16,
+                                    letterSpacing: codeVisible ? 1 : 2
+                                }}
+                            >
+                                {displayedRecoveryCode}
+                            </Text>
+                        </Space>
+
+                        <Space wrap>
+                            <Button
+                                className="collab-navy-action-btn"
                                 icon={
-                                    copiedRecovery ? (
-                                        <CheckOutlined
-                                            style={{ color: "#52c41a" }}
-                                        />
+                                    codeVisible ? (
+                                        <EyeInvisibleOutlined />
                                     ) : (
-                                        <CopyOutlined />
+                                        <EyeOutlined />
                                     )
                                 }
-                                onClick={handleCopyRecoveryCode}
+                                onClick={() => setCodeVisible((prev) => !prev)}
                                 disabled={!recoveryCode}
                             >
-                                {copiedRecovery
+                                {codeVisible
                                     ? isBg
-                                        ? "Копирано"
-                                        : "Copied"
+                                        ? "Скрий кода"
+                                        : "Hide Code"
                                     : isBg
-                                        ? "Копирай"
-                                        : "Copy Code"}
+                                        ? "Покажи кода"
+                                        : "Show Code"}
                             </Button>
-                        </Tooltip>
 
-                        <Button
-                            type="primary"
-                            icon={<KeyOutlined />}
-                            onClick={() => setIsRecoverModalOpen(true)}
-                        >
-                            {isBg ? "Възстанови с код" : "Recover Account"}
-                        </Button>
-                    </Space>
-                </div>
+                            <Tooltip
+                                overlayClassName="collab-navy-popover"
+                                title={
+                                    copiedRecovery
+                                        ? isBg
+                                            ? "Копирано"
+                                            : "Copied"
+                                        : isBg
+                                            ? "Копирай кода"
+                                            : "Copy code"
+                                }
+                            >
+                                <Button
+                                    className="collab-navy-action-btn"
+                                    icon={
+                                        copiedRecovery ? (
+                                            <CheckOutlined
+                                                style={{ color: "#52c41a" }}
+                                            />
+                                        ) : (
+                                            <CopyOutlined />
+                                        )
+                                    }
+                                    onClick={handleCopyRecoveryCode}
+                                    disabled={!recoveryCode}
+                                >
+                                    {copiedRecovery
+                                        ? isBg
+                                            ? "Копирано"
+                                            : "Copied"
+                                        : isBg
+                                            ? "Копирай"
+                                            : "Copy Code"}
+                                </Button>
+                            </Tooltip>
 
-                <Alert
-                    type="info"
-                    showIcon
-                    message={
-                        isBg
-                            ? "Няма пароли — кодът е единственият ключ към акаунта ви на ново устройство."
-                            : "No password needed — your recovery code is the key to accessing your courses on another device."
-                    }
-                />
+                            <Button
+                                type="primary"
+                                icon={<KeyOutlined />}
+                                onClick={() => setIsRecoverModalOpen(true)}
+                            >
+                                {isBg ? "Възстанови с код" : "Recover Account"}
+                            </Button>
+                        </Space>
+                    </div>
 
-                <Divider style={{ margin: "20px 0 16px" }} />
-
-                <div
-                    style={{
-                        display: "flex",
-                        flexWrap: "wrap",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        gap: 12
-                    }}
-                >
-                    <Space wrap>
-                        <Button
-                            type="primary"
-                            ghost
-                            icon={<TeamOutlined />}
-                            onClick={() => navigate("/profile/courses")}
-                        >
-                            {isBg
-                                ? "Към моите съвместни курсове"
-                                : "Go to My Collaborative Courses"}
-                        </Button>
-                        <Button
-                            icon={<BookOutlined />}
-                            onClick={() => navigate("/public-courses")}
-                        >
-                            {isBg
-                                ? "Разгледай публичните курсове"
-                                : "Browse Public Courses"}
-                        </Button>
-                    </Space>
-
-                    <Button
-                        danger
-                        icon={<LogoutOutlined />}
-                        onClick={() => setIsLogoutModalOpen(true)}
-                    >
-                        {isBg ? "Изход от профила" : "Log Out of Profile"}
-                    </Button>
-                </div>
-            </Card>
-
-            {/* Recover Account Modal */}
-            <Modal
-                open={isRecoverModalOpen}
-                title={
-                    isBg
-                        ? "Възстановяване на профил"
-                        : "Recover Profile with Code"
-                }
-                okText={isBg ? "Възстанови" : "Recover"}
-                cancelText={isBg ? "Отказ" : "Cancel"}
-                confirmLoading={recovering}
-                onOk={handleRecoverAccount}
-                onCancel={() => {
-                    setIsRecoverModalOpen(false);
-                    setRecoverInput("");
-                }}
-                destroyOnClose
-            >
-                <Space
-                    direction="vertical"
-                    style={{ width: "100%", marginTop: 8 }}
-                >
-                    <Text type="secondary">
-                        {isBg
-                            ? "Въведете кода за възстановяване от другото си устройство, за да превключите към този профил."
-                            : "Enter the recovery code from your other device to switch to that profile."}
-                    </Text>
-                    <Input
-                        size="large"
-                        placeholder="e.g., A1B2C3D4"
-                        value={recoverInput}
-                        onChange={(e) =>
-                            setRecoverInput(e.target.value.toUpperCase())
-                        }
-                        onPressEnter={handleRecoverAccount}
-                        maxLength={16}
-                    />
-                </Space>
-            </Modal>
-
-            {/* Confirm Log Out / Remove Profile from Device Modal */}
-            <Modal
-                open={isLogoutModalOpen}
-                title={
-                    isBg
-                        ? "Изход от профила на това устройство?"
-                        : "Log out of profile on this device?"
-                }
-                okText={isBg ? "Изход" : "Log Out"}
-                okButtonProps={{ danger: true }}
-                cancelText={isBg ? "Отказ" : "Cancel"}
-                onOk={handleConfirmRemoveFromDevice}
-                onCancel={() => setIsLogoutModalOpen(false)}
-                destroyOnClose
-            >
-                <Space
-                    direction="vertical"
-                    size="middle"
-                    style={{ width: "100%", marginTop: 8 }}
-                >
                     <Alert
-                        type="warning"
+                        type="info"
                         showIcon
                         message={
                             isBg
-                                ? "Профилът и курсовете ви остават запазени на сървъра, но ще ви трябва кодът за възстановяване, за да влезете отново."
-                                : "Your profile and courses remain saved on the server, but you will need your recovery code to sign back in."
+                                ? "Няма пароли — кодът е единственият ключ към акаунта ви на ново устройство."
+                                : "No password needed — your recovery code is the key to accessing your courses on another device."
                         }
                     />
 
-                    {recoveryCode && (
-                        <div
-                            style={{
-                                display: "flex",
-                                justifyContent: "space-between",
-                                alignItems: "center",
-                                gap: 12,
-                                padding: "10px 14px",
-                                borderRadius: 8,
-                                background: "#fafafa",
-                                border: "1px solid #d9d9d9"
-                            }}
+                    <Divider className="collab-navy-divider" style={{ margin: "20px 0 16px" }} />
+
+                    <div
+                        style={{
+                            display: "flex",
+                            justifyContent: "flex-end"
+                        }}
+                    >
+                        <Button
+                            className="collab-navy-danger-btn"
+                            icon={<LogoutOutlined />}
+                            onClick={() => setIsLogoutModalOpen(true)}
                         >
-                            <div>
-                                <Text
-                                    type="secondary"
-                                    style={{ fontSize: 12, display: "block" }}
-                                >
-                                    {isBg
-                                        ? "Вашият код за възстановяване:"
-                                        : "Your recovery code:"}
-                                </Text>
-                                <Text
-                                    code
-                                    strong
-                                    style={{
-                                        fontSize: 15,
-                                        letterSpacing: codeVisible ? 1 : 2
-                                    }}
-                                >
-                                    {displayedRecoveryCode}
-                                </Text>
+                            {isBg ? "Изход от профила" : "Log Out of Profile"}
+                        </Button>
+                    </div>
+                </Card>
+
+                {/* Recover Account Modal */}
+                <Modal
+                    className="collab-navy-modal"
+                    open={isRecoverModalOpen}
+                    title={
+                        isBg
+                            ? "Възстановяване на профил"
+                            : "Recover Profile with Code"
+                    }
+                    okText={isBg ? "Възстанови" : "Recover"}
+                    cancelText={isBg ? "Отказ" : "Cancel"}
+                    cancelButtonProps={{ className: "collab-navy-cancel-btn" }}
+                    confirmLoading={recovering}
+                    onOk={handleRecoverAccount}
+                    onCancel={() => {
+                        setIsRecoverModalOpen(false);
+                        setRecoverInput("");
+                    }}
+                    destroyOnClose
+                >
+                    <Space
+                        direction="vertical"
+                        style={{ width: "100%", marginTop: 8 }}
+                    >
+                        <Text className="collab-navy-muted">
+                            {isBg
+                                ? "Въведете кода за възстановяване от другото си устройство, за да превключите към този профил."
+                                : "Enter the recovery code from your other device to switch to that profile."}
+                        </Text>
+                        <Input
+                            size="large"
+                            className="collab-navy-input"
+                            placeholder="e.g., A1B2C3D4"
+                            value={recoverInput}
+                            onChange={(e) =>
+                                setRecoverInput(e.target.value.toUpperCase())
+                            }
+                            onPressEnter={handleRecoverAccount}
+                            maxLength={16}
+                        />
+                    </Space>
+                </Modal>
+
+                {/* Confirm Log Out / Remove Profile from Device Modal */}
+                <Modal
+                    className="collab-navy-modal"
+                    open={isLogoutModalOpen}
+                    title={
+                        isBg
+                            ? "Изход от профила на това устройство?"
+                            : "Log out of profile on this device?"
+                    }
+                    okText={isBg ? "Изход" : "Log Out"}
+                    okButtonProps={{ danger: true }}
+                    cancelText={isBg ? "Отказ" : "Cancel"}
+                    cancelButtonProps={{ className: "collab-navy-cancel-btn" }}
+                    onOk={handleConfirmRemoveFromDevice}
+                    onCancel={() => setIsLogoutModalOpen(false)}
+                    destroyOnClose
+                >
+                    <Space
+                        direction="vertical"
+                        size="middle"
+                        style={{ width: "100%", marginTop: 8 }}
+                    >
+                        <Alert
+                            type="warning"
+                            showIcon
+                            message={
+                                isBg
+                                    ? "Профилът и курсовете ви остават запазени на сървъра, но ще ви трябва кодът за възстановяване, за да влезете отново."
+                                    : "Your profile and courses remain saved on the server, but you will need your recovery code to sign back in."
+                            }
+                        />
+
+                        {recoveryCode && (
+                            <div className="collab-navy-code-box">
+                                <div>
+                                    <Text
+                                        className="collab-navy-muted"
+                                        style={{ fontSize: 12, display: "block" }}
+                                    >
+                                        {isBg
+                                            ? "Вашият код за възстановяване:"
+                                            : "Your recovery code:"}
+                                    </Text>
+                                    <Text
+                                        code
+                                        strong
+                                        style={{
+                                            fontSize: 15,
+                                            letterSpacing: codeVisible ? 1 : 2
+                                        }}
+                                    >
+                                        {displayedRecoveryCode}
+                                    </Text>
+                                </div>
+                                <Space size={6}>
+                                    <Button
+                                        size="small"
+                                        className="collab-navy-action-btn"
+                                        icon={
+                                            codeVisible ? (
+                                                <EyeInvisibleOutlined />
+                                            ) : (
+                                                <EyeOutlined />
+                                            )
+                                        }
+                                        onClick={() => setCodeVisible((prev) => !prev)}
+                                    >
+                                        {codeVisible
+                                            ? isBg
+                                                ? "Скрий"
+                                                : "Hide"
+                                            : isBg
+                                                ? "Покажи"
+                                                : "Show"}
+                                    </Button>
+                                    <Button
+                                        size="small"
+                                        className="collab-navy-action-btn"
+                                        icon={<CopyOutlined />}
+                                        onClick={handleCopyRecoveryCode}
+                                    >
+                                        {isBg ? "Копирай" : "Copy"}
+                                    </Button>
+                                </Space>
                             </div>
-                            <Space size={6}>
-                                <Button
-                                    size="small"
-                                    icon={
-                                        codeVisible ? (
-                                            <EyeInvisibleOutlined />
-                                        ) : (
-                                            <EyeOutlined />
-                                        )
-                                    }
-                                    onClick={() => setCodeVisible((prev) => !prev)}
-                                >
-                                    {codeVisible
-                                        ? isBg
-                                            ? "Скрий"
-                                            : "Hide"
-                                        : isBg
-                                            ? "Покажи"
-                                            : "Show"}
-                                </Button>
-                                <Button
-                                    size="small"
-                                    icon={<CopyOutlined />}
-                                    onClick={handleCopyRecoveryCode}
-                                >
-                                    {isBg ? "Копирай" : "Copy"}
-                                </Button>
-                            </Space>
-                        </div>
-                    )}
-                </Space>
-            </Modal>
+                        )}
+                    </Space>
+                </Modal>
+            </div>
         </div>
     );
 }

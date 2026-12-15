@@ -104,6 +104,7 @@ function DisciplineSelectorField({
             <Input
                 allowClear
                 size="large"
+                className="collab-navy-input"
                 value={displayedValue}
                 placeholder={
                     isBg
@@ -136,6 +137,7 @@ function DisciplineSelectorField({
 
             {open && (
                 <div
+                    className="collab-navy-combobox-dropdown"
                     style={{
                         position: "absolute",
                         top: "100%",
@@ -145,10 +147,7 @@ function DisciplineSelectorField({
                         marginTop: 4,
                         maxHeight: 220,
                         overflowY: "auto",
-                        background: "#ffffff",
-                        border: "1px solid #d9d9d9",
-                        borderRadius: 6,
-                        boxShadow: "0 4px 12px rgba(0, 0, 0, 0.08)"
+                        borderRadius: 6
                     }}
                 >
                     {filteredDisciplines.map((disc) => {
@@ -157,17 +156,12 @@ function DisciplineSelectorField({
                             <div
                                 key={disc._id}
                                 tabIndex={0}
+                                className={`collab-navy-combobox-option${isSelected ? " is-selected" : ""}`}
                                 onMouseDown={(e) => {
                                     e.preventDefault();
                                     onChange?.(String(disc._id));
                                     setFilterText("");
                                     setOpen(false);
-                                }}
-                                style={{
-                                    padding: "8px 12px",
-                                    cursor: "pointer",
-                                    background: isSelected ? "#e6f4ff" : "transparent",
-                                    fontWeight: isSelected ? 600 : 400
                                 }}
                             >
                                 {disc.name}
@@ -178,15 +172,11 @@ function DisciplineSelectorField({
                     {showCreateOption && (
                         <div
                             tabIndex={0}
+                            className="collab-navy-combobox-create"
+                            style={{ cursor: creating ? "wait" : "pointer" }}
                             onMouseDown={(e) => {
                                 e.preventDefault();
                                 handleCreateDiscipline();
-                            }}
-                            style={{
-                                padding: "10px 12px",
-                                cursor: creating ? "wait" : "pointer",
-                                color: "#1677ff",
-                                fontWeight: 500
                             }}
                         >
                             <PlusOutlined style={{ marginRight: 6 }} />
@@ -202,7 +192,7 @@ function DisciplineSelectorField({
 
                     {!trimmedFilter && filteredDisciplines.length === 0 && (
                         <div style={{ padding: "10px 12px" }}>
-                            <Text type="secondary" style={{ fontSize: 12 }}>
+                            <Text className="collab-navy-muted" style={{ fontSize: 12 }}>
                                 {isBg
                                     ? "Все още няма създадени дисциплини. Започнете да пишете, за да създадете първата, или оставете празно."
                                     : "No disciplines exist yet. Start typing to create one, or leave this field blank."}
@@ -300,133 +290,148 @@ export default function CreateCoursePage() {
 
     if (profileLoading) {
         return (
-            <div style={{ padding: 48, textAlign: "center" }}>
+            <div className="collab-page-shell" style={{ padding: 48, textAlign: "center" }}>
                 <Spin size="large" />
             </div>
         );
     }
 
     return (
-        <div
-            style={{
-                maxWidth: 720,
-                width: "100%",
-                margin: "0 auto",
-                padding: "24px 16px 48px"
-            }}
-        >
-            <Button
-                type="text"
-                icon={<ArrowLeftOutlined />}
-                onClick={() => navigate("/profile/courses")}
-                style={{ paddingInline: 0, marginBottom: 16 }}
+        <div className="collab-page-shell">
+            <div
+                style={{
+                    maxWidth: 720,
+                    width: "100%",
+                    margin: "0 auto",
+                    paddingBottom: 48
+                }}
             >
-                {isBg ? "Обратно към моите курсове" : "Back to My Courses"}
-            </Button>
-
-            <Card styles={{ body: { padding: 24 } }}>
-                <Title level={3} style={{ marginTop: 0, marginBottom: 6 }}>
-                    {isBg ? "Създаване на нов курс" : "Create a New Course"}
-                </Title>
-                <Paragraph type="secondary" style={{ marginBottom: 20 }}>
-                    {isBg
-                        ? "Създайте съвместен курс за теми и въпроси. След създаване ще можете да добавяте теми, да каните съсобственици с код и да генерирате тестове."
-                        : "Create a collaborative course for topics and quiz questions. Once created, you can add topics, invite co-owners with a code, and generate quizzes."}
-                </Paragraph>
-
-                <Alert
-                    type="info"
-                    showIcon
-                    style={{ marginBottom: 24 }}
-                    message={
-                        isBg
-                            ? "Как работят дисциплините"
-                            : "How disciplines work"
-                    }
-                    description={
-                        isBg
-                            ? "Дисциплината е по избор и не е задължителна. В списъка няма предварително зададени дисциплини - напишете име, за да потърсите съществуваща. Опцията за създаване на нова дисциплина ще се появи само ако търсенето не върне съвпадения."
-                            : "A discipline is optional - you can leave it empty. There are no predefined disciplines; type to filter existing ones. A create option appears only when your filter matches no existing disciplines."
-                    }
-                />
-
-                <Form
-                    form={form}
-                    layout="vertical"
-                    onFinish={handleSubmit}
-                    initialValues={{ title: "", disciplineId: undefined }}
+                <Button
+                    type="text"
+                    className="collab-navy-ghost-btn"
+                    icon={<ArrowLeftOutlined />}
+                    onClick={() => navigate("/profile/courses")}
+                    style={{ paddingInline: 8, marginBottom: 16 }}
                 >
-                    <Form.Item
-                        name="title"
-                        label={isBg ? "Заглавие на курса" : "Course Title"}
-                        rules={[
-                            {
-                                required: true,
-                                message: isBg
-                                    ? "Моля, въведете заглавие на курса."
-                                    : "Please enter a course title."
-                            }
-                        ]}
-                    >
-                        <Input
-                            size="large"
-                            placeholder={
-                                isBg
-                                    ? "Напр. Когнитивна психология"
-                                    : "e.g., Cognitive Psychology"
-                            }
-                        />
-                    </Form.Item>
+                    {isBg ? "Обратно към моите курсове" : "Back to My Courses"}
+                </Button>
 
-                    <Form.Item
-                        name="disciplineId"
-                        label={
-                            isBg
-                                ? "Дисциплина (по избор)"
-                                : "Discipline (optional)"
-                        }
-                        extra={
-                            isBg
-                                ? "Оставете празно, ако курсът не принадлежи към конкретна дисциплина, или изберете / създайте дисциплина."
-                                : "Leave blank if no discipline fits yet, or pick / create one when no match is shown."
-                        }
-                    >
-                        <DisciplineSelectorField
-                            apiBase={API_BASE}
-                            disciplines={disciplines}
-                            onDisciplineCreated={(createdDisc) => {
-                                setDisciplines((prev) =>
-                                    prev.some(
-                                        (d) =>
-                                            String(d._id) ===
-                                            String(createdDisc._id)
-                                    )
-                                        ? prev
-                                        : [...prev, createdDisc]
-                                );
-                            }}
-                            isBg={isBg}
-                        />
-                    </Form.Item>
+                <Card className="collab-navy-card" styles={{ body: { padding: 24 } }}>
+                    <Title level={3} style={{ marginTop: 0, marginBottom: 6, color: "#ffffff" }}>
+                        {isBg ? "Създаване на нов курс" : "Create a New Course"}
+                    </Title>
+                    <Paragraph className="collab-navy-muted" style={{ marginBottom: 20 }}>
+                        {isBg
+                            ? "Създайте съвместен курс за теми и въпроси. След създаване ще можете да добавяте теми, да каните съсобственици с код и да генерирате тестове."
+                            : "Create a collaborative course for topics and quiz questions. Once created, you can add topics, invite co-owners with a code, and generate quizzes."}
+                    </Paragraph>
 
-                    <Space style={{ marginTop: 8 }}>
-                        <Button
-                            type="primary"
-                            htmlType="submit"
-                            size="large"
-                            loading={submitting}
+                    <Alert
+                        type="info"
+                        showIcon
+                        style={{ marginBottom: 24 }}
+                        message={
+                            isBg
+                                ? "Как работят дисциплините"
+                                : "How disciplines work"
+                        }
+                        description={
+                            <span style={{ color: "rgba(255, 255, 255, 0.85)" }}>
+                                {isBg
+                                    ? "Дисциплината е по избор и не е задължителна. В списъка няма предварително зададени дисциплини - напишете име, за да потърсите съществуваща. Опцията за създаване на нова дисциплина ще се появи само ако търсенето не върне съвпадения."
+                                    : "A discipline is optional - you can leave it empty. There are no predefined disciplines; type to filter existing ones. A create option appears only when your filter matches no existing disciplines."}
+                            </span>
+                        }
+                    />
+
+                    <Form
+                        form={form}
+                        layout="vertical"
+                        onFinish={handleSubmit}
+                        initialValues={{ title: "", disciplineId: undefined }}
+                    >
+                        <Form.Item
+                            name="title"
+                            label={
+                                <span style={{ color: "#ffffff" }}>
+                                    {isBg ? "Заглавие на курса" : "Course Title"}
+                                </span>
+                            }
+                            rules={[
+                                {
+                                    required: true,
+                                    message: isBg
+                                        ? "Моля, въведете заглавие на курса."
+                                        : "Please enter a course title."
+                                }
+                            ]}
                         >
-                            {isBg ? "Създай курс" : "Create Course"}
-                        </Button>
-                        <Button
-                            size="large"
-                            onClick={() => navigate("/profile/courses")}
+                            <Input
+                                size="large"
+                                className="collab-navy-input"
+                                placeholder={
+                                    isBg
+                                        ? "Напр. Когнитивна психология"
+                                        : "e.g., Cognitive Psychology"
+                                }
+                            />
+                        </Form.Item>
+
+                        <Form.Item
+                            name="disciplineId"
+                            label={
+                                <span style={{ color: "#ffffff" }}>
+                                    {isBg
+                                        ? "Дисциплина (по избор)"
+                                        : "Discipline (optional)"}
+                                </span>
+                            }
+                            extra={
+                                <span className="collab-navy-muted">
+                                    {isBg
+                                        ? "Оставете празно, ако курсът не принадлежи към конкретна дисциплина, или изберете / създайте дисциплина."
+                                        : "Leave blank if no discipline fits yet, or pick / create one when no match is shown."}
+                                </span>
+                            }
                         >
-                            {isBg ? "Отказ" : "Cancel"}
-                        </Button>
-                    </Space>
-                </Form>
-            </Card>
+                            <DisciplineSelectorField
+                                apiBase={API_BASE}
+                                disciplines={disciplines}
+                                onDisciplineCreated={(createdDisc) => {
+                                    setDisciplines((prev) =>
+                                        prev.some(
+                                            (d) =>
+                                                String(d._id) ===
+                                                String(createdDisc._id)
+                                        )
+                                            ? prev
+                                            : [...prev, createdDisc]
+                                    );
+                                }}
+                                isBg={isBg}
+                            />
+                        </Form.Item>
+
+                        <Space style={{ marginTop: 8 }}>
+                            <Button
+                                type="primary"
+                                htmlType="submit"
+                                size="large"
+                                loading={submitting}
+                            >
+                                {isBg ? "Създай курс" : "Create Course"}
+                            </Button>
+                            <Button
+                                size="large"
+                                className="collab-navy-cancel-btn"
+                                onClick={() => navigate("/profile/courses")}
+                            >
+                                {isBg ? "Отказ" : "Cancel"}
+                            </Button>
+                        </Space>
+                    </Form>
+                </Card>
+            </div>
         </div>
     );
 }

@@ -246,21 +246,20 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
 
     return (
         <div
+            className="collab-page-shell"
             style={{
                 display: "flex",
                 justifyContent: "center",
-                alignItems: "center",
-                flex: 1,
-                padding: 24
+                alignItems: "center"
             }}
         >
-            <Card style={{ width: "100%", maxWidth: 640 }}>
+            <Card className="collab-navy-card" style={{ width: "100%", maxWidth: 640 }}>
                 {loading || profileLoading ? (
                     <div style={{ padding: 36, textAlign: "center" }}>
                         <Spin size="large" />
 
                         <div style={{ marginTop: 12 }}>
-                            <Text type="secondary">
+                            <Text className="collab-navy-muted">
                                 {t.loadingCourses}
                             </Text>
                         </div>
@@ -270,7 +269,11 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
                         type="error"
                         showIcon
                         message={t.unableToLoadCourses}
-                        description={error}
+                        description={
+                            <span style={{ color: "rgba(255, 255, 255, 0.85)" }}>
+                                {error}
+                            </span>
+                        }
                     />
                 ) : (
                     <Space
@@ -279,12 +282,12 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
                         size="large"
                     >
                         <div>
-                            <Title level={3} style={{ margin: 0 }}>
+                            <Title level={3} style={{ margin: 0, color: "#ffffff" }}>
                                 {t.configurePartsTitle}
                             </Title>
 
                             <Text
-                                type="secondary"
+                                className="collab-navy-muted"
                                 style={{
                                     display: "block",
                                     marginTop: 4
@@ -299,7 +302,8 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
                                 display: "flex",
                                 justifyContent: "space-between",
                                 alignItems: "center",
-                                gap: 8
+                                gap: 8,
+                                flexWrap: "wrap"
                             }}
                         >
                             <Button
@@ -309,7 +313,10 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
                                 {t.addMoreCourses}
                             </Button>
 
-                            <Tag color={canStartQuiz ? "geekblue" : "default"}>
+                            <Tag
+                                className={canStartQuiz ? "collab-navy-tag-blue" : "collab-navy-tag"}
+                                style={{ margin: 0 }}
+                            >
                                 {t.totalQuestions(totalEstimatedQuestions)}
                             </Tag>
                         </div>
@@ -317,9 +324,9 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
                         {selections.length === 0 ? (
                             <Card
                                 size="small"
-                                style={{ background: "#fafafa" }}
+                                className="collab-navy-subcard"
                             >
-                                <Text type="secondary">
+                                <Text className="collab-navy-muted">
                                     {t.noTopicsAddedYet}
                                 </Text>
                             </Card>
@@ -348,7 +355,7 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
                                         <Card
                                             key={`${sel.courseId}-${sel.topicIndex}-${idx}`}
                                             size="small"
-                                            style={{ background: "#fafafa" }}
+                                            className="collab-navy-subcard"
                                         >
                                             <div
                                                 style={{
@@ -359,7 +366,7 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
                                                 }}
                                             >
                                                 <div>
-                                                    <Text strong>
+                                                    <Text strong style={{ color: "#ffffff" }}>
                                                         {formatSelectionLabel(
                                                             course,
                                                             sel
@@ -368,7 +375,7 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
 
                                                     <div>
                                                         <Tag
-                                                            color="blue"
+                                                            className="collab-navy-tag"
                                                             style={{ marginTop: 4 }}
                                                         >
                                                             {t.questionCountLabel(
@@ -380,8 +387,8 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
 
                                                 <Button
                                                     size="small"
-                                                    danger
                                                     type="text"
+                                                    className="collab-navy-danger-btn"
                                                     onClick={() =>
                                                         handleRemoveSelection(idx)
                                                     }
@@ -396,6 +403,11 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
                                                         min={1}
                                                         max={maxQuestions}
                                                         value={chosenCount}
+                                                        styles={{
+                                                            track: { background: "var(--collab-navy-accent, #1677ff)" },
+                                                            rail: { background: "var(--collab-navy-bg, #001529)" },
+                                                            handle: { borderColor: "var(--collab-navy-text-light, #91caff)" }
+                                                        }}
                                                         onChange={(val) =>
                                                             handleSelectionQuestionCountChange(
                                                                 idx,
@@ -411,7 +423,7 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
                             </Space>
                         )}
 
-                        <Divider style={{ margin: "4px 0" }} />
+                        <Divider className="collab-navy-divider" style={{ margin: "4px 0" }} />
 
                         <Button
                             type="primary"
@@ -427,8 +439,9 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
             </Card>
 
             <Modal
+                className="collab-navy-modal"
                 title={
-                    <Title level={4} style={{ margin: 0 }}>
+                    <Title level={4} style={{ margin: 0, color: "#ffffff" }}>
                         {t.startTestModalTitle}
                     </Title>
                 }
@@ -438,7 +451,7 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
                 centered
             >
                 <Text
-                    type="secondary"
+                    className="collab-navy-muted"
                     style={{
                         display: "block",
                         marginBottom: 16
@@ -452,12 +465,12 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
                         style={{
                             padding: 12,
                             borderRadius: 8,
-                            border: "1px solid #d9d9d9",
-                            background: "#fafafa"
+                            border: "1px solid var(--collab-navy-border, rgba(255, 255, 255, 0.16))",
+                            background: "var(--collab-navy-surface, #092b4d)"
                         }}
                     >
                         <Text
-                            type="secondary"
+                            className="collab-navy-muted"
                             style={{
                                 display: "block",
                                 marginBottom: 8,
@@ -483,12 +496,12 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
                         style={{
                             padding: 12,
                             borderRadius: 8,
-                            border: "1px solid #d9d9d9",
-                            background: "#fafafa"
+                            border: "1px solid var(--collab-navy-border, rgba(255, 255, 255, 0.16))",
+                            background: "var(--collab-navy-surface, #092b4d)"
                         }}
                     >
                         <Text
-                            type="secondary"
+                            className="collab-navy-muted"
                             style={{
                                 display: "block",
                                 marginBottom: 8,

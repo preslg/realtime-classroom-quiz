@@ -248,7 +248,17 @@ export default function StudentScreen({ roomId }) {
 
     if (!joined || !roomMeta || !questionState.currentQuestion) {
         return (
-            <div style={{ padding: 40, textAlign: "center" }}>
+            <div
+                style={{
+                    minHeight: "100%",
+                    width: "100%",
+                    background: "var(--collab-page-bg, #0c294a)",
+                    color: "#ffffff",
+                    padding: 40,
+                    textAlign: "center",
+                    boxSizing: "border-box"
+                }}
+            >
                 {t.waitingForRoom}
             </div>
         );
@@ -265,14 +275,23 @@ export default function StudentScreen({ roomId }) {
     return (
         <div
             style={{
+                minHeight: "100%",
+                width: "100%",
+                background: "var(--collab-page-bg, #0c294a)",
+                color: "#ffffff",
                 padding: 16,
-                maxWidth: 500,
-                margin: "0 auto",
                 paddingBottom: 40,
                 boxSizing: "border-box"
             }}
         >
-            <style>{`
+            <div
+                style={{
+                    maxWidth: 500,
+                    margin: "0 auto",
+                    boxSizing: "border-box"
+                }}
+            >
+                <style>{`
         @keyframes liveRadarPulse {
           0% {
             transform: scale(0.75);
@@ -293,174 +312,209 @@ export default function StudentScreen({ roomId }) {
           animation: liveRadarPulse 1.8s
             cubic-bezier(0.24, 0, 0.38, 1) infinite;
         }
+
+        .student-navy-card.adm-card {
+          background: var(--collab-navy-bg, #001529) !important;
+          border: 1px solid var(--collab-navy-border, rgba(255, 255, 255, 0.16)) !important;
+          border-top: 3px solid var(--collab-navy-accent, #1677ff) !important;
+          box-shadow: 0 12px 32px rgba(0, 8, 20, 0.45);
+          color: #ffffff !important;
+        }
+
+        .student-navy-notice.adm-notice-bar {
+          background: var(--collab-navy-bg, #001529) !important;
+          border: 1px solid var(--collab-navy-border, rgba(255, 255, 255, 0.16)) !important;
+          color: #ffffff !important;
+          border-radius: 8px;
+        }
       `}</style>
 
-            <NoticeBar
-                icon={<LivePulseIcon />}
-                content={t.questionOf(currentQuestionIndex + 1, totalQuestions)}
-                color="info"
-                style={{ "--height": "auto", padding: "10px 12px" }}
-            />
+                <NoticeBar
+                    className="student-navy-notice"
+                    icon={<LivePulseIcon />}
+                    content={t.questionOf(currentQuestionIndex + 1, totalQuestions)}
+                    color="info"
+                    style={{ "--height": "auto", padding: "10px 12px" }}
+                />
 
-            <Card style={{ marginTop: 16 }}>
-                <h2 style={{ margin: 0, overflowWrap: "anywhere" }}>
-                    {currentQuestion.question}
-                </h2>
-            </Card>
+                <Card className="student-navy-card" style={{ marginTop: 16 }}>
+                    <h2 style={{ margin: 0, color: "#ffffff", overflowWrap: "anywhere" }}>
+                        {currentQuestion.question}
+                    </h2>
+                </Card>
 
-            <div style={{ marginTop: 16 }}>
-                <Space direction="vertical" block style={{ "--gap": "12px" }}>
-                    {currentQuestion.options.map((opt) => {
-                        console.log("Rendering option:", opt);
-                        const optionId = opt._id;
-                        const isSelected = selectedOptionId === optionId;
-                        const isCorrectOption = Boolean(opt.isCorrect);
+                <div style={{ marginTop: 16 }}>
+                    <Space direction="vertical" block style={{ "--gap": "12px" }}>
+                        {currentQuestion.options.map((opt) => {
+                            console.log("Rendering option:", opt);
+                            const optionId = opt._id;
+                            const isSelected = selectedOptionId === optionId;
+                            const isCorrectOption = Boolean(opt.isCorrect);
 
-                        const cardStyle = {
-                            padding: "16px",
-                            borderRadius: "8px",
-                            border: "1px solid #e5e5e5",
-                            background: "#fff",
-                            cursor: isRevealed ? "default" : "pointer",
-                            boxSizing: "border-box"
-                        };
+                            const cardStyle = {
+                                padding: "16px",
+                                borderRadius: "8px",
+                                border: "1px solid var(--collab-navy-border, rgba(255, 255, 255, 0.16))",
+                                background: "var(--collab-navy-bg, #001529)",
+                                color: "#ffffff",
+                                cursor: isRevealed ? "default" : "pointer",
+                                boxSizing: "border-box"
+                            };
 
-                        if (!isRevealed && isSelected) {
-                            cardStyle.border = "2px solid #1677ff";
-                            cardStyle.background = "#e6f4ff";
-                        }
-
-                        if (isRevealed) {
-                            if (isCorrectOption && isSelected) {
-                                cardStyle.border = "2px solid #389e0d";
-                                cardStyle.background = "#f6ffed";
-                            } else if (isCorrectOption) {
-                                cardStyle.border = "2px dashed #52c41a";
-                                cardStyle.background = "#fcffe6";
-                            } else if (isSelected) {
-                                cardStyle.border = "2px solid #ff4d4f";
-                                cardStyle.background = "#fff2f0";
+                            if (!isRevealed && isSelected) {
+                                cardStyle.border = "2px solid #1677ff";
+                                cardStyle.background = "rgba(22, 119, 255, 0.24)";
                             }
-                        }
 
-                        return (
-                            <div
-                                key={optionId}
-                                style={cardStyle}
-                                onClick={() => submitAnswer(optionId)}
-                            >
+                            if (isRevealed) {
+                                if (isCorrectOption && isSelected) {
+                                    cardStyle.border = "2px solid #52c41a";
+                                    cardStyle.background = "rgba(82, 196, 26, 0.16)";
+                                } else if (isCorrectOption) {
+                                    cardStyle.border = "2px dashed #52c41a";
+                                    cardStyle.background = "rgba(82, 196, 26, 0.1)";
+                                } else if (isSelected) {
+                                    cardStyle.border = "2px solid #ff4d4f";
+                                    cardStyle.background = "rgba(255, 77, 79, 0.16)";
+                                }
+                            }
+
+                            return (
                                 <div
-                                    style={{
-                                        display: "flex",
-                                        justifyContent: "space-between",
-                                        alignItems: "flex-start",
-                                        gap: 8
-                                    }}
+                                    key={optionId}
+                                    style={cardStyle}
+                                    onClick={() => submitAnswer(optionId)}
                                 >
-                                    <span
-                                        style={{
-                                            fontSize: 16,
-                                            fontWeight: "normal",
-                                            overflowWrap: "anywhere"
-                                        }}
-                                    >
-                                        {opt.text}
-                                    </span>
-
-                                    {isRevealed && (
-                                        <Space
-                                            direction="vertical"
-                                            align="end"
-                                            style={{ "--gap": "4px", flexShrink: 0 }}
-                                        >
-                                            {isCorrectOption && (
-                                                <Tag color="success">{t.correct}</Tag>
-                                            )}
-
-                                            {isSelected && (
-                                                <Tag
-                                                    color={isCorrectOption ? "primary" : "danger"}
-                                                    fill={isCorrectOption ? "solid" : "outline"}
-                                                >
-                                                    {!isCorrectOption && <CloseCircleOutline />}{" "}
-                                                    {t.yourPick}
-                                                </Tag>
-                                            )}
-                                        </Space>
-                                    )}
-                                </div>
-
-                                {isRevealed && opt.explanation && (
                                     <div
                                         style={{
-                                            marginTop: 10,
-                                            padding: "8px 12px",
-                                            background: isCorrectOption ? "#f6ffed" : "#fffbe6",
-                                            border: `1px solid ${isCorrectOption ? "#b7eb8f" : "#ffe58f"
-                                                }`,
-                                            borderRadius: 6,
-                                            fontSize: 13,
-                                            color: isCorrectOption ? "#237804" : "#d48806",
-                                            overflowWrap: "anywhere",
                                             display: "flex",
+                                            justifyContent: "space-between",
                                             alignItems: "flex-start",
                                             gap: 8
                                         }}
                                     >
-                                        {isCorrectOption ? (
-                                            <CheckCircleOutline
-                                                aria-label={t.explanationLabel}
-                                                style={{
-                                                    fontSize: 16,
-                                                    marginTop: 1,
-                                                    flexShrink: 0
-                                                }}
-                                            />
-                                        ) : (
-                                            <ExclamationCircleOutline
-                                                aria-label={t.explanationLabel}
-                                                style={{
-                                                    fontSize: 16,
-                                                    marginTop: 1,
-                                                    flexShrink: 0
-                                                }}
-                                            />
-                                        )}
-                                        <span>{opt.explanation}</span>
-                                    </div>
-                                )}
-                            </div>
-                        );
-                    })}
-                </Space>
-            </div>
+                                        <span
+                                            style={{
+                                                fontSize: 16,
+                                                fontWeight: "normal",
+                                                color: "#ffffff",
+                                                overflowWrap: "anywhere"
+                                            }}
+                                        >
+                                            {opt.text}
+                                        </span>
 
-            <div style={{ marginTop: 24, textAlign: "center" }}>
-                {isRevealed ? (
-                    <Tag
-                        color="warning"
-                        fill="outline"
-                        style={statusTagStyle}
-                    >
-                        {t.waitingForNextQuestion}
-                    </Tag>
-                ) : selectedOptionId != null ? (
-                    <Tag
-                        color="primary"
-                        fill="outline"
-                        style={statusTagStyle}
-                    >
-                        {t.answerSubmittedHint}
-                    </Tag>
-                ) : (
-                    <Tag
-                        color="default"
-                        fill="outline"
-                        style={statusTagStyle}
-                    >
-                        {t.selectAnswerPrompt}
-                    </Tag>
-                )}
+                                        {isRevealed && (
+                                            <Space
+                                                direction="vertical"
+                                                align="end"
+                                                style={{ "--gap": "4px", flexShrink: 0 }}
+                                            >
+                                                {isCorrectOption && (
+                                                    <Tag color="success">{t.correct}</Tag>
+                                                )}
+
+                                                {isSelected && (
+                                                    <Tag
+                                                        color={isCorrectOption ? "primary" : "danger"}
+                                                        fill={isCorrectOption ? "solid" : "outline"}
+                                                    >
+                                                        {!isCorrectOption && <CloseCircleOutline />}{" "}
+                                                        {t.yourPick}
+                                                    </Tag>
+                                                )}
+                                            </Space>
+                                        )}
+                                    </div>
+
+                                    {isRevealed && opt.explanation && (
+                                        <div
+                                            style={{
+                                                marginTop: 10,
+                                                padding: "8px 12px",
+                                                background: isCorrectOption
+                                                    ? "rgba(82, 196, 26, 0.14)"
+                                                    : "rgba(255, 77, 79, 0.14)",
+                                                border: `1px solid ${
+                                                    isCorrectOption
+                                                        ? "rgba(82, 196, 26, 0.45)"
+                                                        : "rgba(255, 77, 79, 0.45)"
+                                                }`,
+                                                borderRadius: 6,
+                                                fontSize: 13,
+                                                color: isCorrectOption ? "#95de64" : "#ffa39e",
+                                                overflowWrap: "anywhere",
+                                                display: "flex",
+                                                alignItems: "flex-start",
+                                                gap: 8
+                                            }}
+                                        >
+                                            {isCorrectOption ? (
+                                                <CheckCircleOutline
+                                                    aria-label={t.explanationLabel}
+                                                    style={{
+                                                        fontSize: 16,
+                                                        marginTop: 1,
+                                                        flexShrink: 0
+                                                    }}
+                                                />
+                                            ) : (
+                                                <ExclamationCircleOutline
+                                                    aria-label={t.explanationLabel}
+                                                    style={{
+                                                        fontSize: 16,
+                                                        marginTop: 1,
+                                                        flexShrink: 0
+                                                    }}
+                                                />
+                                            )}
+                                            <span>{opt.explanation}</span>
+                                        </div>
+                                    )}
+                                </div>
+                            );
+                        })}
+                    </Space>
+                </div>
+
+                <div style={{ marginTop: 24, textAlign: "center" }}>
+                    {isRevealed ? (
+                        <Tag
+                            color="warning"
+                            fill="outline"
+                            style={{
+                                ...statusTagStyle,
+                                "--background-color": "var(--collab-navy-bg, #001529)"
+                            }}
+                        >
+                            {t.waitingForNextQuestion}
+                        </Tag>
+                    ) : selectedOptionId != null ? (
+                        <Tag
+                            color="primary"
+                            fill="outline"
+                            style={{
+                                ...statusTagStyle,
+                                "--background-color": "var(--collab-navy-bg, #001529)"
+                            }}
+                        >
+                            {t.answerSubmittedHint}
+                        </Tag>
+                    ) : (
+                        <Tag
+                            color="default"
+                            fill="outline"
+                            style={{
+                                ...statusTagStyle,
+                                "--background-color": "var(--collab-navy-bg, #001529)",
+                                "--text-color": "rgba(255, 255, 255, 0.85)",
+                                "--border-color": "var(--collab-navy-border, rgba(255, 255, 255, 0.25))"
+                            }}
+                        >
+                            {t.selectAnswerPrompt}
+                        </Tag>
+                    )}
+                </div>
             </div>
         </div>
     );

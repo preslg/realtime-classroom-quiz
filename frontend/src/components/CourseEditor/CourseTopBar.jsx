@@ -1,7 +1,6 @@
 import React from "react";
 import { Button, Popconfirm, Space } from "antd";
 import {
-    ArrowLeftOutlined,
     CheckOutlined,
     LinkOutlined,
     LogoutOutlined
@@ -14,7 +13,6 @@ export default function CourseTopBar({
     copiedInvite = false,
     memberCount = 1,
     leavingCourse = false,
-    onBack,
     onCopyInviteLink,
     onLeaveCourse
 }) {
@@ -22,25 +20,17 @@ export default function CourseTopBar({
         <div
             style={{
                 display: "flex",
-                justifyContent: "space-between",
+                justifyContent: "flex-end",
                 alignItems: "center",
                 flexWrap: "wrap",
                 gap: 12,
                 marginBottom: 16
             }}
         >
-            <Button
-                type="text"
-                icon={<ArrowLeftOutlined />}
-                onClick={onBack}
-                style={{ paddingInline: 0 }}
-            >
-                {isBg ? "Обратно към моите курсове" : "Back to My Courses"}
-            </Button>
-
             <Space wrap>
                 {isMember && inviteCode && (
                     <Button
+                        className="collab-navy-action-btn"
                         icon={
                             copiedInvite ? (
                                 <CheckOutlined style={{ color: "#52c41a" }} />
@@ -62,6 +52,7 @@ export default function CourseTopBar({
 
                 {isMember && (
                     <Popconfirm
+                        overlayClassName="collab-navy-popconfirm"
                         title={
                             memberCount <= 1
                                 ? isBg
@@ -83,10 +74,11 @@ export default function CourseTopBar({
                         okText={isBg ? "Напусни" : "Leave"}
                         cancelText={isBg ? "Отказ" : "Cancel"}
                         okButtonProps={{ danger: true }}
+                        cancelButtonProps={{ className: "collab-navy-cancel-btn" }}
                         onConfirm={onLeaveCourse}
                     >
                         <Button
-                            danger
+                            className="collab-navy-danger-btn"
                             icon={<LogoutOutlined />}
                             loading={leavingCourse}
                         >

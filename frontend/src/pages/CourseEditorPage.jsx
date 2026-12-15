@@ -155,6 +155,7 @@ function DisciplineEditorCombobox({
         >
             <Input
                 allowClear
+                className="collab-navy-input"
                 value={displayedValue}
                 placeholder={
                     isBg
@@ -187,6 +188,7 @@ function DisciplineEditorCombobox({
 
             {open && (
                 <div
+                    className="collab-navy-combobox-dropdown"
                     style={{
                         position: "absolute",
                         top: "100%",
@@ -196,10 +198,7 @@ function DisciplineEditorCombobox({
                         marginTop: 4,
                         maxHeight: 220,
                         overflowY: "auto",
-                        background: "#ffffff",
-                        border: "1px solid #d9d9d9",
-                        borderRadius: 6,
-                        boxShadow: "0 4px 12px rgba(0, 0, 0, 0.08)"
+                        borderRadius: 6
                     }}
                 >
                     {filteredDisciplines.map((disc) => {
@@ -214,12 +213,11 @@ function DisciplineEditorCombobox({
                                     setFilterText("");
                                     setOpen(false);
                                 }}
-                                style={{
-                                    padding: "8px 12px",
-                                    cursor: "pointer",
-                                    background: isSelected ? "#e6f4ff" : "transparent",
-                                    fontWeight: isSelected ? 600 : 400
-                                }}
+                                className={
+                                    isSelected
+                                        ? "collab-navy-combobox-option is-selected"
+                                        : "collab-navy-combobox-option"
+                                }
                             >
                                 {disc.name}
                             </div>
@@ -233,12 +231,8 @@ function DisciplineEditorCombobox({
                                 e.preventDefault();
                                 handleCreate();
                             }}
-                            style={{
-                                padding: "10px 12px",
-                                cursor: creating ? "wait" : "pointer",
-                                color: "#1677ff",
-                                fontWeight: 500
-                            }}
+                            className="collab-navy-combobox-create"
+                            style={{ cursor: creating ? "wait" : "pointer" }}
                         >
                             <PlusOutlined style={{ marginRight: 6 }} />
                             {creating
@@ -253,7 +247,7 @@ function DisciplineEditorCombobox({
 
                     {!trimmedFilter && filteredDisciplines.length === 0 && (
                         <div style={{ padding: "10px 12px" }}>
-                            <Text type="secondary" style={{ fontSize: 12 }}>
+                            <Text className="collab-navy-muted" style={{ fontSize: 12 }}>
                                 {isBg
                                     ? "Няма създадени дисциплини. Започнете да пишете, за да създадете нова, или оставете празно."
                                     : "No disciplines exist yet. Type to create one, or leave this optional field blank."}
@@ -1091,7 +1085,7 @@ export default function CourseEditorPage() {
 
     if (profileLoading || loadingCourse) {
         return (
-            <div style={{ padding: 56, textAlign: "center" }}>
+            <div className="collab-page-shell" style={{ padding: 56, textAlign: "center" }}>
                 <Spin size="large" />
             </div>
         );
@@ -1099,29 +1093,26 @@ export default function CourseEditorPage() {
 
     if (errorMsg || !course) {
         return (
-            <div
-                style={{
-                    maxWidth: 820,
-                    margin: "0 auto",
-                    padding: "32px 16px"
-                }}
-            >
-                <Button
-                    type="text"
-                    icon={<ArrowLeftOutlined />}
-                    onClick={() => navigate("/profile/courses")}
-                    style={{ marginBottom: 16, paddingInline: 0 }}
-                >
-                    {isBg
-                        ? "Обратно към моите курсове"
-                        : "Back to My Courses"}
-                </Button>
-                <Alert
-                    type="error"
-                    showIcon
-                    message={isBg ? "Грешка" : "Unable to Load Course"}
-                    description={errorMsg || "Course not found."}
-                />
+            <div className="collab-page-shell">
+                <div style={{ maxWidth: 820, margin: "0 auto" }}>
+                    <Button
+                        type="text"
+                        className="collab-navy-ghost-btn"
+                        icon={<ArrowLeftOutlined />}
+                        onClick={() => navigate("/profile/courses")}
+                        style={{ marginBottom: 16, paddingInline: 8 }}
+                    >
+                        {isBg
+                            ? "Обратно към моите курсове"
+                            : "Back to My Courses"}
+                    </Button>
+                    <Alert
+                        type="error"
+                        showIcon
+                        message={isBg ? "Грешка" : "Unable to Load Course"}
+                        description={errorMsg || "Course not found."}
+                    />
+                </div>
             </div>
         );
     }
@@ -1130,219 +1121,227 @@ export default function CourseEditorPage() {
 
     return (
         <div
-            style={{
-                maxWidth: 980,
-                width: "100%",
-                margin: "0 auto",
-                padding: "24px 16px 56px",
-                overflowX: "clip"
-            }}
+            className="collab-page-shell"
+            style={{ overflowX: "clip" }}
         >
-            <CourseTopBar
-                isBg={isBg}
-                isMember={isMember}
-                inviteCode={course.inviteCode}
-                copiedInvite={copiedInvite}
-                memberCount={memberCount}
-                leavingCourse={leavingCourse}
-                onBack={() => navigate("/profile/courses")}
-                onCopyInviteLink={handleCopyInviteLink}
-                onLeaveCourse={handleLeaveCourse}
-            />
-
-            <CourseHeaderCard
-                course={course}
-                isMember={isMember}
-                isBg={isBg}
-                memberCount={memberCount}
-                getUserLabel={getUserLabel}
-                onOpenCreateTopic={openCreateTopicModal}
-                onOpenEditCourse={openEditCourseModal}
-            />
-
-            {isMember && totalOpenCount > 0 && (
-                <ProposalsSection
-                    topics={topics}
-                    myOpenProposals={myOpenProposals}
-                    incomingOpenProposals={incomingOpenProposals}
-                    userId={userId}
+            <div style={{ maxWidth: 980, width: "100%", margin: "0 auto" }}>
+                <CourseTopBar
                     isBg={isBg}
-                    votingKey={votingKey}
-                    cancellingProposalId={cancellingProposalId}
-                    getUserLabel={getUserLabel}
-                    onCancelProposal={handleCancelOwnProposal}
-                    onVoteProposal={handleVoteProposal}
-                    disciplineById={disciplineById}
+                    isMember={isMember}
+                    inviteCode={course.inviteCode}
+                    copiedInvite={copiedInvite}
+                    memberCount={memberCount}
+                    leavingCourse={leavingCourse}
+                    onBack={() => navigate("/profile/courses")}
+                    onCopyInviteLink={handleCopyInviteLink}
+                    onLeaveCourse={handleLeaveCourse}
                 />
-            )}
 
-            <TopicsSection
-                courseCreatedBy={course.createdBy}
-                topics={topics}
-                userId={userId}
-                isMember={isMember}
-                isBg={isBg}
-                getUserLabel={getUserLabel}
-                onOpenCreateTopic={openCreateTopicModal}
-                onOpenRenameTopic={openRenameTopicModal}
-                onDeleteOwnTopic={handleDirectDeleteOwnTopic}
-                onOpenDeleteTopicProposal={(topic) => {
-                    setProposalReason("");
-                    setDeleteProposalTarget({
-                        kind: "topic",
-                        topicId: topic._id,
-                        label: topic.title
-                    });
-                }}
-                onOpenCreateQuestion={openCreateQuestionModal}
-                onOpenEditOrProposeQuestion={openEditOrProposeQuestionModal}
-                onDeleteOwnQuestion={handleDirectDeleteOwnQuestion}
-                onOpenDeleteQuestionProposal={(topicId, q) => {
-                    setProposalReason("");
-                    setDeleteProposalTarget({
-                        kind: "question",
-                        topicId,
-                        questionId: q._id,
-                        label: q.question
-                    });
-                }}
-            />
+                <CourseHeaderCard
+                    course={course}
+                    isMember={isMember}
+                    isBg={isBg}
+                    memberCount={memberCount}
+                    getUserLabel={getUserLabel}
+                    onOpenCreateTopic={openCreateTopicModal}
+                    onOpenEditCourse={openEditCourseModal}
+                />
 
-            <Modal
-                open={isEditCourseModalOpen}
-                style={{ maxWidth: "calc(100vw - 24px)" }}
-                title={
-                    memberCount <= 1
-                        ? isBg
-                            ? "Редактиране на курса"
-                            : "Edit Course Info"
-                        : isBg
-                            ? "Предложи промяна на курса (Гласуване)"
-                            : "Propose Course Update (Majority Vote)"
-                }
-                okText={
-                    memberCount <= 1
-                        ? isBg
-                            ? "Запази"
-                            : "Save"
-                        : isBg
-                            ? "Пусни за гласуване"
-                            : "Propose Update"
-                }
-                cancelText={isBg ? "Отказ" : "Cancel"}
-                confirmLoading={savingCourseInfo}
-                onOk={handleSaveCourseInfo}
-                onCancel={() => {
-                    setIsEditCourseModalOpen(false);
-                    courseInfoForm.resetFields();
-                }}
-                destroyOnHidden
-            >
-                <Form
-                    form={courseInfoForm}
-                    layout="vertical"
-                    style={{ marginTop: 12 }}
+                {isMember && totalOpenCount > 0 && (
+                    <ProposalsSection
+                        topics={topics}
+                        myOpenProposals={myOpenProposals}
+                        incomingOpenProposals={incomingOpenProposals}
+                        userId={userId}
+                        isBg={isBg}
+                        votingKey={votingKey}
+                        cancellingProposalId={cancellingProposalId}
+                        getUserLabel={getUserLabel}
+                        onCancelProposal={handleCancelOwnProposal}
+                        onVoteProposal={handleVoteProposal}
+                        disciplineById={disciplineById}
+                    />
+                )}
+
+                <TopicsSection
+                    courseCreatedBy={course.createdBy}
+                    topics={topics}
+                    userId={userId}
+                    isMember={isMember}
+                    isBg={isBg}
+                    getUserLabel={getUserLabel}
+                    onOpenCreateTopic={openCreateTopicModal}
+                    onOpenRenameTopic={openRenameTopicModal}
+                    onDeleteOwnTopic={handleDirectDeleteOwnTopic}
+                    onOpenDeleteTopicProposal={(topic) => {
+                        setProposalReason("");
+                        setDeleteProposalTarget({
+                            kind: "topic",
+                            topicId: topic._id,
+                            label: topic.title
+                        });
+                    }}
+                    onOpenCreateQuestion={openCreateQuestionModal}
+                    onOpenEditOrProposeQuestion={openEditOrProposeQuestionModal}
+                    onDeleteOwnQuestion={handleDirectDeleteOwnQuestion}
+                    onOpenDeleteQuestionProposal={(topicId, q) => {
+                        setProposalReason("");
+                        setDeleteProposalTarget({
+                            kind: "question",
+                            topicId,
+                            questionId: q._id,
+                            label: q.question
+                        });
+                    }}
+                />
+
+                <Modal
+                    className="collab-navy-modal"
+                    open={isEditCourseModalOpen}
+                    style={{ maxWidth: "calc(100vw - 24px)" }}
+                    title={
+                        memberCount <= 1
+                            ? isBg
+                                ? "Редактиране на курса"
+                                : "Edit Course Info"
+                            : isBg
+                                ? "Предложи промяна на курса (Гласуване)"
+                                : "Propose Course Update (Majority Vote)"
+                    }
+                    okText={
+                        memberCount <= 1
+                            ? isBg
+                                ? "Запази"
+                                : "Save"
+                            : isBg
+                                ? "Пусни за гласуване"
+                                : "Propose Update"
+                    }
+                    cancelText={isBg ? "Отказ" : "Cancel"}
+                    cancelButtonProps={{ className: "collab-navy-cancel-btn" }}
+                    confirmLoading={savingCourseInfo}
+                    onOk={handleSaveCourseInfo}
+                    onCancel={() => {
+                        setIsEditCourseModalOpen(false);
+                        courseInfoForm.resetFields();
+                    }}
+                    destroyOnHidden
                 >
-                    {memberCount > 1 && (
-                        <Alert
-                            type="info"
-                            showIcon
-                            style={{ marginBottom: 14 }}
-                            message={
-                                isBg
-                                    ? "Курсът има няколко съсобственици. Промяната на заглавието или дисциплината изисква одобрение с мнозинство."
-                                    : "This course has multiple co-owners. Changing the title or discipline requires a majority vote."
-                            }
-                        />
-                    )}
-
-                    <Form.Item
-                        name="title"
-                        label={isBg ? "Заглавие на курса" : "Course Title"}
-                        rules={[
-                            {
-                                required: true,
-                                message: isBg
-                                    ? "Въведете заглавие"
-                                    : "Please enter a course title"
-                            }
-                        ]}
+                    <Form
+                        form={courseInfoForm}
+                        layout="vertical"
+                        style={{ marginTop: 12 }}
                     >
-                        <Input
-                            placeholder={
-                                isBg
-                                    ? "напр. Основи на уеб разработката"
-                                    : "e.g., Web Development Fundamentals"
+                        {memberCount > 1 && (
+                            <Alert
+                                type="info"
+                                showIcon
+                                style={{ marginBottom: 14 }}
+                                message={
+                                    isBg
+                                        ? "Курсът има няколко съсобственици. Промяната на заглавието или дисциплината изисква одобрение с мнозинство."
+                                        : "This course has multiple co-owners. Changing the title or discipline requires a majority vote."
+                                }
+                            />
+                        )}
+
+                        <Form.Item
+                            name="title"
+                            label={
+                                <span style={{ color: "#ffffff" }}>
+                                    {isBg ? "Заглавие на курса" : "Course Title"}
+                                </span>
                             }
-                        />
-                    </Form.Item>
+                            rules={[
+                                {
+                                    required: true,
+                                    message: isBg
+                                        ? "Въведете заглавие"
+                                        : "Please enter a course title"
+                                }
+                            ]}
+                        >
+                            <Input
+                                className="collab-navy-input"
+                                placeholder={
+                                    isBg
+                                        ? "напр. Основи на уеб разработката"
+                                        : "e.g., Web Development Fundamentals"
+                                }
+                            />
+                        </Form.Item>
 
-                    <Form.Item
-                        name="disciplineId"
-                        label={isBg ? "Дисциплина (по избор)" : "Discipline (optional)"}
-                    >
-                        <DisciplineEditorCombobox
-                            apiBase={API_BASE}
-                            disciplines={disciplines}
-                            onDisciplineCreated={(createdDisc) => {
-                                setDisciplines((prev) =>
-                                    prev.some(
-                                        (d) =>
-                                            String(d._id) ===
-                                            String(createdDisc._id)
-                                    )
-                                        ? prev
-                                        : [...prev, createdDisc]
-                                );
-                            }}
-                            isBg={isBg}
-                        />
-                    </Form.Item>
-                </Form>
-            </Modal>
+                        <Form.Item
+                            name="disciplineId"
+                            label={
+                                <span style={{ color: "#ffffff" }}>
+                                    {isBg ? "Дисциплина (по избор)" : "Discipline (optional)"}
+                                </span>
+                            }
+                        >
+                            <DisciplineEditorCombobox
+                                apiBase={API_BASE}
+                                disciplines={disciplines}
+                                onDisciplineCreated={(createdDisc) => {
+                                    setDisciplines((prev) =>
+                                        prev.some(
+                                            (d) =>
+                                                String(d._id) ===
+                                                String(createdDisc._id)
+                                        )
+                                            ? prev
+                                            : [...prev, createdDisc]
+                                    );
+                                }}
+                                isBg={isBg}
+                            />
+                        </Form.Item>
+                    </Form>
+                </Modal>
 
-            <TopicModal
-                open={isTopicModalOpen}
-                editingTopic={editingTopic}
-                isBg={isBg}
-                saving={savingTopic}
-                form={topicForm}
-                onOk={handleSaveTopic}
-                onCancel={() => {
-                    setIsTopicModalOpen(false);
-                    setEditingTopic(null);
-                    topicForm.resetFields();
-                }}
-            />
+                <TopicModal
+                    open={isTopicModalOpen}
+                    editingTopic={editingTopic}
+                    isBg={isBg}
+                    saving={savingTopic}
+                    form={topicForm}
+                    onOk={handleSaveTopic}
+                    onCancel={() => {
+                        setIsTopicModalOpen(false);
+                        setEditingTopic(null);
+                        topicForm.resetFields();
+                    }}
+                />
 
-            <QuestionModal
-                open={isQuestionModalOpen}
-                mode={questionModalMode}
-                isBg={isBg}
-                saving={savingQuestion}
-                form={questionForm}
-                initialValues={createEmptyQuestionFormValues()}
-                onOk={handleSaveQuestion}
-                onCancel={() => {
-                    setIsQuestionModalOpen(false);
-                    setEditingQuestion(null);
-                    setQuestionTargetTopicId(null);
-                    questionForm.resetFields();
-                }}
-            />
+                <QuestionModal
+                    open={isQuestionModalOpen}
+                    mode={questionModalMode}
+                    isBg={isBg}
+                    saving={savingQuestion}
+                    form={questionForm}
+                    initialValues={createEmptyQuestionFormValues()}
+                    onOk={handleSaveQuestion}
+                    onCancel={() => {
+                        setIsQuestionModalOpen(false);
+                        setEditingQuestion(null);
+                        setQuestionTargetTopicId(null);
+                        questionForm.resetFields();
+                    }}
+                />
 
-            <DeleteProposalModal
-                target={deleteProposalTarget}
-                reason={proposalReason}
-                isBg={isBg}
-                submitting={submittingProposal}
-                onChangeReason={setProposalReason}
-                onOk={handleSubmitDeleteProposal}
-                onCancel={() => {
-                    setDeleteProposalTarget(null);
-                    setProposalReason("");
-                }}
-            />
+                <DeleteProposalModal
+                    target={deleteProposalTarget}
+                    reason={proposalReason}
+                    isBg={isBg}
+                    submitting={submittingProposal}
+                    onChangeReason={setProposalReason}
+                    onOk={handleSubmitDeleteProposal}
+                    onCancel={() => {
+                        setDeleteProposalTarget(null);
+                        setProposalReason("");
+                    }}
+                />
+            </div>
         </div>
     );
 }

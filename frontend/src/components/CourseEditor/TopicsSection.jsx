@@ -12,7 +12,7 @@ import {
 } from "antd";
 import {
     AuditOutlined,
-    CheckCircleTwoTone,
+    CheckCircleFilled,
     DeleteOutlined,
     EditOutlined,
     PlusOutlined,
@@ -142,7 +142,6 @@ export default function TopicsSection({
                 <Button
                     size="small"
                     type="primary"
-                    ghost
                     icon={<PlusOutlined />}
                     onClick={() => onOpenCreateQuestion(topicId)}
                 >
@@ -152,6 +151,7 @@ export default function TopicsSection({
                 {isOwnTopic && (
                     <Button
                         size="small"
+                        className="collab-navy-action-btn"
                         icon={<EditOutlined />}
                         onClick={() => onOpenRenameTopic(topic)}
                     >
@@ -161,6 +161,7 @@ export default function TopicsSection({
 
                 {canDirectlyDeleteTopic ? (
                     <Popconfirm
+                        overlayClassName="collab-navy-popconfirm"
                         title={
                             isBg
                                 ? "Изтриване на темата?"
@@ -174,11 +175,12 @@ export default function TopicsSection({
                         okText={isBg ? "Изтрий" : "Delete"}
                         cancelText={isBg ? "Отказ" : "Cancel"}
                         okButtonProps={{ danger: true }}
+                        cancelButtonProps={{ className: "collab-navy-cancel-btn" }}
                         onConfirm={() => onDeleteOwnTopic(topic)}
                     >
                         <Button
                             size="small"
-                            danger
+                            className="collab-navy-danger-btn"
                             icon={<DeleteOutlined />}
                         >
                             {isBg ? "Изтрий" : "Delete"}
@@ -187,7 +189,7 @@ export default function TopicsSection({
                 ) : (
                     <Button
                         size="small"
-                        danger
+                        className="collab-navy-danger-btn"
                         icon={<AuditOutlined />}
                         onClick={() => onOpenDeleteTopicProposal(topic)}
                     >
@@ -215,6 +217,7 @@ export default function TopicsSection({
             >
                 <Button
                     size="small"
+                    className="collab-navy-action-btn"
                     icon={
                         isOwnQuestion ? (
                             <EditOutlined />
@@ -237,6 +240,7 @@ export default function TopicsSection({
 
                 {isOwnQuestion ? (
                     <Popconfirm
+                        overlayClassName="collab-navy-popconfirm"
                         title={
                             isBg
                                 ? "Изтриване на въпроса?"
@@ -245,12 +249,13 @@ export default function TopicsSection({
                         okText={isBg ? "Изтрий" : "Delete"}
                         cancelText={isBg ? "Отказ" : "Cancel"}
                         okButtonProps={{ danger: true }}
+                        cancelButtonProps={{ className: "collab-navy-cancel-btn" }}
                         onConfirm={() =>
                             onDeleteOwnQuestion(topicId, qId)
                         }
                     >
                         <Button
-                            danger
+                            className="collab-navy-danger-btn"
                             size="small"
                             icon={<DeleteOutlined />}
                         >
@@ -259,7 +264,7 @@ export default function TopicsSection({
                     </Popconfirm>
                 ) : (
                     <Button
-                        danger
+                        className="collab-navy-danger-btn"
                         size="small"
                         icon={<AuditOutlined />}
                         onClick={() =>
@@ -275,16 +280,18 @@ export default function TopicsSection({
 
     return (
         <Card
+            className="collab-navy-card"
             styles={{ body: { padding: isMobile ? "12px" : "20px 24px" } }}
             title={
-                <Space size={8} wrap>
+                <Space size={8} wrap style={{ color: "#ffffff" }}>
                     <span>{isBg ? "Теми и въпроси" : "Topics & Questions"}</span>
-                    <Tag style={{ margin: 0 }}>{topics.length}</Tag>
+                    <Tag className="collab-navy-tag" style={{ margin: 0 }}>{topics.length}</Tag>
                 </Space>
             }
         >
             {topics.length === 0 ? (
                 <Empty
+                    className="collab-navy-empty"
                     description={
                         isBg
                             ? "Все още няма добавени теми."
@@ -304,6 +311,7 @@ export default function TopicsSection({
             ) : (
                 <Collapse
                     accordion
+                    className="collab-navy-collapse"
                     activeKey={activeTopicKey}
                     onChange={handleCollapseChange}
                     items={topics.map((topic, topicIdx) => {
@@ -348,11 +356,11 @@ export default function TopicsSection({
                                     <Space wrap size={[6, 4]} style={{ minWidth: 0 }}>
                                         <Text
                                             strong
-                                            style={{ overflowWrap: "anywhere" }}
+                                            style={{ overflowWrap: "anywhere", color: "#ffffff" }}
                                         >
                                             {topic.title}
                                         </Text>
-                                        <Tag style={{ margin: 0 }}>
+                                        <Tag className="collab-navy-tag" style={{ margin: 0 }}>
                                             {questions.length}{" "}
                                             {isBg
                                                 ? questions.length === 1
@@ -364,7 +372,7 @@ export default function TopicsSection({
                                         </Tag>
                                         {participantIds.length > 0 && typeof getUserLabel === "function" && (
                                             <Text
-                                                type="secondary"
+                                                className="collab-navy-muted"
                                                 style={{ fontSize: 12 }}
                                             >
                                                 ·{" "}
@@ -386,6 +394,7 @@ export default function TopicsSection({
                             children:
                                 questions.length === 0 ? (
                                     <Empty
+                                        className="collab-navy-empty"
                                         image={Empty.PRESENTED_IMAGE_SIMPLE}
                                         description={
                                             isBg
@@ -395,6 +404,7 @@ export default function TopicsSection({
                                     />
                                 ) : (
                                     <List
+                                        className="collab-navy-list"
                                         size="small"
                                         dataSource={questions}
                                         renderItem={(q, idx) => {
@@ -405,13 +415,18 @@ export default function TopicsSection({
                                                 currentUserId &&
                                                 qCreatorId === currentUserId
                                             );
+                                            const isLastQuestion = idx === questions.length - 1;
 
                                             return (
                                                 <List.Item
                                                     key={qId}
                                                     style={{
                                                         display: "block",
-                                                        paddingInline: 4
+                                                        padding: "14px 16px",
+                                                        marginBottom: isLastQuestion ? 0 : 20,
+                                                        borderRadius: 8,
+                                                        background: "var(--collab-navy-surface)",
+                                                        border: "1px solid var(--collab-navy-border)"
                                                     }}
                                                 >
                                                     <div
@@ -441,14 +456,15 @@ export default function TopicsSection({
                                                                     flexWrap: "wrap",
                                                                     alignItems: "center",
                                                                     gap: 6,
-                                                                    marginBottom: 6
+                                                                    marginBottom: 8
                                                                 }}
                                                             >
                                                                 <Text
                                                                     strong
                                                                     style={{
                                                                         overflowWrap:
-                                                                            "anywhere"
+                                                                            "anywhere",
+                                                                        color: "#ffffff"
                                                                     }}
                                                                 >
                                                                     {idx + 1}.{" "}
@@ -456,6 +472,7 @@ export default function TopicsSection({
                                                                 </Text>
                                                                 {qCreatorId && typeof getUserLabel === "function" && (
                                                                     <Tag
+                                                                        className="collab-navy-tag"
                                                                         style={{
                                                                             margin: 0
                                                                         }}
@@ -472,7 +489,7 @@ export default function TopicsSection({
                                                                     display: "flex",
                                                                     flexDirection:
                                                                         "column",
-                                                                    gap: 4,
+                                                                    gap: 6,
                                                                     paddingLeft: 4
                                                                 }}
                                                             >
@@ -495,11 +512,18 @@ export default function TopicsSection({
                                                                             <span
                                                                                 style={{
                                                                                     flexShrink: 0,
-                                                                                    marginTop: 2
+                                                                                    marginTop: 2,
+                                                                                    display: "inline-flex",
+                                                                                    alignItems: "center",
+                                                                                    justifyContent: "center",
+                                                                                    width: 14,
+                                                                                    height: 14,
+                                                                                    borderRadius: "50%",
+                                                                                    background: "var(--collab-navy-bg)"
                                                                                 }}
                                                                             >
                                                                                 {opt.isCorrect ? (
-                                                                                    <CheckCircleTwoTone twoToneColor="#52c41a" />
+                                                                                    <CheckCircleFilled style={{ color: "#52c41a", fontSize: 14 }} />
                                                                                 ) : (
                                                                                     <UserAddOutlined
                                                                                         style={{
@@ -519,6 +543,11 @@ export default function TopicsSection({
                                                                                     strong={
                                                                                         opt.isCorrect
                                                                                     }
+                                                                                    style={{
+                                                                                        color: opt.isCorrect
+                                                                                            ? "#95de64"
+                                                                                            : "#ffffff"
+                                                                                    }}
                                                                                 >
                                                                                     {
                                                                                         opt.text
@@ -526,7 +555,7 @@ export default function TopicsSection({
                                                                                 </Text>
                                                                                 {opt.explanation && (
                                                                                     <Text
-                                                                                        type="secondary"
+                                                                                        className="collab-navy-muted"
                                                                                         style={{
                                                                                             fontSize: 12,
                                                                                             marginLeft: 6

@@ -12,15 +12,19 @@ export default function TopicModal({
 }) {
     return (
         <Modal
+            className="collab-navy-modal"
+            style={{ maxWidth: "calc(100vw - 24px)" }}
             open={open}
             title={
-                editingTopic
-                    ? isBg
-                        ? "Преименуване на тема"
-                        : "Rename Topic"
-                    : isBg
-                        ? "Нова тема"
-                        : "Create New Topic"
+                <span style={{ color: "#ffffff" }}>
+                    {editingTopic
+                        ? isBg
+                            ? "Преименуване на тема"
+                            : "Rename Topic"
+                        : isBg
+                            ? "Нова тема"
+                            : "Create New Topic"}
+                </span>
             }
             okText={
                 editingTopic
@@ -31,16 +35,22 @@ export default function TopicModal({
                         ? "Създай"
                         : "Create"
             }
+            okButtonProps={{ type: "primary" }}
             cancelText={isBg ? "Отказ" : "Cancel"}
+            cancelButtonProps={{ className: "collab-navy-cancel-btn" }}
             confirmLoading={saving}
             onOk={onOk}
             onCancel={onCancel}
-            destroyOnClose
+            destroyOnHidden
         >
             <Form form={form} layout="vertical" style={{ marginTop: 12 }}>
                 <Form.Item
                     name="title"
-                    label={isBg ? "Заглавие на темата" : "Topic Title"}
+                    label={
+                        <span style={{ color: "#ffffff" }}>
+                            {isBg ? "Заглавие на темата" : "Topic Title"}
+                        </span>
+                    }
                     rules={[
                         {
                             required: true,
@@ -51,6 +61,7 @@ export default function TopicModal({
                     ]}
                 >
                     <Input
+                        className="collab-navy-input"
                         placeholder={
                             isBg
                                 ? "напр. Променливи и типове данни"

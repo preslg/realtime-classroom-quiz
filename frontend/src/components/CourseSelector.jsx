@@ -25,24 +25,6 @@ const { Title, Text } = Typography;
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:4000";
 
-const selectShimmerStyle = `
-@keyframes courseSelectShimmer {
-    0% { background-position: 200% 0; }
-    100% { background-position: -200% 0; }
-}
-.course-select-loading .ant-select-selector {
-    background: linear-gradient(
-        90deg,
-        rgba(22, 119, 255, 0.04) 25%,
-        rgba(22, 119, 255, 0.14) 50%,
-        rgba(22, 119, 255, 0.04) 75%
-    ) !important;
-    background-size: 200% 100% !important;
-    animation: courseSelectShimmer 1.3s ease-in-out infinite !important;
-    border-color: #91caff !important;
-}
-`;
-
 /**
  * Returns the question count for a topic at `topicIndex` on a course.
  *
@@ -237,7 +219,9 @@ export default function CourseSelector({ onProceedToSetup }) {
                 renderLabel: (
                     <span>
                         {course.title}{" "}
-                        {disciplineLabel && <Text type="secondary">({disciplineLabel})</Text>}
+                        {disciplineLabel && (
+                            <span className="collab-navy-muted">({disciplineLabel})</span>
+                        )}
                     </span>
                 )
             };
@@ -310,13 +294,14 @@ export default function CourseSelector({ onProceedToSetup }) {
                 <div>
                     <Text
                         strong
-                        style={{ display: "block", fontSize: 13, marginBottom: 6 }}
+                        style={{ display: "block", fontSize: 13, marginBottom: 6, color: "#ffffff" }}
                     >
                         {isBg ? "Курсове" : "Course scope"}
                     </Text>
                     <Segmented
                         block
                         size="small"
+                        className="collab-navy-segmented"
                         disabled={!userId}
                         value={onlyCollaborativeCourses ? "mine" : "all"}
                         onChange={handleScopeChange}
@@ -333,12 +318,12 @@ export default function CourseSelector({ onProceedToSetup }) {
                     />
                 </div>
 
-                <Divider style={{ margin: 0 }} />
+                <Divider className="collab-navy-divider" style={{ margin: 0 }} />
 
                 <div>
                     <Text
                         strong
-                        style={{ display: "block", fontSize: 13, marginBottom: 6 }}
+                        style={{ display: "block", fontSize: 13, marginBottom: 6, color: "#ffffff" }}
                     >
                         {isBg ? "Дисциплина" : "Discipline"}
                     </Text>
@@ -346,6 +331,8 @@ export default function CourseSelector({ onProceedToSetup }) {
                         allowClear
                         showSearch
                         size="middle"
+                        className="collab-navy-select"
+                        popupClassName="collab-navy-select-dropdown"
                         style={{ width: "100%" }}
                         placeholder={isBg ? "Всички направления" : "All disciplines"}
                         value={selectedDisciplineId}
@@ -363,7 +350,7 @@ export default function CourseSelector({ onProceedToSetup }) {
                             type="link"
                             size="small"
                             onClick={handleResetFilters}
-                            style={{ padding: 0, height: "auto" }}
+                            style={{ padding: 0, height: "auto", color: "#91caff" }}
                         >
                             {isBg ? "Изчисти филтрите" : "Reset filters"}
                         </Button>
@@ -374,24 +361,13 @@ export default function CourseSelector({ onProceedToSetup }) {
     );
 
     return (
-        <div
-            style={{
-                display: "flex",
-                justifyContent: "center",
-                alignItems: "center",
-                minHeight: "30vh",
-                width: "100%",
-                padding: 24,
-                boxSizing: "border-box"
-            }}
-        >
-            <style>{selectShimmerStyle}</style>
-            <Card style={{ width: "100%", maxWidth: 640 }}>
+        <div className="collab-selector-wrapper">
+            <Card className="collab-navy-card" style={{ width: "100%", maxWidth: 640 }}>
                 {isInitialLoad ? (
                     <div style={{ padding: 36, textAlign: "center" }}>
                         <Spin size="large" />
                         <div style={{ marginTop: 12 }}>
-                            <Text type="secondary">{t.loadingCourses}</Text>
+                            <Text className="collab-navy-muted">{t.loadingCourses}</Text>
                         </div>
                     </div>
                 ) : error ? (
@@ -411,10 +387,13 @@ export default function CourseSelector({ onProceedToSetup }) {
                 ) : (
                     <Space direction="vertical" style={{ width: "100%" }} size="large">
                         <div>
-                            <Title level={3} style={{ margin: 0 }}>
+                            <Title level={3} style={{ margin: 0, color: "#ffffff" }}>
                                 {t.buildQuiz}
                             </Title>
-                            <Text type="secondary" style={{ display: "block", marginTop: 4 }}>
+                            <Text
+                                className="collab-navy-muted"
+                                style={{ display: "block", marginTop: 4 }}
+                            >
                                 {t.buildQuizSubtitle}
                             </Text>
                         </div>
@@ -430,25 +409,31 @@ export default function CourseSelector({ onProceedToSetup }) {
                                     marginBottom: 8
                                 }}
                             >
-                                <Text strong>{t.selectCourse}</Text>
+                                <Text strong style={{ color: "#ffffff" }}>
+                                    {t.selectCourse}
+                                </Text>
 
                                 <Popover
+                                    overlayClassName="collab-navy-popover"
                                     content={filterPopoverContent}
                                     trigger="click"
                                     placement="bottomRight"
                                     open={isFilterOpen}
                                     onOpenChange={setIsFilterOpen}
                                 >
-                                    <Badge count={activeFilterCount} size="small">
+                                    <Badge
+                                        className="collab-navy-badge"
+                                        count={activeFilterCount}
+                                        size="small"
+                                    >
                                         <Button
                                             size="small"
                                             icon={<FilterOutlined />}
-                                            type={
+                                            className={
                                                 activeFilterCount > 0
-                                                    ? "primary"
-                                                    : "default"
+                                                    ? "collab-navy-filter-btn is-active"
+                                                    : "collab-navy-filter-btn"
                                             }
-                                            ghost={activeFilterCount > 0}
                                         >
                                             {isBg ? "Филтри" : "Filters"}
                                         </Button>
@@ -461,7 +446,12 @@ export default function CourseSelector({ onProceedToSetup }) {
                                 showSearch
                                 allowClear
                                 disabled={isFilteringCourses}
-                                className={isFilteringCourses ? "course-select-loading" : undefined}
+                                popupClassName="collab-navy-select-dropdown"
+                                className={
+                                    isFilteringCourses
+                                        ? "collab-navy-select course-select-loading"
+                                        : "collab-navy-select"
+                                }
                                 filterOption={(input, option) =>
                                     (option?.searchText || option?.label || "")
                                         .toLowerCase()
@@ -486,7 +476,7 @@ export default function CourseSelector({ onProceedToSetup }) {
 
                             {!isFilteringCourses && activeFilterCount > 0 && courses.length === 0 && (
                                 <Text
-                                    type="secondary"
+                                    className="collab-navy-muted"
                                     style={{ display: "block", marginTop: 8, fontSize: 12 }}
                                 >
                                     {isBg
@@ -500,6 +490,7 @@ export default function CourseSelector({ onProceedToSetup }) {
             </Card>
 
             <Modal
+                className="collab-navy-modal"
                 open={isTopicModalOpen && Boolean(currentCourse)}
                 onCancel={handleCloseTopicModal}
                 centered
@@ -508,10 +499,13 @@ export default function CourseSelector({ onProceedToSetup }) {
                 title={
                     currentCourse ? (
                         <div>
-                            <div style={{ fontSize: 16, fontWeight: 600 }}>
+                            <div style={{ fontSize: 16, fontWeight: 600, color: "#ffffff" }}>
                                 {currentCourse.title}
                             </div>
-                            <Text type="secondary" style={{ fontSize: 13, fontWeight: 400 }}>
+                            <Text
+                                className="collab-navy-muted"
+                                style={{ fontSize: 13, fontWeight: 400 }}
+                            >
                                 {t.selectTopics}
                             </Text>
                         </div>
@@ -519,7 +513,7 @@ export default function CourseSelector({ onProceedToSetup }) {
                 }
                 footer={
                     <Space style={{ width: "100%", justifyContent: "flex-end" }}>
-                        <Button onClick={handleCloseTopicModal}>
+                        <Button className="collab-navy-cancel-btn" onClick={handleCloseTopicModal}>
                             {cancelLabel}
                         </Button>
                         <Button
@@ -548,7 +542,7 @@ export default function CourseSelector({ onProceedToSetup }) {
                                     size="small"
                                     type="link"
                                     onClick={handleToggleAllTopics}
-                                    style={{ padding: 0, height: "auto" }}
+                                    style={{ padding: 0, height: "auto", color: "#91caff" }}
                                 >
                                     {isAllStaged
                                         ? isBg
@@ -560,8 +554,14 @@ export default function CourseSelector({ onProceedToSetup }) {
                         )}
 
                         {topics.length === 0 ? (
-                            <Card size="small" style={{ background: "#fafafa" }}>
-                                <Text type="secondary">{t.noTopicsAddedYet}</Text>
+                            <Card
+                                size="small"
+                                style={{
+                                    background: "var(--collab-navy-surface)",
+                                    borderColor: "var(--collab-navy-border)"
+                                }}
+                            >
+                                <Text className="collab-navy-muted">{t.noTopicsAddedYet}</Text>
                             </Card>
                         ) : (
                             <div
@@ -580,6 +580,13 @@ export default function CourseSelector({ onProceedToSetup }) {
                                         const qCount = topic.questionCount || 0;
                                         const isDisabled = qCount <= 0;
                                         const isSelected = stagedTopicSet.has(idx);
+                                        const rowClassName = [
+                                            "collab-navy-topic-row",
+                                            isSelected ? "is-selected" : "",
+                                            isDisabled ? "is-disabled" : ""
+                                        ]
+                                            .filter(Boolean)
+                                            .join(" ");
 
                                         return (
                                             <div
@@ -600,27 +607,7 @@ export default function CourseSelector({ onProceedToSetup }) {
                                                         handleToggleTopic(idx);
                                                     }
                                                 }}
-                                                style={{
-                                                    display: "flex",
-                                                    justifyContent: "space-between",
-                                                    alignItems: "center",
-                                                    gap: 12,
-                                                    padding: "10px 14px",
-                                                    borderRadius: 8,
-                                                    border: isSelected
-                                                        ? "1.5px solid #1677ff"
-                                                        : "1px solid #d9d9d9",
-                                                    background: isSelected
-                                                        ? "#e6f4ff"
-                                                        : isDisabled
-                                                            ? "#f5f5f5"
-                                                            : "#ffffff",
-                                                    cursor: isDisabled
-                                                        ? "not-allowed"
-                                                        : "pointer",
-                                                    opacity: isDisabled ? 0.65 : 1,
-                                                    userSelect: "none"
-                                                }}
+                                                className={rowClassName}
                                             >
                                                 <span style={{ fontSize: 14 }}>
                                                     {idx + 1}. {topic.title}
