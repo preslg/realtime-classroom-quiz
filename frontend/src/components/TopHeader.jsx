@@ -1,20 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-    Badge,
-    Button,
-    Dropdown,
-    Segmented,
-    Space,
-    Typography
-} from "antd";
-import {
-    DownOutlined,
-    KeyOutlined,
-    TeamOutlined,
-    UserAddOutlined,
-    UserOutlined
-} from "@ant-design/icons";
+import { Badge, Button, Segmented, Space, Typography } from "antd";
+import { MenuOutlined } from "@ant-design/icons";
 import { useLanguage } from "../App";
 import { useUserProfile } from "../context/UserProfileContext";
 import { socket } from "../socket";
@@ -36,20 +23,74 @@ function countOpenProposals(course) {
 }
 
 /**
- * Top navigation header displaying profile menu, open proposal badge count
- * across the user's collaborative courses (keyed by `_id`), and language switcher.
+ * Top navigation bar that tracks live open vote counts across the user's
+ * collaborative courses and exposes a mobile drawer toggle.
  *
- * Room subscriptions are managed on the backend via `course:syncUser` and
- * `syncUserCourseRooms(userId)`.
- *
- * @returns {JSX.Element}
+ * @param {object} props
+ * @param {number} props.openVotesCount - Current sum of open proposals.
+ * @param {boolean} props.isMobile - Whether viewport is below mobile breakpoint.
+ * @param {Function} props.onOpenMobileNav - Opens the mobile navigation drawer.
  */
-export default function TopHeader() {
+export function TopHeaderBar({ openVotesCount, isMobile, onOpenMobileNav }) {
     const navigate = useNavigate();
     const { lang, setLang } = useLanguage();
-    const { userId, displayName, loading } = useUserProfile();
 
-    const isBg = lang === "bg";
+    return (
+        <header
+            style={{
+                width: "100%",
+                background: "#ffffff",
+                borderBottom: "1px solid #e8e8e8",
+                padding: isMobile ? "10px 14px" : "10px 24px",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: 12,
+                position: "sticky",
+                top: 0,
+                zIndex: 100
+            }}
+        >
+            <Space size={10}>
+                {isMobile && (
+                    <Badge count={openVotesCount} size="small">
+                        <Button
+                            size="small"
+                            icon={<MenuOutlined />}
+                            onClick={onOpenMobileNav}
+                            aria-label="Open navigation menu"
+                        />
+                    </Badge>
+                )}
+
+                <Typography.Text
+                    strong
+                    onClick={() => navigate("/")}
+                    style={{ fontSize: 16, cursor: "pointer", userSelect: "none" }}
+                >
+                    Quiz App
+                </Typography.Text>
+            </Space>
+
+            <Segmented
+                size="small"
+                value={lang}
+                onChange={setLang}
+                options={[
+                    { label: "EN", value: "en" },
+                    { label: "БГ", value: "bg" }
+                ]}
+            />
+        </header>
+    );
+}
+
+/**
+ * Hook that keeps the user's collaborative courses and open vote count
+ * synchronized with `course:updated`, `courses:refresh`, and `course:user-synced`.
+ */
+export function useHeaderOpenVotesCount() {
+    const { userId, loading } = useUserProfile();
     const [courses, setCourses] = useState([]);
 
     const userIdRef = useRef(normalizeId(userId));
@@ -91,7 +132,6 @@ export default function TopHeader() {
         const handleCourseUpdated = (payload = {}) => {
             const incoming = payload.course;
             const updatedId = normalizeId(incoming?._id) || normalizeId(payload.courseId);
-
             if (!updatedId || !incoming) return;
 
             const currentUserId = userIdRef.current;
@@ -136,125 +176,23 @@ export default function TopHeader() {
             });
         };
 
-        const handleCoursesRefresh = () => {
+        const handleRefresh = () => {
             fetchUserCourses();
         };
 
         socket.on("course:updated", handleCourseUpdated);
-        window.addEventListener("courses:refresh", handleCoursesRefresh);
+        window.addEventListener("courses:refresh", handleRefresh);
+        window.addEventListener("course:user-synced", handleRefresh);
 
         return () => {
             socket.off("course:updated", handleCourseUpdated);
-            window.removeEventListener("courses:refresh", handleCoursesRefresh);
+            window.removeEventListener("courses:refresh", handleRefresh);
+            window.removeEventListener("course:user-synced", handleRefresh);
         };
     }, [fetchUserCourses]);
 
-    const openVotesCount = useMemo(
+    return useMemo(
         () => courses.reduce((sum, c) => sum + countOpenProposals(c), 0),
         [courses]
-    );
-
-    const menuItems = useMemo(
-        () => [
-            {
-                key: "profile-recovery",
-                icon: <KeyOutlined />,
-                label: isBg
-                    ? "Профил и възстановяване"
-                    : "Profile & Recovery",
-                onClick: () => navigate("/profile")
-            },
-            {
-                key: "collaborative-courses",
-                icon: <TeamOutlined />,
-                label: (
-                    <Space size={8}>
-                        <span>
-                            {isBg
-                                ? "Моите съвместни курсове"
-                                : "My Collaborative Courses"}
-                        </span>
-                        {openVotesCount > 0 && (
-                            <Badge count={openVotesCount} size="small" />
-                        )}
-                    </Space>
-                ),
-                onClick: () => navigate("/profile/courses")
-            }
-        ],
-        [isBg, navigate, openVotesCount]
-    );
-
-    return (
-        <header
-            style={{
-                width: "100%",
-                background: "#ffffff",
-                borderBottom: "1px solid #e8e8e8",
-                padding: "10px 24px",
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                gap: 12,
-                position: "sticky",
-                top: 0,
-                zIndex: 100
-            }}
-        >
-            <Typography.Text
-                strong
-                onClick={() => navigate("/")}
-                style={{ fontSize: 16, cursor: "pointer", userSelect: "none" }}
-            >
-                Quiz App
-            </Typography.Text>
-
-            <Space size="small" wrap>
-                {!loading && !userId ? (
-                    <Button
-                        size="small"
-                        type="primary"
-                        ghost
-                        icon={<UserAddOutlined />}
-                        onClick={() => navigate("/profile/setup")}
-                    >
-                        {isBg ? "Профил" : "Create Profile"}
-                    </Button>
-                ) : (
-                    <Dropdown
-                        menu={{ items: menuItems }}
-                        trigger={["click"]}
-                        placement="bottomRight"
-                        disabled={loading}
-                    >
-                        <Badge count={openVotesCount} size="small">
-                            <Button
-                                size="small"
-                                icon={<UserOutlined />}
-                                loading={loading}
-                            >
-                                <Space size={4}>
-                                    <span>
-                                        {displayName ||
-                                            (isBg ? "Моят профил" : "My Profile")}
-                                    </span>
-                                    <DownOutlined style={{ fontSize: 10 }} />
-                                </Space>
-                            </Button>
-                        </Badge>
-                    </Dropdown>
-                )}
-
-                <Segmented
-                    size="small"
-                    value={lang}
-                    onChange={setLang}
-                    options={[
-                        { label: "EN", value: "en" },
-                        { label: "БГ", value: "bg" }
-                    ]}
-                />
-            </Space>
-        </header>
     );
 }

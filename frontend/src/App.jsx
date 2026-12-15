@@ -2,7 +2,6 @@ import React, { createContext, useContext, useState } from "react";
 import {
     BrowserRouter,
     Navigate,
-    Outlet,
     Route,
     Routes,
     useLocation,
@@ -15,12 +14,12 @@ import {
     getSavedLang,
     saveLang
 } from "./i18n";
+import AppLayout from "./components/AppLayout";
 import CourseSelector from "./components/CourseSelector";
 import QuizSetupScreen from "./components/QuizSetupScreen";
 import TeacherScreen from "./components/TeacherScreen";
 import StudentScreen from "./components/StudentScreen";
 import PracticeScreen from "./components/PracticeScreen";
-import TopHeader from "./components/TopHeader";
 import RequireProfile from "./components/RequireProfile";
 import { QuizSelectionsProvider } from "./context/QuizSelectionsContext";
 import { UserProfileProvider } from "./context/UserProfileContext";
@@ -80,30 +79,6 @@ function StudentRoute() {
     const roomId = paramRoomId || searchParams.get("room") || "";
 
     return <StudentScreen roomId={roomId} />;
-}
-
-function AppLayout() {
-    const { pathname } = useLocation();
-    const hideHeader =
-        pathname.startsWith("/teacher") ||
-        pathname.startsWith("/student") ||
-        pathname.startsWith("/practice");
-
-    return (
-        <div
-            style={{
-                minHeight: "100vh",
-                display: "flex",
-                flexDirection: "column",
-                background: "#f0f2f5"
-            }}
-        >
-            {!hideHeader && <TopHeader />}
-            <main>
-                <Outlet />
-            </main>
-        </div>
-    );
 }
 
 /**
