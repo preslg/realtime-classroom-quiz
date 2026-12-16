@@ -132,9 +132,9 @@ function DisciplineEditorCombobox({
         } catch (err) {
             message.error(
                 err?.message ||
-                    (isBg
-                        ? "Неуспешно създаване на дисциплина."
-                        : "Could not create discipline.")
+                (isBg
+                    ? "Неуспешно създаване на дисциплина."
+                    : "Could not create discipline.")
             );
         } finally {
             setCreating(false);
@@ -175,7 +175,7 @@ function DisciplineEditorCombobox({
                     } else if (
                         selectedDiscipline &&
                         next.trim().toLowerCase() !==
-                            selectedDiscipline.name.trim().toLowerCase()
+                        selectedDiscipline.name.trim().toLowerCase()
                     ) {
                         onChange?.(undefined);
                     }
@@ -1165,6 +1165,7 @@ export default function CourseEditorPage() {
 
                 <TopicsSection
                     courseCreatedBy={course.createdBy}
+                    courseId={courseId}
                     topics={topics}
                     userId={userId}
                     isMember={isMember}

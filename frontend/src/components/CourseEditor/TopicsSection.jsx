@@ -13,11 +13,15 @@ import {
 import {
     AuditOutlined,
     CheckCircleFilled,
+    CloseOutlined,
     DeleteOutlined,
     EditOutlined,
+    MessageOutlined,
     PlusOutlined,
+    TeamOutlined,
     UserAddOutlined
 } from "@ant-design/icons";
+import QuestionDiscussion from "../QuestionDiscussion";
 
 const { Text } = Typography;
 
@@ -66,12 +70,14 @@ function getTopicParticipantIds(topic) {
 
 /**
  * Renders course topics and questions using MongoDB `_id` identifiers, showing
- * topic participants and enforcing owner-only direct edits/deletes.
+ * topic participants, enforcing owner-only direct edits/deletes, and providing
+ * on-demand discussion channels ("public" and "coauthors") per question.
  *
  * @param {object} props
  * @returns {JSX.Element}
  */
 export default function TopicsSection({
+    courseId = "",
     topics = [],
     userId = "",
     isMember = false,
@@ -88,6 +94,9 @@ export default function TopicsSection({
 }) {
     const isMobile = useIsMobile(576);
     const currentUserId = normalizeId(userId);
+
+    // Maps questionId -> "public" | "coauthors" | null (null = closed / not fetched yet)
+    const [openDiscussionByQuestion, setOpenDiscussionByQuestion] = useState({});
 
     const firstTopicId = useMemo(
         () => (Array.isArray(topics) && topics.length > 0 ? normalizeId(topics[0]._id) : ""),
@@ -111,6 +120,15 @@ export default function TopicsSection({
             return stillExists ? [currentKey] : firstTopicId ? [firstTopicId] : [];
         });
     }, [topics, firstTopicId]);
+
+    const handleToggleDiscussion = (qId, channel) => {
+        const key = normalizeId(qId);
+        if (!key) return;
+        setOpenDiscussionByQuestion((prev) => ({
+            ...prev,
+            [key]: prev[key] === channel ? null : channel
+        }));
+    };
 
     const handleCollapseChange = (nextKeys) => {
         const arr = Array.isArray(nextKeys) ? nextKeys : nextKeys ? [nextKeys] : [];
@@ -409,6 +427,7 @@ export default function TopicsSection({
                                         dataSource={questions}
                                         renderItem={(q, idx) => {
                                             const qId = normalizeId(q._id) || `${topicId}-q-${idx}`;
+                                            const hasPersistedQuestionId = Boolean(normalizeId(q._id));
                                             const qCreatorId = normalizeId(q?.createdBy);
                                             const isOwnQuestion = Boolean(
                                                 qCreatorId &&
@@ -416,6 +435,7 @@ export default function TopicsSection({
                                                 qCreatorId === currentUserId
                                             );
                                             const isLastQuestion = idx === questions.length - 1;
+                                            const activeChannel = openDiscussionByQuestion[qId] || null;
 
                                             return (
                                                 <List.Item
@@ -581,6 +601,98 @@ export default function TopicsSection({
                                                             isOwnQuestion
                                                         )}
                                                     </div>
+
+                                                    {courseId && hasPersistedQuestionId && (
+                                                        <div
+                                                            style={{
+                                                                marginTop: 12,
+                                                                paddingTop: 10,
+                                                                borderTop:
+                                                                    "1px solid var(--collab-navy-border)"
+                                                            }}
+                                                        >
+                                                            <Space size={8} wrap>
+                                                                <Button
+                                                                    size="small"
+                                                                    type={
+                                                                        activeChannel === "public"
+                                                                            ? "primary"
+                                                                            : "default"
+                                                                    }
+                                                                    className={
+                                                                        activeChannel === "public"
+                                                                            ? "collab-navy-primary-btn"
+                                                                            : "collab-navy-action-btn"
+                                                                    }
+                                                                    icon={<MessageOutlined />}
+                                                                    onClick={() =>
+                                                                        handleToggleDiscussion(
+                                                                            qId,
+                                                                            "public"
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    {isBg
+                                                                        ? "Дискусия (самостоятелни тестове)"
+                                                                        : "Solo Quiz Discussion"}
+                                                                </Button>
+
+                                                                {isMember && (
+                                                                    <Button
+                                                                        size="small"
+                                                                        type={
+                                                                            activeChannel === "coauthors"
+                                                                                ? "primary"
+                                                                                : "default"
+                                                                        }
+                                                                        className={
+                                                                            activeChannel === "coauthors"
+                                                                                ? "collab-navy-primary-btn"
+                                                                                : "collab-navy-action-btn"
+                                                                        }
+                                                                        icon={<TeamOutlined />}
+                                                                        onClick={() =>
+                                                                            handleToggleDiscussion(
+                                                                                qId,
+                                                                                "coauthors"
+                                                                            )
+                                                                        }
+                                                                    >
+                                                                        {isBg
+                                                                            ? "Само за съавтори"
+                                                                            : "Co-authors Only"}
+                                                                    </Button>
+                                                                )}
+
+                                                                {activeChannel && (
+                                                                    <Button
+                                                                        size="small"
+                                                                        type="text"
+                                                                        className="collab-navy-ghost-btn"
+                                                                        icon={<CloseOutlined />}
+                                                                        onClick={() =>
+                                                                            handleToggleDiscussion(
+                                                                                qId,
+                                                                                activeChannel
+                                                                            )
+                                                                        }
+                                                                    >
+                                                                        {isBg ? "Скрий" : "Hide"}
+                                                                    </Button>
+                                                                )}
+                                                            </Space>
+
+                                                            {activeChannel && (
+                                                                <QuestionDiscussion
+                                                                    key={`${qId}-${activeChannel}`}
+                                                                    courseId={courseId}
+                                                                    questionId={normalizeId(q._id)}
+                                                                    channel={activeChannel}
+                                                                    canModerate={isMember}
+                                                                />
+                                                            )}
+                                                        </div>
+                                                    )}
                                                 </List.Item>
                                             );
                                         }}

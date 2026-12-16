@@ -9,6 +9,7 @@ import {
 import { useLanguage } from "../App";
 import { TRANSLATIONS } from "../i18n";
 import { useQuizSelections } from "../context/QuizSelectionsContext";
+import QuestionDiscussion from "../components/QuestionDiscussion";
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:4000";
 
@@ -666,6 +667,13 @@ export default function PracticeScreen({ selections: propSelections }) {
                         >
                             {isLastQuestion ? t.finishPractice : t.nextQuestion}
                         </Button>
+
+                        {currentQuestion?.courseId && currentQuestion?._id && (
+                            <QuestionDiscussion
+                                courseId={currentQuestion.courseId}
+                                questionId={currentQuestion._id}
+                            />
+                        )}
                     </div>
                 )}
             </div>

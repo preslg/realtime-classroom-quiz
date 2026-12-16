@@ -216,8 +216,7 @@ export default function AppLayout({ children }) {
 
     const hideNav =
         pathname.startsWith("/teacher") ||
-        pathname.startsWith("/student") ||
-        pathname.startsWith("/practice");
+        pathname.startsWith("/student")
 
     return (
         <div

@@ -10,6 +10,7 @@ import { createProfileRouter } from "./routes/profileRoutes.js";
 import { createCourseRouter } from "./routes/courseRoutes.js";
 import { createProposalRouter } from "./routes/proposalRoutes.js";
 import { createRoomRouter } from "./routes/roomRoutes.js";
+import { createQuestionCommentRouter } from "./routes/questionCommentRoutes.js";
 
 const PORT = process.env.PORT || 4000;
 const CORS_ORIGIN = process.env.CORS_ORIGIN || "*";
@@ -24,7 +25,7 @@ const server = http.createServer(app);
 const io = new Server(server, {
     cors: {
         origin: CORS_ORIGIN,
-        methods: ["GET", "POST"]
+        methods: ["GET", "POST", "DELETE"]
     }
 });
 
@@ -53,6 +54,7 @@ app.use(
     })
 );
 app.use("/", createRoomRouter(roomManager));
+app.use("/", createQuestionCommentRouter({ io }));
 
 async function startServer() {
     await connectDB();
