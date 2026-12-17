@@ -88,6 +88,20 @@ export function initCourseSocket(io) {
             }
         });
 
+        // socket.on("course:subscribe", ({ courseId } = {}) => {
+        //     const cleanCourseId = normalizeId(courseId);
+        //     if (cleanCourseId) {
+        //         socket.join(`course:${cleanCourseId}`);
+        //     }
+        // });
+
+        // socket.on("course:unsubscribe", ({ courseId } = {}) => {
+        //     const cleanCourseId = normalizeId(courseId);
+        //     if (cleanCourseId) {
+        //         socket.leave(`course:${cleanCourseId}`);
+        //     }
+        // });
+
         socket.on("disconnect", () => {
             socket.data.userId = "";
         });

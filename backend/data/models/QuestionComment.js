@@ -8,6 +8,11 @@ const questionCommentSchema = new mongoose.Schema(
             required: true,
             index: true
         },
+        topicId: {
+            type: mongoose.Schema.Types.ObjectId,
+            default: null,
+            index: true
+        },
         questionId: {
             type: mongoose.Schema.Types.ObjectId,
             required: true,
@@ -20,9 +25,10 @@ const questionCommentSchema = new mongoose.Schema(
             index: true
         },
         authorId: {
-            type: mongoose.Schema.Types.ObjectId,
-            ref: "User",
-            required: true
+            type: String,
+            required: true,
+            trim: true,
+            index: true
         },
         body: {
             type: String,
@@ -33,19 +39,12 @@ const questionCommentSchema = new mongoose.Schema(
         deletedAt: {
             type: Date,
             default: null
-        },
-        channel: {
-            type: String,
-            enum: ["public", "coauthors"],
-            default: "public",
-            index: true
         }
     },
     { timestamps: true }
 );
 
-questionCommentSchema.index({ courseId: 1, questionId: 1, channel: 1, createdAt: 1 });
+questionCommentSchema.index({ courseId: 1, questionId: 1, createdAt: 1 });
+questionCommentSchema.index({ courseId: 1, topicId: 1, createdAt: 1 });
 
-export const QuestionComment =
-    mongoose.models.QuestionComment ||
-    mongoose.model("QuestionComment", questionCommentSchema);
+export const QuestionComment = mongoose.model("QuestionComment", questionCommentSchema);

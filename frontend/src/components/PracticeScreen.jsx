@@ -4,7 +4,8 @@ import { Button, Card, NoticeBar, ProgressBar, Result, Space, Tag } from "antd-m
 import {
     CheckCircleOutline,
     CloseCircleOutline,
-    ExclamationCircleOutline
+    ExclamationCircleOutline,
+    MessageOutline
 } from "antd-mobile-icons";
 import { useLanguage } from "../App";
 import { TRANSLATIONS } from "../i18n";
@@ -181,6 +182,7 @@ export default function PracticeScreen({ selections: propSelections }) {
     const location = useLocation();
     const navigate = useNavigate();
     const { lang } = useLanguage();
+    const isBg = lang === "bg";
     const t = TRANSLATIONS[lang];
     const { selections: contextSelections } = useQuizSelections();
 
@@ -203,6 +205,7 @@ export default function PracticeScreen({ selections: propSelections }) {
     const [isRevealed, setIsRevealed] = useState(false);
     const [isFinished, setIsFinished] = useState(false);
     const [instantReset, setInstantReset] = useState(false);
+    const [showDiscussion, setShowDiscussion] = useState(false);
 
     // Map of questionIndex -> { selectedOptionId, isCorrect }
     const [resultsByIndex, setResultsByIndex] = useState({});
@@ -222,6 +225,7 @@ export default function PracticeScreen({ selections: propSelections }) {
         setIsRevealed(false);
         setIsFinished(false);
         setInstantReset(false);
+        setShowDiscussion(false);
         setResultsByIndex({});
 
         try {
@@ -324,6 +328,8 @@ export default function PracticeScreen({ selections: propSelections }) {
     const currentQuestion = quizData.questions[currentIndex];
     const isLastQuestion = currentIndex === totalQuestions - 1;
     const courseLabel = currentQuestion.courseTitle || quizData.title;
+    const canShowDiscussion = Boolean(currentQuestion?.courseId && currentQuestion?._id);
+    const discussionLabel = isBg ? "дискусия" : "Discussions";
 
     const handleSelectAndRevealOption = (optionId) => {
         if (isRevealed) return;
@@ -356,6 +362,7 @@ export default function PracticeScreen({ selections: propSelections }) {
         setInstantReset(true);
         setIsRevealed(false);
         setSelectedOptionId(null);
+        setShowDiscussion(false);
         setCurrentIndex((prev) => prev + 1);
 
         window.scrollTo({ top: 0, behavior: "smooth" });
@@ -659,19 +666,41 @@ export default function PracticeScreen({ selections: propSelections }) {
 
                 {isRevealed && !instantReset && (
                     <div ref={nextButtonRef} className="practice-next-wrap" style={{ marginTop: 24 }}>
-                        <Button
-                            block
-                            color="success"
-                            size="large"
-                            onClick={handleNext}
-                        >
-                            {isLastQuestion ? t.finishPractice : t.nextQuestion}
-                        </Button>
+                        <Space direction="vertical" block style={{ "--gap": "10px" }}>
+                            <Button
+                                block
+                                color="success"
+                                size="large"
+                                onClick={handleNext}
+                            >
+                                {isLastQuestion ? t.finishPractice : t.nextQuestion}
+                            </Button>
 
-                        {currentQuestion?.courseId && currentQuestion?._id && (
+                            {canShowDiscussion && (
+                                <Button
+                                    block
+                                    fill="outline"
+                                    size="large"
+                                    onClick={() => setShowDiscussion((prev) => !prev)}
+                                    style={{
+                                        "--background-color": "var(--collab-navy-surface, #092b4d)",
+                                        "--border-color": "var(--collab-navy-border, rgba(255, 255, 255, 0.16))",
+                                        "--text-color": "#ffffff"
+                                    }}
+                                >
+                                    <Space align="center" style={{ "--gap": "6px" }}>
+                                        <MessageOutline />
+                                        <span>{discussionLabel}</span>
+                                    </Space>
+                                </Button>
+                            )}
+                        </Space>
+
+                        {showDiscussion && canShowDiscussion && (
                             <QuestionDiscussion
                                 courseId={currentQuestion.courseId}
                                 questionId={currentQuestion._id}
+                                onClose={() => setShowDiscussion(false)}
                             />
                         )}
                     </div>

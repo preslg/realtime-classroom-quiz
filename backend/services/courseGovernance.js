@@ -97,13 +97,15 @@ export function normalizeQuestionsList(rawQuestions = []) {
 }
 
 /**
- * Applies an approved proposal's mutation to `courseDoc` using `_id`s.
+ * Applies an approved proposal's mutation to `courseDoc` using `_id`s and
+ * records any question IDs whose comments should be cleared.
  *
  * @param {object} courseDoc - Mongoose `Course` document.
  * @param {object} proposal - Proposal subdocument being approved.
+ * @param {Set<string>} [clearedQuestionIds] - Collects affected question IDs.
  * @returns {boolean} `true` if applied cleanly, `false` if target no longer exists.
  */
-export function applyApprovedProposal(courseDoc, proposal) {
+export function applyApprovedProposal(courseDoc, proposal, clearedQuestionIds = new Set()) {
     if (!courseDoc || !proposal) return false;
 
     if (proposal.type === "join_course") {
@@ -129,6 +131,9 @@ export function applyApprovedProposal(courseDoc, proposal) {
     if (proposal.type === "delete_topic") {
         const topic = courseDoc.topics.id(proposal.topicId);
         if (!topic) return false;
+        for (const q of topic.questions || []) {
+            if (q?._id) clearedQuestionIds.add(String(q._id));
+        }
         topic.deleteOne();
         return true;
     }
@@ -154,6 +159,7 @@ export function applyApprovedProposal(courseDoc, proposal) {
         if (editorId) {
             question.updatedBy = editorId;
         }
+        clearedQuestionIds.add(String(question._id));
         return true;
     }
 
@@ -162,6 +168,7 @@ export function applyApprovedProposal(courseDoc, proposal) {
         if (!topic) return false;
         const question = topic.questions.id(proposal.questionId);
         if (!question) return false;
+        clearedQuestionIds.add(String(question._id));
         question.deleteOne();
         return true;
     }
@@ -175,9 +182,10 @@ export function applyApprovedProposal(courseDoc, proposal) {
  *
  * @param {object} courseDoc - Mongoose `Course` document.
  * @param {object} proposal - Proposal subdocument to evaluate.
+ * @param {Set<string>} [clearedQuestionIds] - Collects affected question IDs.
  * @returns {"open"|"approved"|"rejected"} Resulting proposal status.
  */
-export function evaluateProposalMajority(courseDoc, proposal) {
+export function evaluateProposalMajority(courseDoc, proposal, clearedQuestionIds = new Set()) {
     if (!proposal || proposal.status !== "open") {
         return proposal?.status || "open";
     }
@@ -189,7 +197,7 @@ export function evaluateProposalMajority(courseDoc, proposal) {
     const noCount = (proposal.votes || []).filter((v) => v.choice === "no").length;
 
     if (yesCount >= majorityNeeded) {
-        const applied = applyApprovedProposal(courseDoc, proposal);
+        const applied = applyApprovedProposal(courseDoc, proposal, clearedQuestionIds);
         proposal.status = applied ? "approved" : "rejected";
         proposal.resolvedAt = new Date();
         return proposal.status;

@@ -879,21 +879,14 @@ export default function CourseEditorPage() {
 
                 applyCoursePayload(data.course);
             } else if (questionModalMode === "edit") {
-                const topic = (course?.topics || []).find(
-                    (t) => t._id === questionTargetTopicId
-                );
-                const nextQuestions = (topic?.questions || []).map((q) =>
-                    q._id === editingQuestion._id ? { ...q, ...questionPayload } : q
-                );
-
                 const res = await fetch(
-                    `${API_BASE}/api/courses/${encodeURIComponent(courseId)}/topics/${encodeURIComponent(questionTargetTopicId)}`,
+                    `${API_BASE}/api/courses/${encodeURIComponent(courseId)}/topics/${encodeURIComponent(questionTargetTopicId)}/questions/${encodeURIComponent(editingQuestion._id)}`,
                     {
                         method: "PATCH",
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify({
                             userId,
-                            questions: nextQuestions
+                            question: questionPayload
                         })
                     }
                 );
@@ -939,23 +932,14 @@ export default function CourseEditorPage() {
 
     const handleDirectDeleteOwnQuestion = async (topicId, questionId) => {
         if (!courseId || !userId || !topicId || !questionId) return;
-        const topic = (course?.topics || []).find((t) => t._id === topicId);
-        if (!topic) return;
-
-        const remainingQuestions = (topic.questions || []).filter(
-            (q) => q._id !== questionId
-        );
 
         try {
             const res = await fetch(
-                `${API_BASE}/api/courses/${encodeURIComponent(courseId)}/topics/${encodeURIComponent(topicId)}`,
+                `${API_BASE}/api/courses/${encodeURIComponent(courseId)}/topics/${encodeURIComponent(topicId)}/questions/${encodeURIComponent(questionId)}`,
                 {
-                    method: "PATCH",
+                    method: "DELETE",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                        userId,
-                        questions: remainingQuestions
-                    })
+                    body: JSON.stringify({ userId })
                 }
             );
             const data = await parseJsonSafe(res);

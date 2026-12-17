@@ -15,6 +15,11 @@ import {
     normalizeQuestionsList,
     verifyUserExists
 } from "../services/courseGovernance.js";
+import {
+    clearCourseComments,
+    clearQuestionComments,
+    clearTopicComments
+} from "../services/discussions.js";
 import { createProposalRouter } from "./proposalRoutes.js";
 
 const OBJECT_ID_REGEX = /^[0-9a-fA-F]{24}$/;
@@ -133,32 +138,6 @@ function populateCourseDiscipline(target) {
 }
 
 /**
- * Compares two option arrays ignoring transient/database metadata differences
- * while preserving option text, correctness, and explanation.
- *
- * @param {Array<object>} a - First options array.
- * @param {Array<object>} b - Second options array.
- * @returns {boolean}
- */
-function areOptionsEquivalent(a = [], b = []) {
-    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) {
-        return false;
-    }
-    for (let i = 0; i < a.length; i++) {
-        const optA = a[i] || {};
-        const optB = b[i] || {};
-        if (
-            String(optA.text || "").trim() !== String(optB.text || "").trim() ||
-            Boolean(optA.isCorrect) !== Boolean(optB.isCorrect) ||
-            String(optA.explanation || "").trim() !== String(optB.explanation || "").trim()
-        ) {
-            return false;
-        }
-    }
-    return true;
-}
-
-/**
  * Creates the Express router for course catalog, solo quiz generation,
  * room lookup, and collaborative course/topic/question management using `_id`.
  *
@@ -167,13 +146,15 @@ function areOptionsEquivalent(a = [], b = []) {
  * @param {Function} [options.getActiveRoomCount] - Returns number of active rooms.
  * @param {Function} [options.getStudentCount] - Returns student count for a room.
  * @param {Function} [options.emitCourseUpdated] - Emits real-time course updates `(course, meta)`.
+ * @param {object} [options.io] - Socket.IO server instance for discussion room events.
  * @returns {import("express").Router}
  */
 export function createCourseRouter({
     getRoom,
     getActiveRoomCount,
     getStudentCount,
-    emitCourseUpdated
+    emitCourseUpdated,
+    io
 } = {}) {
     const router = Router();
 
@@ -491,7 +472,7 @@ export function createCourseRouter({
         }
     });
 
-    router.use(createProposalRouter({ emitCourseUpdated }));
+    router.use(createProposalRouter({ emitCourseUpdated, io }));
 
     /**
      * POST /api/courses
@@ -619,7 +600,6 @@ export function createCourseRouter({
      * @body {string} [title] - New title (allowed directly only when course has 1 member).
      * @body {string|null} [disciplineId] - Optional Discipline `_id` (allowed directly only when course has 1 member).
      * @body {string} [disciplineName] - Optional Discipline name (creates one if not found).
-     * @body {Array<{_id?: string, title: string, questions?: Array}>} [topics] - Full topic list.
      */
     router.patch("/api/courses/:id", async (req, res) => {
         try {
@@ -678,48 +658,6 @@ export function createCourseRouter({
                 course.disciplineId = resolvedDisc.disciplineId;
             }
 
-            if (Array.isArray(req.body?.topics)) {
-                const existingTopicsById = new Map(
-                    (course.topics || []).map((t) => [t._id.toString(), t])
-                );
-
-                const nextTopics = [];
-                for (const rawTopic of req.body.topics) {
-                    const topicTitle = typeof rawTopic?.title === "string" ? rawTopic.title.trim() : "";
-                    if (!topicTitle) {
-                        return res.status(400).json({ error: "Each topic requires a title" });
-                    }
-                    const qResult = normalizeQuestionsList(rawTopic.questions);
-                    if (qResult.error) {
-                        return res.status(400).json({ error: qResult.error });
-                    }
-
-                    const existingTopic = rawTopic?._id
-                        ? existingTopicsById.get(normalizeId(rawTopic._id))
-                        : null;
-                    const existingQuestionsById = new Map(
-                        (existingTopic?.questions || []).map((q) => [q._id.toString(), q])
-                    );
-
-                    const stampedQuestions = qResult.value.map((q) => {
-                        const existingQ = q?._id ? existingQuestionsById.get(normalizeId(q._id)) : null;
-                        return {
-                            ...(existingQ?._id ? { _id: existingQ._id } : {}),
-                            ...q,
-                            createdBy: normalizeId(existingQ?.createdBy) || userId
-                        };
-                    });
-
-                    nextTopics.push({
-                        ...(existingTopic?._id ? { _id: existingTopic._id } : {}),
-                        title: topicTitle,
-                        createdBy: normalizeId(existingTopic?.createdBy) || userId,
-                        questions: stampedQuestions
-                    });
-                }
-                course.topics = nextTopics;
-            }
-
             await course.save();
             await populateCourseDiscipline(course);
             broadcastCourseUpdate(course, userId, "course_updated");
@@ -765,6 +703,7 @@ export function createCourseRouter({
 
             if (course.members.length === 0) {
                 await course.deleteOne();
+                await clearCourseComments({ courseId: id, io });
                 return res.json({ deleted: true, left: true, id });
             }
 
@@ -931,11 +870,11 @@ export function createCourseRouter({
 
     /**
      * PATCH /api/courses/:id/topics/:topicId
+     * Renames a topic (must be topic creator). Does not affect comments.
      * @param {string} id - Course `_id`.
      * @param {string} topicId - Topic `_id`.
-     * @body {string} userId - Member user `_id` updating the topic or their own questions.
-     * @body {string} [title] - Updated topic title (must be topic creator).
-     * @body {Array} [questions] - Updated question list (modifying/deleting others' questions requires a proposal).
+     * @body {string} userId - Member user `_id` renaming the topic.
+     * @body {string} title - Updated topic title.
      */
     router.patch("/api/courses/:id/topics/:topicId", async (req, res) => {
         try {
@@ -949,6 +888,10 @@ export function createCourseRouter({
 
             if (!userId) {
                 return res.status(400).json({ error: "userId is required" });
+            }
+
+            if (typeof req.body?.title !== "string" || !req.body.title.trim()) {
+                return res.status(400).json({ error: "Topic title is required" });
             }
 
             const course = await Course.findById(id);
@@ -965,78 +908,14 @@ export function createCourseRouter({
                 return res.status(404).json({ error: "Topic not found" });
             }
 
-            if (typeof req.body?.title === "string") {
-                const topicCreatorId = normalizeId(topic.createdBy);
-                if (topicCreatorId && topicCreatorId !== userId) {
-                    return res.status(403).json({
-                        error: "Only the topic creator can rename this topic directly"
-                    });
-                }
-                const nextTitle = req.body.title.trim();
-                if (!nextTitle) {
-                    return res.status(400).json({ error: "Topic title cannot be empty" });
-                }
-                topic.title = nextTitle;
-            }
-
-            if (req.body?.questions !== undefined) {
-                const qResult = normalizeQuestionsList(req.body.questions);
-                if (qResult.error) {
-                    return res.status(400).json({ error: qResult.error });
-                }
-
-                const existingQuestions = Array.isArray(topic.questions) ? topic.questions : [];
-                const existingById = new Map(
-                    existingQuestions.map((q) => [q._id.toString(), q])
-                );
-                const submittedIds = new Set(
-                    qResult.value.map((q) => q?._id && normalizeId(q._id)).filter(Boolean)
-                );
-
-                for (const existing of existingQuestions) {
-                    const existingQId = existing._id.toString();
-                    const existingCreatorId = normalizeId(existing.createdBy);
-                    if (
-                        existingCreatorId &&
-                        existingCreatorId !== userId &&
-                        !submittedIds.has(existingQId)
-                    ) {
-                        return res.status(403).json({
-                            error: "Deleting another member's question requires a majority vote proposal"
-                        });
-                    }
-                }
-
-                for (const incoming of qResult.value) {
-                    if (!incoming?._id) continue;
-                    const existing = existingById.get(normalizeId(incoming._id));
-                    const existingCreatorId = normalizeId(existing?.createdBy);
-                    if (existing && existingCreatorId && existingCreatorId !== userId) {
-                        const samePrompt =
-                            String(existing.question || "").trim() ===
-                            String(incoming.question || "").trim();
-                        const sameOptions = areOptionsEquivalent(
-                            existing.options || [],
-                            incoming.options || []
-                        );
-
-                        if (!samePrompt || !sameOptions) {
-                            return res.status(403).json({
-                                error: "Editing another member's question requires a majority vote proposal"
-                            });
-                        }
-                    }
-                }
-
-                topic.questions = qResult.value.map((q) => {
-                    const existing = q?._id ? existingById.get(normalizeId(q._id)) : null;
-                    return {
-                        ...(existing?._id ? { _id: existing._id } : {}),
-                        ...q,
-                        createdBy: normalizeId(existing?.createdBy) || userId
-                    };
+            const topicCreatorId = normalizeId(topic.createdBy);
+            if (topicCreatorId && topicCreatorId !== userId) {
+                return res.status(403).json({
+                    error: "Only the topic creator can rename this topic directly"
                 });
             }
+
+            topic.title = req.body.title.trim();
 
             await course.save();
             await populateCourseDiscipline(course);
@@ -1051,6 +930,155 @@ export function createCourseRouter({
             }
             console.error("Failed to update topic:", err);
             return res.status(500).json({ error: "Failed to update topic" });
+        }
+    });
+
+    /**
+      * PATCH /api/courses/:id/topics/:topicId/questions/:questionId
+      * Updates a single question owned by `userId` and clears its existing comments.
+      */
+    router.patch("/api/courses/:id/topics/:topicId/questions/:questionId", async (req, res) => {
+        try {
+            const id = normalizeId(req.params?.id);
+            const topicId = normalizeId(req.params?.topicId);
+            const questionId = normalizeId(req.params?.questionId);
+            const userId = normalizeId(req.body?.userId);
+
+            if (!isValidObjectId(id) || !isValidObjectId(topicId) || !isValidObjectId(questionId)) {
+                return res.status(400).json({ error: "Invalid course, topic, or question id" });
+            }
+
+            if (!userId) {
+                return res.status(400).json({ error: "userId is required" });
+            }
+
+            const qResult = normalizeQuestionsList([req.body?.question]);
+            if (qResult.error || qResult.value.length === 0) {
+                return res.status(400).json({ error: qResult.error || "Invalid question payload" });
+            }
+
+            const course = await Course.findById(id);
+            if (!course) {
+                return res.status(404).json({ error: "Course not found" });
+            }
+
+            if (!isCourseMember(course, userId)) {
+                return res.status(403).json({ error: "Only course members can update questions" });
+            }
+
+            const topic = course.topics.id(topicId);
+            if (!topic) {
+                return res.status(404).json({ error: "Topic not found" });
+            }
+
+            const question = topic.questions.id(questionId);
+            if (!question) {
+                return res.status(404).json({ error: "Question not found" });
+            }
+
+            const questionCreatorId = normalizeId(question.createdBy);
+            if (questionCreatorId && questionCreatorId !== userId) {
+                return res.status(403).json({
+                    error: "Editing another member's question requires a majority vote proposal"
+                });
+            }
+
+            const normalized = qResult.value[0];
+            question.question = normalized.question;
+            question.options = normalized.options;
+            question.updatedBy = userId;
+
+            await course.save();
+            await clearQuestionComments({
+                courseId: id,
+                questionId,
+                io
+            });
+            await populateCourseDiscipline(course);
+            broadcastCourseUpdate(course, userId, "question_updated");
+
+            return res.json({
+                question,
+                topic,
+                course: serializeCourse(course)
+            });
+        } catch (err) {
+            if (err?.name === "CastError" || err?.name === "ValidationError") {
+                return res.status(400).json({ error: err.message });
+            }
+            console.error("Failed to update question:", err);
+            return res.status(500).json({ error: "Failed to update question" });
+        }
+    });
+
+    /**
+     * DELETE /api/courses/:id/topics/:topicId/questions/:questionId
+     * Deletes a single question owned by `userId` and clears its comments.
+     */
+    router.delete("/api/courses/:id/topics/:topicId/questions/:questionId", async (req, res) => {
+        try {
+            const id = normalizeId(req.params?.id);
+            const topicId = normalizeId(req.params?.topicId);
+            const questionId = normalizeId(req.params?.questionId);
+            const userId = normalizeId(req.body?.userId) || normalizeId(req.query?.userId);
+
+            if (!isValidObjectId(id) || !isValidObjectId(topicId) || !isValidObjectId(questionId)) {
+                return res.status(400).json({ error: "Invalid course, topic, or question id" });
+            }
+
+            if (!userId) {
+                return res.status(400).json({ error: "userId is required" });
+            }
+
+            const course = await Course.findById(id);
+            if (!course) {
+                return res.status(404).json({ error: "Course not found" });
+            }
+
+            if (!isCourseMember(course, userId)) {
+                return res.status(403).json({ error: "Only course members can delete questions" });
+            }
+
+            const topic = course.topics.id(topicId);
+            if (!topic) {
+                return res.status(404).json({ error: "Topic not found" });
+            }
+
+            const question = topic.questions.id(questionId);
+            if (!question) {
+                return res.status(404).json({ error: "Question not found" });
+            }
+
+            const questionCreatorId = normalizeId(question.createdBy);
+            if (questionCreatorId && questionCreatorId !== userId) {
+                return res.status(403).json({
+                    error: "Deleting another member's question requires a majority vote proposal"
+                });
+            }
+
+            question.deleteOne();
+            await course.save();
+            await clearQuestionComments({
+                courseId: id,
+                questionId,
+                io
+            });
+            await populateCourseDiscipline(course);
+            broadcastCourseUpdate(course, userId, "question_deleted");
+
+            return res.json({
+                deleted: true,
+                id,
+                topicId,
+                questionId,
+                course: serializeCourse(course)
+            });
+        } catch (err) {
+            if (err?.name === "CastError") {
+                return res.status(400).json({ error: "Invalid course, topic, or question id" });
+            }
+            console.error("Failed to delete question:", err);
+            return res.status(500).json({ error: "Failed to delete question" });
         }
     });
 
@@ -1109,6 +1137,11 @@ export function createCourseRouter({
 
             topic.deleteOne();
             await course.save();
+            await clearTopicComments({
+                courseId: id,
+                topicId,
+                io
+            });
             await populateCourseDiscipline(course);
             broadcastCourseUpdate(course, userId, "topic_deleted");
 
