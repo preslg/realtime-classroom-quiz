@@ -5,6 +5,7 @@ import {
     Badge,
     Button,
     Card,
+    Checkbox,
     Divider,
     Modal,
     Popover,
@@ -15,7 +16,7 @@ import {
     Tag,
     Typography
 } from "antd";
-import { FilterOutlined } from "@ant-design/icons";
+import { ArrowRightOutlined, FilterOutlined } from "@ant-design/icons";
 import { useLanguage } from "../App";
 import { TRANSLATIONS } from "../i18n";
 import { useQuizSelections } from "../context/QuizSelectionsContext";
@@ -182,6 +183,14 @@ export default function CourseSelector({ onProceedToSetup }) {
         setSelectedDisciplineId(undefined);
     };
 
+    const handleGoToSetup = () => {
+        if (typeof onProceedToSetup === "function") {
+            onProceedToSetup();
+        } else {
+            navigate("/setup");
+        }
+    };
+
     const activeFilterCount =
         (onlyCollaborativeCourses ? 1 : 0) +
         (selectedDisciplineId ? 1 : 0);
@@ -273,11 +282,7 @@ export default function CourseSelector({ onProceedToSetup }) {
         setCurrentCourseId(undefined);
         setStagedTopicIndices([]);
 
-        if (typeof onProceedToSetup === "function") {
-            onProceedToSetup();
-        } else {
-            navigate("/setup");
-        }
+        handleGoToSetup();
     };
 
     const stagedCount = stagedTopicIndices.length;
@@ -485,6 +490,21 @@ export default function CourseSelector({ onProceedToSetup }) {
                                 </Text>
                             )}
                         </div>
+
+                        {addedSelections.length > 0 && (
+                            <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                                <Button
+                                    type="primary"
+                                    icon={<ArrowRightOutlined />}
+                                    iconPosition="end"
+                                    onClick={handleGoToSetup}
+                                >
+                                    {isBg
+                                        ? `Към настройките (${addedSelections.length})`
+                                        : `Continue to Setup (${addedSelections.length})`}
+                                </Button>
+                            </div>
+                        )}
                     </Space>
                 )}
             </Card>
@@ -534,10 +554,17 @@ export default function CourseSelector({ onProceedToSetup }) {
                             <div
                                 style={{
                                     display: "flex",
-                                    justifyContent: "flex-end",
+                                    justifyContent: "space-between",
+                                    alignItems: "center",
+                                    gap: 8,
                                     marginBottom: 10
                                 }}
                             >
+                                <Text className="collab-navy-muted" style={{ fontSize: 12 }}>
+                                    {isBg
+                                        ? "Можете да изберете няколко теми"
+                                        : "You can select multiple topics"}
+                                </Text>
                                 <Button
                                     size="small"
                                     type="link"
@@ -608,10 +635,31 @@ export default function CourseSelector({ onProceedToSetup }) {
                                                     }
                                                 }}
                                                 className={rowClassName}
+                                                style={{
+                                                    display: "flex",
+                                                    alignItems: "center",
+                                                    justifyContent: "space-between",
+                                                    gap: 10
+                                                }}
                                             >
-                                                <span style={{ fontSize: 14 }}>
-                                                    {idx + 1}. {topic.title}
-                                                </span>
+                                                <div
+                                                    style={{
+                                                        display: "flex",
+                                                        alignItems: "center",
+                                                        gap: 10,
+                                                        minWidth: 0
+                                                    }}
+                                                >
+                                                    <Checkbox
+                                                        checked={isSelected}
+                                                        disabled={isDisabled}
+                                                        tabIndex={-1}
+                                                        style={{ pointerEvents: "none", flexShrink: 0 }}
+                                                    />
+                                                    <span style={{ fontSize: 14 }}>
+                                                        {idx + 1}. {topic.title}
+                                                    </span>
+                                                </div>
                                                 <Tag
                                                     color={
                                                         isSelected

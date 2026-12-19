@@ -21,6 +21,16 @@ const { Title, Text } = Typography;
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:4000";
 
+const SETUP_BUTTON_STYLES = `
+.collab-navy-primary-btn.ant-btn-primary:disabled,
+.collab-navy-primary-btn.ant-btn-primary.ant-btn-disabled {
+    background-color: var(--collab-navy-surface, #092b4d) !important;
+    border-color: var(--collab-navy-border, rgba(255, 255, 255, 0.16)) !important;
+    color: #ffffff !important;
+    opacity: 0.72;
+}
+`;
+
 /**
  * Returns the question count for a topic at `topicIndex` on a course.
  *
@@ -253,6 +263,8 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
                 alignItems: "center"
             }}
         >
+            <style>{SETUP_BUTTON_STYLES}</style>
+
             <Card className="collab-navy-card" style={{ width: "100%", maxWidth: 640 }}>
                 {loading || profileLoading ? (
                     <div style={{ padding: 36, textAlign: "center" }}>
@@ -429,6 +441,7 @@ export default function QuizSetupScreen({ onStartQuiz, onStartPractice }) {
                             type="primary"
                             block
                             size="large"
+                            className="collab-navy-primary-btn"
                             disabled={!canStartQuiz}
                             onClick={() => setStartModalOpen(true)}
                         >
