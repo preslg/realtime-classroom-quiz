@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { useUserProfile } from "../context/UserProfileContext";
+import { useDiscussionUnread } from "../context/DiscussionUnreadContext";
 import { socket } from "../socket";
 import { CollaborativeInlineNav } from "./CollaborativeInlineNav";
 
@@ -9,10 +10,6 @@ const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:4000";
 
 function normalizeId(value) {
     return value != null ? String(value).trim() : "";
-}
-
-function getDiscussionThreadKey(courseId, questionId) {
-    return `${normalizeId(courseId)}:${normalizeId(questionId)}`;
 }
 
 function countOpenProposals(course) {
@@ -171,122 +168,6 @@ function useOpenVotesCount() {
     );
 }
 
-function useUnreadDiscussionsCount() {
-    const { userId, loading } = useUserProfile();
-    const [unreadByThread, setUnreadByThread] = useState(() => new Map());
-    const [fallbackTotal, setFallbackTotal] = useState(0);
-
-    const fetchUnreadSummary = useCallback(
-        async (signal) => {
-            const cleanUserId = normalizeId(userId);
-            if (!cleanUserId) {
-                setUnreadByThread(new Map());
-                setFallbackTotal(0);
-                return;
-            }
-
-            try {
-                const url = new URL(`${API_BASE}/api/discussions/unread-count`);
-                url.searchParams.set("userId", cleanUserId);
-                const res = await fetch(url.toString(), { signal });
-                if (!res.ok) return;
-
-                const data = await res.json();
-                if (signal?.aborted) return;
-
-                if (Array.isArray(data.threads)) {
-                    const nextMap = new Map();
-                    for (const t of data.threads) {
-                        const key = getDiscussionThreadKey(t?.courseId, t?.questionId);
-                        if (key !== ":") {
-                            nextMap.set(key, Number(t?.unreadCount) || 0);
-                        }
-                    }
-                    setUnreadByThread(nextMap);
-                    setFallbackTotal(0);
-                } else {
-                    setUnreadByThread(new Map());
-                    setFallbackTotal(Number(data?.totalUnread) || 0);
-                }
-            } catch (err) {
-                if (err?.name !== "AbortError") {
-                    console.error("Failed to load unread discussion count:", err);
-                }
-            }
-        },
-        [userId]
-    );
-
-    useEffect(() => {
-        if (loading) return;
-        const controller = new AbortController();
-        fetchUnreadSummary(controller.signal);
-        return () => controller.abort();
-    }, [loading, fetchUnreadSummary]);
-
-    useEffect(() => {
-        const cleanUserId = normalizeId(userId);
-        if (!cleanUserId) return;
-
-        const handleUnreadUpdated = (payload = {}) => {
-            const key = getDiscussionThreadKey(payload?.courseId, payload?.questionId);
-            if (key === ":") {
-                fetchUnreadSummary();
-                return;
-            }
-
-            if (typeof payload?.unreadCount === "number") {
-                setFallbackTotal(0);
-                setUnreadByThread((prev) => {
-                    const next = new Map(prev);
-                    next.set(key, Math.max(0, payload.unreadCount));
-                    return next;
-                });
-            } else {
-                fetchUnreadSummary();
-            }
-        };
-
-        const handleThreadSeen = (event) => {
-            const detail = event?.detail || {};
-            const key = getDiscussionThreadKey(detail.courseId, detail.questionId);
-            if (key === ":") return;
-
-            setUnreadByThread((prev) => {
-                if (!prev.has(key)) return prev;
-                const next = new Map(prev);
-                next.set(key, 0);
-                return next;
-            });
-        };
-
-        const handleReconnectSync = () => {
-            fetchUnreadSummary();
-        };
-
-        socket.on("discussions:unreadUpdated", handleUnreadUpdated);
-        socket.on("connect", handleReconnectSync);
-        window.addEventListener("discussions:seen", handleThreadSeen);
-
-        return () => {
-            socket.off("discussions:unreadUpdated", handleUnreadUpdated);
-            socket.off("connect", handleReconnectSync);
-            window.removeEventListener("discussions:seen", handleThreadSeen);
-        };
-    }, [fetchUnreadSummary, userId]);
-
-    return useMemo(() => {
-        if (unreadByThread.size > 0) {
-            let sum = 0;
-            for (const count of unreadByThread.values()) {
-                sum += Number(count) || 0;
-            }
-            return sum;
-        }
-        return fallbackTotal;
-    }, [fallbackTotal, unreadByThread]);
-}
-
 /**
  * Main application layout without a top header bar, pairing the collapsible
  * inline navigation (or mobile drawer) with the active route outlet.
@@ -300,7 +181,7 @@ export default function AppLayout({ children }) {
     const isMobile = useIsMobile(768);
     const isCompact = useIsCompactScreen(992);
     const openVotesCount = useOpenVotesCount();
-    const unreadDiscussionsCount = useUnreadDiscussionsCount();
+    const { totalUnread: unreadDiscussionsCount } = useDiscussionUnread();
 
     const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
     const [collapsed, setCollapsed] = useState(() => {

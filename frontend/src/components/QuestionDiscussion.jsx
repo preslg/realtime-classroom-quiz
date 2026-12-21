@@ -221,6 +221,7 @@ export default function QuestionDiscussion({
 
     const containerRef = useRef(null);
     const cardRefs = useRef(new Map());
+    const composerRef = useRef(null);
 
     const setCardRef = useCallback((id, el) => {
         if (!id) return;
@@ -369,6 +370,17 @@ export default function QuestionDiscussion({
         setTransitionNonce((n) => n + 1);
         setReplyTarget(null);
     };
+
+    const handleStartReply = useCallback((comment) => {
+        setReplyTarget(comment);
+        requestAnimationFrame(() => {
+            const el = composerRef.current;
+            if (!el) return;
+            el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            const textarea = el.querySelector("textarea");
+            textarea?.focus({ preventScroll: true });
+        });
+    }, []);
 
     const handlePost = async () => {
         if (!userId || !body.trim() || submitting) return;
@@ -522,7 +534,7 @@ export default function QuestionDiscussion({
                                 size="small"
                                 className="collab-navy-ghost-btn"
                                 icon={<RollbackOutlined />}
-                                onClick={() => setReplyTarget(comment)}
+                                onClick={() => handleStartReply(comment)}
                                 style={{ paddingInline: 6, fontSize: 12 }}
                             >
                                 {isBg ? "Отговор" : "Reply"}
@@ -701,103 +713,105 @@ export default function QuestionDiscussion({
                 </Space>
             )}
 
-            {replyTarget && userId && (
-                <div
-                    style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        gap: 8,
-                        padding: "6px 10px",
-                        marginBottom: 8,
-                        borderRadius: 6,
-                        background: "rgba(22, 119, 255, 0.16)",
-                        border: "1px solid rgba(22, 119, 255, 0.45)"
-                    }}
-                >
-                    <Text style={{ color: "var(--collab-navy-text-light, #91caff)", fontSize: 12 }}>
-                        {isBg
-                            ? `Отговор на ${replyTarget.authorName}`
-                            : `Replying to ${replyTarget.authorName}`}
-                    </Text>
-                    <Button
-                        type="text"
-                        size="small"
-                        className="collab-navy-ghost-btn"
-                        icon={<CloseOutlined style={{ fontSize: 11 }} />}
-                        onClick={() => setReplyTarget(null)}
-                        style={{ paddingInline: 4 }}
-                    />
-                </div>
-            )}
-
-            {!userId ? (
-                <div
-                    style={{
-                        padding: "10px 12px",
-                        borderRadius: 8,
-                        background: "rgba(9, 43, 77, 0.55)",
-                        border: "1px solid var(--collab-navy-border, rgba(255, 255, 255, 0.16))"
-                    }}
-                >
-                    <Text className="collab-navy-muted" style={{ fontSize: 12 }}>
-                        {isBg
-                            ? "Влезте в профила си, за да участвате в дискусиите."
-                            : "Sign in to your profile to post in Discussions."}
-                    </Text>
-                </div>
-            ) : (
-                <>
-                    <TextArea
-                        rows={2}
-                        maxLength={1000}
-                        className="collab-navy-input"
-                        value={body}
-                        onChange={(e) => setBody(e.target.value)}
-                        placeholder={
-                            replyTarget
-                                ? isBg
-                                    ? `Напишете отговор до ${replyTarget.authorName}...`
-                                    : `Write a reply to ${replyTarget.authorName}...`
-                                : focusedComment
-                                    ? isBg
-                                        ? "Добавете отговор към тази нишка..."
-                                        : "Add a reply in this thread..."
-                                    : isBg
-                                        ? "Напишете въпрос или бележка..."
-                                        : "Write a question or note..."
-                        }
-                    />
-
+            <div ref={composerRef} style={{ scrollMarginTop: 16 }}>
+                {replyTarget && userId && (
                     <div
                         style={{
                             display: "flex",
-                            justifyContent: "flex-end",
+                            justifyContent: "space-between",
                             alignItems: "center",
-                            marginTop: 8
+                            gap: 8,
+                            padding: "6px 10px",
+                            marginBottom: 8,
+                            borderRadius: 6,
+                            background: "rgba(22, 119, 255, 0.16)",
+                            border: "1px solid rgba(22, 119, 255, 0.45)"
                         }}
                     >
+                        <Text style={{ color: "var(--collab-navy-text-light, #91caff)", fontSize: 12 }}>
+                            {isBg
+                                ? `Отговор на ${replyTarget.authorName}`
+                                : `Replying to ${replyTarget.authorName}`}
+                        </Text>
                         <Button
-                            type="primary"
+                            type="text"
                             size="small"
-                            className="collab-navy-primary-btn"
-                            icon={<SendOutlined />}
-                            loading={submitting}
-                            disabled={!body.trim()}
-                            onClick={handlePost}
-                            style={{ color: "#ffffff" }}
-                        >
-                            {replyTarget || focusedComment
-                                ? isBg
-                                    ? "Изпрати отговор"
-                                    : "Reply"
-                                : isBg
-                                    ? "Публикувай"
-                                    : "Post"}
-                        </Button>
+                            className="collab-navy-ghost-btn"
+                            icon={<CloseOutlined style={{ fontSize: 11 }} />}
+                            onClick={() => setReplyTarget(null)}
+                            style={{ paddingInline: 4 }}
+                        />
                     </div>
-                </>
-            )}
+                )}
+
+                {!userId ? (
+                    <div
+                        style={{
+                            padding: "10px 12px",
+                            borderRadius: 8,
+                            background: "rgba(9, 43, 77, 0.55)",
+                            border: "1px solid var(--collab-navy-border, rgba(255, 255, 255, 0.16))"
+                        }}
+                    >
+                        <Text className="collab-navy-muted" style={{ fontSize: 12 }}>
+                            {isBg
+                                ? "Влезте в профила си, за да участвате в дискусиите."
+                                : "Sign in to your profile to post in Discussions."}
+                        </Text>
+                    </div>
+                ) : (
+                    <>
+                        <TextArea
+                            rows={2}
+                            maxLength={1000}
+                            className="collab-navy-input"
+                            value={body}
+                            onChange={(e) => setBody(e.target.value)}
+                            placeholder={
+                                replyTarget
+                                    ? isBg
+                                        ? `Напишете отговор до ${replyTarget.authorName}...`
+                                        : `Write a reply to ${replyTarget.authorName}...`
+                                    : focusedComment
+                                        ? isBg
+                                            ? "Добавете отговор към тази нишка..."
+                                            : "Add a reply in this thread..."
+                                        : isBg
+                                            ? "Напишете въпрос или бележка..."
+                                            : "Write a question or note..."
+                            }
+                        />
+
+                        <div
+                            style={{
+                                display: "flex",
+                                justifyContent: "flex-end",
+                                alignItems: "center",
+                                marginTop: 8
+                            }}
+                        >
+                            <Button
+                                type="primary"
+                                size="small"
+                                className="collab-navy-primary-btn"
+                                icon={<SendOutlined />}
+                                loading={submitting}
+                                disabled={!body.trim()}
+                                onClick={handlePost}
+                                style={{ color: "#ffffff" }}
+                            >
+                                {replyTarget || focusedComment
+                                    ? isBg
+                                        ? "Изпрати отговор"
+                                        : "Reply"
+                                    : isBg
+                                        ? "Публикувай"
+                                        : "Post"}
+                            </Button>
+                        </div>
+                    </>
+                )}
+            </div>
         </div>
     );
 }

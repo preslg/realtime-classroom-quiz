@@ -31,6 +31,7 @@ import JoinCoursePage from "./pages/JoinCoursePage";
 import PublicCoursesPage from "./pages/PublicCoursesPage";
 import MyCoursesPage from "./pages/MyCoursesPage";
 import MyDiscussionsPage from "./pages/MyDiscussionsPage";
+import { DiscussionUnreadProvider } from "./context/DiscussionUnreadContext";
 
 const LanguageContext = createContext({
     lang: "bg", // Default to Bulgarian
@@ -91,77 +92,79 @@ function StudentRoute() {
 export default function App() {
     return (
         <UserProfileProvider>
-            <QuizSelectionsProvider>
-                <LanguageProvider>
-                    <BrowserRouter>
-                        <Routes>
-                            <Route element={<AppLayout />}>
-                                {/* Public routes */}
-                                <Route path="/" element={<CourseSelector />} />
-                                <Route path="/setup" element={<QuizSetupScreen />} />
-                                <Route path="/teacher/:roomId" element={<TeacherRoute />} />
-                                <Route path="/student" element={<StudentRoute />} />
-                                <Route path="/student/:roomId" element={<StudentRoute />} />
-                                <Route path="/practice" element={<PracticeScreen />} />
-                                <Route path="/public-courses" element={<PublicCoursesPage />} />
-                                <Route path="/profile/setup" element={<ProfileSetupScreen />} />
+            <DiscussionUnreadProvider>
+                <QuizSelectionsProvider>
+                    <LanguageProvider>
+                        <BrowserRouter>
+                            <Routes>
+                                <Route element={<AppLayout />}>
+                                    {/* Public routes */}
+                                    <Route path="/" element={<CourseSelector />} />
+                                    <Route path="/setup" element={<QuizSetupScreen />} />
+                                    <Route path="/teacher/:roomId" element={<TeacherRoute />} />
+                                    <Route path="/student" element={<StudentRoute />} />
+                                    <Route path="/student/:roomId" element={<StudentRoute />} />
+                                    <Route path="/practice" element={<PracticeScreen />} />
+                                    <Route path="/public-courses" element={<PublicCoursesPage />} />
+                                    <Route path="/profile/setup" element={<ProfileSetupScreen />} />
 
-                                {/* Protected routes requiring an initialized profile */}
-                                <Route
-                                    path="/profile"
-                                    element={
-                                        <RequireProfile>
-                                            <ProfilePage />
-                                        </RequireProfile>
-                                    }
-                                />
-                                <Route
-                                    path="/profile/courses"
-                                    element={
-                                        <RequireProfile>
-                                            <MyCoursesPage />
-                                        </RequireProfile>
-                                    }
-                                />
-                                <Route
-                                    path="/profile/discussions"
-                                    element={
-                                        <RequireProfile>
-                                            <MyDiscussionsPage />
-                                        </RequireProfile>
-                                    }
-                                />
-                                <Route
-                                    path="/profile/courses/new"
-                                    element={
-                                        <RequireProfile>
-                                            <CreateCoursePage />
-                                        </RequireProfile>
-                                    }
-                                />
-                                <Route
-                                    path="/profile/courses/:id"
-                                    element={
-                                        <RequireProfile>
-                                            <CourseEditorPage />
-                                        </RequireProfile>
-                                    }
-                                />
-                                <Route
-                                    path="/join/:inviteCode"
-                                    element={
-                                        <RequireProfile>
-                                            <JoinCoursePage />
-                                        </RequireProfile>
-                                    }
-                                />
+                                    {/* Protected routes requiring an initialized profile */}
+                                    <Route
+                                        path="/profile"
+                                        element={
+                                            <RequireProfile>
+                                                <ProfilePage />
+                                            </RequireProfile>
+                                        }
+                                    />
+                                    <Route
+                                        path="/profile/courses"
+                                        element={
+                                            <RequireProfile>
+                                                <MyCoursesPage />
+                                            </RequireProfile>
+                                        }
+                                    />
+                                    <Route
+                                        path="/profile/discussions"
+                                        element={
+                                            <RequireProfile>
+                                                <MyDiscussionsPage />
+                                            </RequireProfile>
+                                        }
+                                    />
+                                    <Route
+                                        path="/profile/courses/new"
+                                        element={
+                                            <RequireProfile>
+                                                <CreateCoursePage />
+                                            </RequireProfile>
+                                        }
+                                    />
+                                    <Route
+                                        path="/profile/courses/:id"
+                                        element={
+                                            <RequireProfile>
+                                                <CourseEditorPage />
+                                            </RequireProfile>
+                                        }
+                                    />
+                                    <Route
+                                        path="/join/:inviteCode"
+                                        element={
+                                            <RequireProfile>
+                                                <JoinCoursePage />
+                                            </RequireProfile>
+                                        }
+                                    />
 
-                                <Route path="*" element={<Navigate to="/" replace />} />
-                            </Route>
-                        </Routes>
-                    </BrowserRouter>
-                </LanguageProvider>
-            </QuizSelectionsProvider>
+                                    <Route path="*" element={<Navigate to="/" replace />} />
+                                </Route>
+                            </Routes>
+                        </BrowserRouter>
+                    </LanguageProvider>
+                </QuizSelectionsProvider>
+            </DiscussionUnreadProvider>
         </UserProfileProvider>
     );
 }

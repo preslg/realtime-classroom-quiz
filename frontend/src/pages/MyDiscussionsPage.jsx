@@ -12,12 +12,17 @@ import {
     Typography
 } from "antd";
 import {
+    CheckCircleFilled,
     CommentOutlined,
     DownOutlined,
     UpOutlined
 } from "@ant-design/icons";
 import { useLanguage } from "../App";
 import { useUserProfile } from "../context/UserProfileContext";
+import {
+    getDiscussionThreadKey,
+    useDiscussionUnread
+} from "../context/DiscussionUnreadContext";
 import { socket } from "../socket";
 import QuestionDiscussion from "../components/QuestionDiscussion";
 
@@ -25,13 +30,28 @@ const { Title, Text, Paragraph } = Typography;
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:4000";
 
-function getThreadKey(courseId, questionId) {
-    return `${String(courseId)}:${String(questionId)}`;
+function getThreadOptions(thread) {
+    const raw = Array.isArray(thread?.options)
+        ? thread.options
+        : Array.isArray(thread?.question?.options)
+            ? thread.question.options
+            : [];
+
+    return raw
+        .map((opt, idx) => ({
+            id: opt?._id ? String(opt._id) : String(idx),
+            label: String.fromCharCode(65 + idx),
+            text: String(opt?.text || "").trim(),
+            isCorrect: Boolean(opt?.isCorrect),
+            explanation: String(opt?.explanation || "").trim()
+        }))
+        .filter((opt) => opt.text.length > 0);
 }
 
 export default function MyDiscussionsPage() {
     const { lang } = useLanguage();
     const { userId, loading: profileLoading } = useUserProfile();
+    const { markThreadSeen } = useDiscussionUnread();
     const isBg = lang === "bg";
 
     const [threads, setThreads] = useState([]);
@@ -83,12 +103,12 @@ export default function MyDiscussionsPage() {
             const { courseId, questionId, unreadCount, latestComment } = payload;
             if (!courseId || !questionId) return;
 
-            const key = getThreadKey(courseId, questionId);
+            const key = getDiscussionThreadKey(courseId, questionId);
             const isCurrentlyOpen = expandedKey === key;
 
             setThreads((prev) => {
                 const idx = prev.findIndex(
-                    (t) => getThreadKey(t.courseId, t.questionId) === key
+                    (t) => getDiscussionThreadKey(t.courseId, t.questionId) === key
                 );
 
                 if (idx === -1) {
@@ -115,14 +135,7 @@ export default function MyDiscussionsPage() {
             });
 
             if (isCurrentlyOpen) {
-                fetch(
-                    `${API_BASE}/api/discussions/courses/${encodeURIComponent(courseId)}/questions/${encodeURIComponent(questionId)}/mark-seen`,
-                    {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ userId })
-                    }
-                ).catch(() => { });
+                markThreadSeen(courseId, questionId);
             }
         };
 
@@ -130,12 +143,12 @@ export default function MyDiscussionsPage() {
         return () => {
             socket.off("discussions:unreadUpdated", handleUnreadUpdated);
         };
-    }, [expandedKey, fetchDiscussions, userId]);
+    }, [expandedKey, fetchDiscussions, markThreadSeen, userId]);
 
     const handleToggleThread = async (thread) => {
         if (!thread?.courseId || !thread?.questionId) return;
 
-        const key = getThreadKey(thread.courseId, thread.questionId);
+        const key = getDiscussionThreadKey(thread.courseId, thread.questionId);
         const willOpen = expandedKey !== key;
         setExpandedKey(willOpen ? key : null);
 
@@ -143,44 +156,13 @@ export default function MyDiscussionsPage() {
 
         setThreads((prev) =>
             prev.map((t) =>
-                getThreadKey(t.courseId, t.questionId) === key
+                getDiscussionThreadKey(t.courseId, t.questionId) === key
                     ? { ...t, unreadCount: 0 }
                     : t
             )
         );
 
-        window.dispatchEvent(
-            new CustomEvent("discussions:seen", {
-                detail: { courseId: thread.courseId, questionId: thread.questionId }
-            })
-        );
-
-        try {
-            await fetch(
-                `${API_BASE}/api/discussions/courses/${encodeURIComponent(thread.courseId)}/questions/${encodeURIComponent(thread.questionId)}/mark-seen`,
-                {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ userId })
-                }
-            );
-        } catch {
-            // Non-blocking: discussion still opens
-        }
-    };
-
-    const formatTimestamp = (iso) => {
-        if (!iso) return "";
-        try {
-            return new Date(iso).toLocaleString(isBg ? "bg-BG" : "en-US", {
-                month: "short",
-                day: "numeric",
-                hour: "2-digit",
-                minute: "2-digit"
-            });
-        } catch {
-            return "";
-        }
+        await markThreadSeen(thread.courseId, thread.questionId);
     };
 
     if (profileLoading) {
@@ -243,9 +225,10 @@ export default function MyDiscussionsPage() {
                     <List
                         dataSource={threads}
                         renderItem={(thread) => {
-                            const key = getThreadKey(thread.courseId, thread.questionId);
+                            const key = getDiscussionThreadKey(thread.courseId, thread.questionId);
                             const isExpanded = expandedKey === key;
                             const hasUnread = (thread.unreadCount || 0) > 0;
+                            const threadOptions = getThreadOptions(thread);
 
                             return (
                                 <List.Item style={{ padding: 0, marginBottom: 12 }}>
@@ -272,7 +255,7 @@ export default function MyDiscussionsPage() {
                                             style={{
                                                 display: "flex",
                                                 justifyContent: "space-between",
-                                                alignItems: "flex-start",
+                                                alignItems: "center",
                                                 gap: 16,
                                                 cursor: "pointer"
                                             }}
@@ -299,19 +282,6 @@ export default function MyDiscussionsPage() {
                                                             {thread.topicTitle}
                                                         </Tag>
                                                     )}
-                                                    <Text
-                                                        className="collab-navy-muted"
-                                                        style={{ fontSize: 12 }}
-                                                    >
-                                                        {thread.totalComments || 0}{" "}
-                                                        {isBg ? "коментара" : "comments"}
-                                                    </Text>
-                                                    {hasUnread && (
-                                                        <Badge
-                                                            count={thread.unreadCount}
-                                                            overflowCount={99}
-                                                        />
-                                                    )}
                                                 </Space>
 
                                                 <Title
@@ -329,20 +299,27 @@ export default function MyDiscussionsPage() {
                                                 </Title>
                                             </div>
 
-                                            <Space
-                                                direction="vertical"
-                                                align="end"
-                                                size={6}
-                                                style={{ flexShrink: 0 }}
+                                            <div
+                                                style={{
+                                                    display: "flex",
+                                                    alignItems: "center",
+                                                    gap: 10,
+                                                    flexShrink: 0
+                                                }}
                                             >
-                                                <Text
-                                                    className="collab-navy-muted"
-                                                    style={{ fontSize: 12 }}
+                                                <Badge
+                                                    count={hasUnread ? thread.unreadCount : 0}
+                                                    overflowCount={99}
                                                 >
-                                                    {formatTimestamp(
-                                                        thread.latestComment?.createdAt
-                                                    )}
-                                                </Text>
+                                                    <CommentOutlined
+                                                        style={{
+                                                            fontSize: 28,
+                                                            color: hasUnread
+                                                                ? "#69b1ff"
+                                                                : "rgba(255,255,255,0.55)"
+                                                        }}
+                                                    />
+                                                </Badge>
 
                                                 <Button
                                                     type="text"
@@ -359,23 +336,120 @@ export default function MyDiscussionsPage() {
                                                         e.stopPropagation();
                                                         handleToggleThread(thread);
                                                     }}
-                                                >
-                                                    {isExpanded
-                                                        ? isBg
-                                                            ? "Скрий"
-                                                            : "Hide"
-                                                        : isBg
-                                                            ? "Отвори"
-                                                            : "Open"}
-                                                </Button>
-                                            </Space>
+                                                />
+                                            </div>
                                         </div>
 
                                         {isExpanded && (
-                                            <QuestionDiscussion
-                                                courseId={thread.courseId}
-                                                questionId={thread.questionId}
-                                            />
+                                            <>
+                                                {threadOptions.length > 0 && (
+                                                    <div
+                                                        style={{
+                                                            marginTop: 12,
+                                                            padding: 14,
+                                                            borderRadius: 10,
+                                                            background: "var(--collab-navy-surface, #092b4d)",
+                                                            border: "1px solid var(--collab-navy-border, rgba(255, 255, 255, 0.16))"
+                                                        }}
+                                                    >
+                                                        <Text
+                                                            strong
+                                                            style={{
+                                                                color: "#91caff",
+                                                                fontSize: 12,
+                                                                textTransform: "uppercase",
+                                                                letterSpacing: 0.4,
+                                                                display: "block",
+                                                                marginBottom: 8
+                                                            }}
+                                                        >
+                                                            {isBg
+                                                                ? "Отговори и обяснения"
+                                                                : "Answers & Explanations"}
+                                                        </Text>
+
+                                                        <Space
+                                                            direction="vertical"
+                                                            size={8}
+                                                            style={{ width: "100%" }}
+                                                        >
+                                                            {threadOptions.map((opt) => (
+                                                                <div
+                                                                    key={`${key}-opt-${opt.id}`}
+                                                                    style={{
+                                                                        padding: "10px 12px",
+                                                                        borderRadius: 8,
+                                                                        background: opt.isCorrect
+                                                                            ? "rgba(82, 196, 26, 0.14)"
+                                                                            : "rgba(0, 21, 41, 0.55)",
+                                                                        border: opt.isCorrect
+                                                                            ? "1px solid rgba(82, 196, 26, 0.55)"
+                                                                            : "1px solid rgba(255, 255, 255, 0.1)"
+                                                                    }}
+                                                                >
+                                                                    <div
+                                                                        style={{
+                                                                            display: "flex",
+                                                                            alignItems: "center",
+                                                                            justifyContent: "space-between",
+                                                                            gap: 10
+                                                                        }}
+                                                                    >
+                                                                        <Text style={{ color: "#ffffff", fontSize: 13 }}>
+                                                                            <Text
+                                                                                strong
+                                                                                style={{
+                                                                                    color: "#91caff",
+                                                                                    marginRight: 8
+                                                                                }}
+                                                                            >
+                                                                                {opt.label}.
+                                                                            </Text>
+                                                                            {opt.text}
+                                                                        </Text>
+                                                                        {opt.isCorrect && (
+                                                                            <Tag
+                                                                                color="success"
+                                                                                icon={<CheckCircleFilled />}
+                                                                                style={{ margin: 0 }}
+                                                                            >
+                                                                                {isBg ? "Верен" : "Correct"}
+                                                                            </Tag>
+                                                                        )}
+                                                                    </div>
+
+                                                                    {opt.explanation && (
+                                                                        <Text
+                                                                            style={{
+                                                                                display: "block",
+                                                                                marginTop: 6,
+                                                                                color: "rgba(255, 255, 255, 0.85)",
+                                                                                fontSize: 12.5,
+                                                                                whiteSpace: "pre-wrap"
+                                                                            }}
+                                                                        >
+                                                                            <Text
+                                                                                strong
+                                                                                style={{ color: "#91caff" }}
+                                                                            >
+                                                                                {isBg
+                                                                                    ? "Обяснение: "
+                                                                                    : "Explanation: "}
+                                                                            </Text>
+                                                                            {opt.explanation}
+                                                                        </Text>
+                                                                    )}
+                                                                </div>
+                                                            ))}
+                                                        </Space>
+                                                    </div>
+                                                )}
+
+                                                <QuestionDiscussion
+                                                    courseId={thread.courseId}
+                                                    questionId={thread.questionId}
+                                                />
+                                            </>
                                         )}
                                     </Card>
                                 </List.Item>

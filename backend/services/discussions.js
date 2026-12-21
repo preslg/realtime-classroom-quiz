@@ -57,7 +57,9 @@ export async function deleteCommentThread({
                         ["$_id"],
                         {
                             $map: {
-                                input: "$descendants", as: "d", in: "$$d._id"
+                                input: "$descendants",
+                                as: "d",
+                                in: "$$d._id"
                             }
                         }
                     ]
@@ -218,7 +220,8 @@ export async function markDiscussionSeen({ userId, courseId, questionId, seenAt 
     return DiscussionReadState.findOneAndUpdate(
         { userId: normalizedUserId, questionId: questionObjectId },
         {
-            $set: { courseId: courseObjectId, lastSeenAt: seenAt },$setOnInsert: {
+            $set: { courseId: courseObjectId, lastSeenAt: seenAt },
+            $setOnInsert: {
                 isParticipating: false
             }
         },
@@ -284,23 +287,37 @@ export async function notifyDiscussionParticipants({
     );
 }
 
-function extractQuestionPrompt(course, questionId) {
+function extractQuestionDetails(course, questionId) {
     const targetKey = String(questionId);
     for (const topic of course?.topics || []) {
         for (const q of topic?.questions || []) {
             if (String(q?._id) === targetKey) {
+                const options = (Array.isArray(q?.options) ? q.options : []).map((opt) => ({
+                    _id: opt?._id ? String(opt._id) : undefined,
+                    text: String(opt?.text || ""),
+                    isCorrect: Boolean(opt?.isCorrect),
+                    explanation: String(opt?.explanation || "")
+                }));
+
                 return {
                     topicTitle: topic?.title || "",
-                    questionPrompt: q?.prompt || q?.text || q?.question || ""
+                    questionPrompt: q?.question || "",
+                    options
                 };
             }
         }
     }
-    return { topicTitle: "", questionPrompt: "" };
+
+    return {
+        topicTitle: "",
+        questionPrompt: "",
+        options: []
+    };
 }
 
 /**
- * Returns threads the user has participated in, with unread counts and hydrated names.
+ * Returns threads the user has participated in, with unread counts, hydrated names,
+ * and per-option answers & explanations from `Course`.
  */
 export async function listUserDiscussions(userId) {
     const normalizedUserId = String(userId || "").trim();
@@ -320,7 +337,8 @@ export async function listUserDiscussions(userId) {
                 pipeline: [
                     {
                         $match: {
-                            $expr: {$and: [
+                            $expr: {
+                                $and: [
                                     { $eq: ["$questionId", "$$qId"] },
                                     { $eq: ["$courseId", "$$cId"] }
                                 ]
@@ -338,7 +356,8 @@ export async function listUserDiscussions(userId) {
             $addFields: {
                 latestComment: { $arrayElemAt: ["$comments", 0] },
                 unreadCount: {
-                    $size: {$filter: {
+                    $size: {
+                        $filter: {
                             input: "$comments",
                             as: "c",
                             cond: {
@@ -391,14 +410,16 @@ export async function listUserDiscussions(userId) {
     const nameMap = new Map(profiles.map((p) => [String(p._id), p.displayName || "Student"]));
 
     const threads = rawThreads.map(({ courseTopics, latestComment, ...rest }) => {
-        const { topicTitle, questionPrompt } = extractQuestionPrompt(
+        const { topicTitle, questionPrompt, options } = extractQuestionDetails(
             { topics: courseTopics },
             rest.questionId
         );
+
         return {
             ...rest,
             topicTitle,
             questionPrompt,
+            options,
             latestComment: {
                 ...latestComment,
                 authorName: nameMap.get(String(latestComment?.authorId)) || "Student"
@@ -431,7 +452,8 @@ export async function getUserUnreadDiscussionCount(userId) {
                 pipeline: [
                     {
                         $match: {
-                            $expr: {$and: [
+                            $expr: {
+                                $and: [
                                     { $eq: ["$questionId", "$$qId"] },
                                     { $eq: ["$courseId", "$$cId"] },
                                     { $gt: ["$createdAt", "$$seenAt"] },
