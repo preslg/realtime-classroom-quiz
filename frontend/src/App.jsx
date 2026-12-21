@@ -30,6 +30,7 @@ import CreateCoursePage from "./pages/CreateCoursePage";
 import JoinCoursePage from "./pages/JoinCoursePage";
 import PublicCoursesPage from "./pages/PublicCoursesPage";
 import MyCoursesPage from "./pages/MyCoursesPage";
+import MyDiscussionsPage from "./pages/MyDiscussionsPage";
 
 const LanguageContext = createContext({
     lang: "bg", // Default to Bulgarian
@@ -119,6 +120,14 @@ export default function App() {
                                     element={
                                         <RequireProfile>
                                             <MyCoursesPage />
+                                        </RequireProfile>
+                                    }
+                                />
+                                <Route
+                                    path="/profile/discussions"
+                                    element={
+                                        <RequireProfile>
+                                            <MyDiscussionsPage />
                                         </RequireProfile>
                                     }
                                 />

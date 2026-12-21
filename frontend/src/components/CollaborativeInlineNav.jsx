@@ -5,6 +5,7 @@ import {
     AppstoreOutlined,
     BookOutlined,
     CloseOutlined,
+    CommentOutlined,
     MenuFoldOutlined,
     MenuOutlined,
     MenuUnfoldOutlined,
@@ -17,11 +18,12 @@ import { useUserProfile } from "../context/UserProfileContext";
 
 /**
  * Collapsible inline navigation menu for Quiz Builder, Profile, My Collaborative Courses,
- * and Public Courses, including mobile drawer trigger, styled EN/BG switcher,
- * active route selection, and live open-vote badges.
+ * My Discussions, and Public Courses, including mobile drawer trigger, styled EN/BG switcher,
+ * active route selection, and live open-vote / unread-discussion badges.
  */
 export function CollaborativeInlineNav({
     openVotesCount = 0,
+    unreadDiscussionsCount = 0,
     isMobile = false,
     open = false,
     onClose,
@@ -41,6 +43,9 @@ export function CollaborativeInlineNav({
         }
         if (location.pathname.startsWith("/profile/courses")) {
             return "collaborative-courses";
+        }
+        if (location.pathname.startsWith("/profile/discussions")) {
+            return "discussions";
         }
         if (location.pathname.startsWith("/profile/setup")) {
             return "profile-setup";
@@ -133,6 +138,27 @@ export function CollaborativeInlineNav({
                 }
             },
             {
+                key: "discussions",
+                icon:
+                    unreadDiscussionsCount > 0 ? (
+                        <Badge
+                            className="collab-navy-badge"
+                            count={unreadDiscussionsCount}
+                            size="small"
+                            offset={badgeOffset}
+                        >
+                            <CommentOutlined />
+                        </Badge>
+                    ) : (
+                        <CommentOutlined />
+                    ),
+                label: isBg ? "Моите дискусии" : "My Discussions",
+                onClick: () => {
+                    navigate("/profile/discussions");
+                    onClose?.();
+                }
+            },
+            {
                 key: "public-courses",
                 icon: <BookOutlined />,
                 label: isBg ? "Публични курсове" : "Public Courses",
@@ -142,7 +168,17 @@ export function CollaborativeInlineNav({
                 }
             }
         ];
-    }, [collapsed, isBg, isMobile, loading, navigate, onClose, openVotesCount, userId]);
+    }, [
+        collapsed,
+        isBg,
+        isMobile,
+        loading,
+        navigate,
+        onClose,
+        openVotesCount,
+        unreadDiscussionsCount,
+        userId
+    ]);
 
     const langSwitcher = (
         <ConfigProvider
@@ -238,7 +274,11 @@ export function CollaborativeInlineNav({
                         zIndex: 100
                     }}
                 >
-                    <Badge className="collab-navy-badge" count={openVotesCount} size="small">
+                    <Badge
+                        className="collab-navy-badge"
+                        count={openVotesCount + unreadDiscussionsCount}
+                        size="small"
+                    >
                         <Button
                             type="primary"
                             icon={<MenuOutlined />}

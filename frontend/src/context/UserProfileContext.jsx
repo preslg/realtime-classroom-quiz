@@ -181,6 +181,7 @@ export function UserProfileProvider({ children }) {
 
         const emitSync = () => {
             socket.emit("course:syncUser", { userId: resolvedUserId });
+            socket.emit("discussions:syncUser", { userId: resolvedUserId });
         };
 
         if (socket.connected) {

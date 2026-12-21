@@ -6,16 +6,18 @@ import { Server } from "socket.io";
 import { connectDB } from "./data/db.js";
 import { initRoomManager } from "./sockets/roomManager.js";
 import { initCourseSocket } from "./sockets/courseSocket.js";
+import { initDiscussionSocket } from "./sockets/discussionSocket.js";
 import { createProfileRouter } from "./routes/profileRoutes.js";
 import { createCourseRouter } from "./routes/courseRoutes.js";
 import { createProposalRouter } from "./routes/proposalRoutes.js";
 import { createRoomRouter } from "./routes/roomRoutes.js";
 import { createQuestionCommentRouter } from "./routes/questionCommentRoutes.js";
+import discussionRoutes from "./routes/discussionRoutes.js";
 
 const PORT = process.env.PORT || 4000;
 const CORS_ORIGIN = process.env.CORS_ORIGIN || "*";
-const ROOM_IDLE_TTL_MS = Number(process.env.ROOM_IDLE_TTL_MS) || 2 * 60 * 60 * 1000; // 2 hours
-const ROOM_CLEANUP_INTERVAL_MS = Number(process.env.ROOM_CLEANUP_INTERVAL_MS) || 5 * 60 * 1000; // 5 minutes
+const ROOM_IDLE_TTL_MS = Number(process.env.ROOM_IDLE_TTL_MS) || 2 * 60 * 60 * 1000;
+const ROOM_CLEANUP_INTERVAL_MS = Number(process.env.ROOM_CLEANUP_INTERVAL_MS) || 5 * 60 * 1000;
 
 const app = express();
 app.use(cors({ origin: CORS_ORIGIN }));
@@ -35,6 +37,7 @@ const roomManager = initRoomManager(io, {
 });
 
 const courseSocket = initCourseSocket(io);
+const discussionSocket = initDiscussionSocket(io);
 
 app.use("/", createProfileRouter());
 app.use(
@@ -54,7 +57,15 @@ app.use(
     })
 );
 app.use("/", createRoomRouter(roomManager));
-app.use("/", createQuestionCommentRouter({ io }));
+app.use(
+    "/",
+    createQuestionCommentRouter({
+        emitCommentAdded: discussionSocket.emitCommentAdded,
+        emitCommentThreadDeleted: discussionSocket.emitCommentThreadDeleted,
+        emitDiscussionUnreadUpdated: discussionSocket.emitDiscussionUnreadUpdated
+    })
+);
+app.use("/api/discussions", discussionRoutes);
 
 async function startServer() {
     await connectDB();

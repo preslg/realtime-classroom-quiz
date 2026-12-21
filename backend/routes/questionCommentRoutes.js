@@ -3,11 +3,12 @@ import mongoose from "mongoose";
 import { QuestionComment } from "../data/models/QuestionComment.js";
 import { Course } from "../data/models/Course.js";
 import { UserProfile } from "../data/models/UserProfile.js";
-import { deleteCommentThread } from "../services/discussions.js";
+import {
+    deleteCommentThread,
+    notifyDiscussionParticipants,
+    recordParticipationAndSeen
+} from "../services/discussions.js";
 
-/**
- * Checks whether a user ID is the course creator (`createdBy`) or listed in `members`.
- */
 function isCourseCoOwner(course, targetUserId) {
     if (!course || !targetUserId) return false;
     const targetKey = String(targetUserId).trim();
@@ -21,9 +22,6 @@ function isCourseCoOwner(course, targetUserId) {
         : false;
 }
 
-/**
- * Finds the question subdocument and its owning `topicId` inside `course.topics`.
- */
 function findQuestionContext(course, questionId) {
     if (!course || !questionId) return { topicId: null, creatorId: "" };
     const targetQuestionKey = String(questionId).trim();
@@ -42,10 +40,6 @@ function findQuestionContext(course, questionId) {
     return { topicId: null, creatorId: "" };
 }
 
-/**
- * Resolves current `displayName` values from `UserProfile` and computes
- * `isQuestionAuthor` from the question's `createdBy` field.
- */
 async function hydrateComments(comments, questionCreatorId = "") {
     if (!Array.isArray(comments) || comments.length === 0) {
         return [];
@@ -76,10 +70,13 @@ async function hydrateComments(comments, questionCreatorId = "") {
     });
 }
 
-export function createQuestionCommentRouter({ io } = {}) {
+export function createQuestionCommentRouter({
+    emitCommentAdded,
+    emitCommentThreadDeleted,
+    emitDiscussionUnreadUpdated
+} = {}) {
     const router = express.Router();
 
-    // GET /api/courses/:courseId/questions/:questionId/comments
     router.get("/api/courses/:courseId/questions/:questionId/comments", async (req, res) => {
         try {
             const { courseId, questionId } = req.params;
@@ -107,7 +104,6 @@ export function createQuestionCommentRouter({ io } = {}) {
         }
     });
 
-    // POST /api/courses/:courseId/questions/:questionId/comments
     router.post("/api/courses/:courseId/questions/:questionId/comments", async (req, res) => {
         try {
             const { courseId, questionId } = req.params;
@@ -154,12 +150,27 @@ export function createQuestionCommentRouter({ io } = {}) {
                 body: trimmedBody
             });
 
+            await recordParticipationAndSeen({
+                userId,
+                courseId,
+                questionId,
+                seenAt: created.createdAt || new Date()
+            });
+
             const [hydrated] = await hydrateComments([created.toObject()], creatorId);
 
-            io?.to(`course:${courseId}`).emit("question:commentAdded", {
-                courseId,
+            emitCommentAdded?.(courseId, {
                 topicId: topicId ? String(topicId) : null,
                 questionId,
+                comment: hydrated
+            });
+
+            await notifyDiscussionParticipants({
+                emitUnread: emitDiscussionUnreadUpdated,
+                courseId,
+                questionId,
+                topicId,
+                authorId: userId,
                 comment: hydrated
             });
 
@@ -169,7 +180,6 @@ export function createQuestionCommentRouter({ io } = {}) {
         }
     });
 
-    // DELETE /api/courses/:courseId/questions/:questionId/comments/:commentId
     router.delete(
         "/api/courses/:courseId/questions/:questionId/comments/:commentId",
         async (req, res) => {
@@ -214,7 +224,7 @@ export function createQuestionCommentRouter({ io } = {}) {
                     courseId,
                     questionId,
                     commentId,
-                    io
+                    onThreadDeleted: (payload) => emitCommentThreadDeleted?.(courseId, payload)
                 });
 
                 res.json({
