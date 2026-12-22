@@ -24,18 +24,18 @@ const OVERVIEW_ITEMS = [
         titleEn: "Editing",
         titleBg: "Редактиране",
         bodyEn:
-            "Every member of a course can create topics and questions with explanations. If another member wants to modify someone else's question, a vote begins.",
+            "Every participant in a course can create topics and questions with explanations. If another participant wants to modify someone else's question, a vote begins.",
         bodyBg:
-            "Всеки член на курс може да създава теми и въпроси с обяснения. Ако друг член иска да промени чужд въпрос, започва гласуване."
+            "Всеки участник в курс може да създава теми и въпроси с обяснения. Ако друг участник иска да промени чужд въпрос, започва гласуване."
     },
     {
         icon: CheckCircleOutlined,
         titleEn: "Practice & Discussions",
         titleBg: "Упражнения и дискусии",
         bodyEn:
-            "Run tests solo or in a live classroom, including from courses you are not a member of. Solo practice lets you join discussions on the questions.",
+            "Solve tests solo or together, including from courses you are not a participant in. Solo practice lets you join the course discussions.",
         bodyBg:
-            "Пускайте тестове самостоятелно или в класна стая на живо, включително от курсове, на които не сте член. При самостоятелно упражнение можете да се включите в дискусиите."
+            "Решавайте тестове самостоятелно или заедно, включително от курсове, в които не сте участник. При самостоятелно упражнение можете да се включите в дискусиите на курса."
     }
 ];
 
@@ -51,7 +51,7 @@ export default function AboutPage() {
             to: "/",
             icon: PlayCircleOutlined,
             titleEn: "Quiz Builder",
-            titleBg: "Създай тест",
+            titleBg: "Стартирай тест",
             descEn:
                 "Combine topics from different courses when starting a test, choose how many questions you want, and launch solo or live.",
             descBg:
@@ -150,8 +150,8 @@ export default function AboutPage() {
                         style={{ margin: 0, maxWidth: 760, fontSize: 14.5, lineHeight: 1.65 }}
                     >
                         {isBg
-                            ? "Студентите създават курсове заедно. Всеки курс има теми и въпроси. При стартиране на тест могат да се комбинират теми от различни курсове. Всеки въпрос има място за дискусия."
-                            : "Students create courses together. Every course has topics and questions. When starting a test, you can combine topics from different courses. Every question has a place for discussion."}
+                            ? "Съвместно създаване на тестове по теми от курсове. При стартиране на тест могат да се комбинират теми от различни курсове. Всеки въпрос има място за дискусия."
+                            : "Collaborative test creation from course topics. When starting a test, you can combine topics from different courses. Every question has a place for discussion."}
                     </Paragraph>
                 </div>
 

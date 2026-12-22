@@ -18,9 +18,9 @@ import { useLanguage } from "../App";
 import { useUserProfile } from "../context/UserProfileContext";
 
 /**
- * Collapsible inline navigation menu for Quiz Builder, Profile, My Collaborative Courses,
- * My Discussions, Public Courses, and About / How It Works, including mobile drawer trigger,
- * styled EN/BG switcher, active route selection, and live open-vote / unread-discussion badges.
+- Collapsible inline navigation menu for Quiz Builder, Profile, My Collaborative Courses,
+- My Discussions, Public Courses, and About / How It Works, including mobile drawer trigger,
+- styled EN/BG switcher, active route selection, and live open-vote / unread-discussion badges.
  */
 export function CollaborativeInlineNav({
     openVotesCount = 0,
@@ -70,7 +70,7 @@ export function CollaborativeInlineNav({
         const quizBuilderItem = {
             key: "quiz-builder",
             icon: <AppstoreOutlined />,
-            label: isBg ? "Създай тест" : "Quiz Builder",
+            label: isBg ? "Стартирай тест" : "Quiz Builder",
             onClick: () => {
                 navigate("/");
                 onClose?.();
