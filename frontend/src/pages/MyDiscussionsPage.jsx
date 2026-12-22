@@ -260,56 +260,19 @@ export default function MyDiscussionsPage() {
                                                 cursor: "pointer"
                                             }}
                                         >
-                                            <div style={{ flex: 1, minWidth: 0 }}>
-                                                <Space
-                                                    wrap
-                                                    size={[8, 4]}
-                                                    style={{ marginBottom: 6 }}
-                                                >
-                                                    {thread.courseTitle && (
-                                                        <Tag className="collab-navy-tag-blue">
-                                                            {thread.courseTitle}
-                                                        </Tag>
-                                                    )}
-                                                    {thread.topicTitle && (
-                                                        <Tag
-                                                            style={{
-                                                                background: "rgba(255,255,255,0.08)",
-                                                                borderColor: "rgba(255,255,255,0.16)",
-                                                                color: "rgba(255,255,255,0.85)"
-                                                            }}
-                                                        >
-                                                            {thread.topicTitle}
-                                                        </Tag>
-                                                    )}
-                                                </Space>
-
-                                                <Title
-                                                    level={5}
-                                                    style={{
-                                                        margin: 0,
-                                                        color: "#ffffff",
-                                                        fontWeight: hasUnread ? 600 : 500
-                                                    }}
-                                                >
-                                                    {thread.questionPrompt ||
-                                                        (isBg
-                                                            ? "Въпрос от дискусия"
-                                                            : "Discussion question")}
-                                                </Title>
-                                            </div>
-
                                             <div
                                                 style={{
                                                     display: "flex",
                                                     alignItems: "center",
-                                                    gap: 10,
-                                                    flexShrink: 0
+                                                    gap: 16,
+                                                    flex: 1,
+                                                    minWidth: 0
                                                 }}
                                             >
                                                 <Badge
                                                     count={hasUnread ? thread.unreadCount : 0}
                                                     overflowCount={99}
+                                                    style={{ flexShrink: 0 }}
                                                 >
                                                     <CommentOutlined
                                                         style={{
@@ -321,6 +284,53 @@ export default function MyDiscussionsPage() {
                                                     />
                                                 </Badge>
 
+                                                <div style={{ flex: 1, minWidth: 0 }}>
+                                                    <Space
+                                                        wrap
+                                                        size={[8, 4]}
+                                                        style={{ marginBottom: 6 }}
+                                                    >
+                                                        {thread.courseTitle && (
+                                                            <Tag className="collab-navy-tag-blue">
+                                                                {thread.courseTitle}
+                                                            </Tag>
+                                                        )}
+                                                        {thread.topicTitle && (
+                                                            <Tag
+                                                                style={{
+                                                                    background: "rgba(255,255,255,0.08)",
+                                                                    borderColor: "rgba(255,255,255,0.16)",
+                                                                    color: "rgba(255,255,255,0.85)"
+                                                                }}
+                                                            >
+                                                                {thread.topicTitle}
+                                                            </Tag>
+                                                        )}
+                                                    </Space>
+
+                                                    <Title
+                                                        level={5}
+                                                        style={{
+                                                            margin: 0,
+                                                            color: "#ffffff",
+                                                            fontWeight: hasUnread ? 600 : 500
+                                                        }}
+                                                    >
+                                                        {thread.questionPrompt ||
+                                                            (isBg
+                                                                ? "Въпрос от дискусия"
+                                                                : "Discussion question")}
+                                                    </Title>
+                                                </div>
+                                            </div>
+
+                                            <div
+                                                style={{
+                                                    display: "flex",
+                                                    alignItems: "center",
+                                                    flexShrink: 0
+                                                }}
+                                            >
                                                 <Button
                                                     type="text"
                                                     size="small"

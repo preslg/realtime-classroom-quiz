@@ -157,7 +157,7 @@ export default function PublicCoursesPage() {
                 }
             }
         },
-        [userId, isBg]
+        [userId]
     );
 
     useEffect(() => {
@@ -240,11 +240,9 @@ export default function PublicCoursesPage() {
         };
 
         socket.on("course:updated", handleCourseUpdated);
-        window.addEventListener("course:user-synced", handleUserSynced);
 
         return () => {
             socket.off("course:updated", handleCourseUpdated);
-            window.removeEventListener("course:user-synced", handleUserSynced);
         };
     }, [profileLoading, userId, fetchPublicCourses]);
 

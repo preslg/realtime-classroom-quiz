@@ -147,18 +147,12 @@ function useOpenVotesCount() {
             });
         };
 
-        const handleRefresh = () => {
-            fetchUserCourses();
-        };
-
         socket.on("course:updated", handleCourseUpdated);
-        window.addEventListener("courses:refresh", handleRefresh);
-        window.addEventListener("course:user-synced", handleRefresh);
+
 
         return () => {
             socket.off("course:updated", handleCourseUpdated);
-            window.removeEventListener("courses:refresh", handleRefresh);
-            window.removeEventListener("course:user-synced", handleRefresh);
+
         };
     }, [fetchUserCourses]);
 

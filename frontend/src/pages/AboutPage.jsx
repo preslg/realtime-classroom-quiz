@@ -1,0 +1,271 @@
+import React from "react";
+import { Link } from "react-router-dom";
+import { Card, Col, Row, Space, Typography } from "antd";
+import {
+    ArrowRightOutlined,
+    BookOutlined,
+    CheckCircleOutlined,
+    CommentOutlined,
+    CompassOutlined,
+    EditOutlined,
+    PlayCircleOutlined,
+    TeamOutlined,
+    UserAddOutlined,
+    UserOutlined
+} from "@ant-design/icons";
+import { useLanguage } from "../App";
+import { useUserProfile } from "../context/UserProfileContext";
+
+const { Title, Text, Paragraph } = Typography;
+
+const OVERVIEW_ITEMS = [
+    {
+        icon: EditOutlined,
+        titleEn: "Editing",
+        titleBg: "Редактиране",
+        bodyEn:
+            "Every member of a course can create topics and questions with explanations. If another member wants to modify someone else's question, a vote begins.",
+        bodyBg:
+            "Всеки член на курс може да създава теми и въпроси с обяснения. Ако друг член иска да промени чужд въпрос, започва гласуване."
+    },
+    {
+        icon: CheckCircleOutlined,
+        titleEn: "Practice & Discussions",
+        titleBg: "Упражнения и дискусии",
+        bodyEn:
+            "Run tests solo or in a live classroom, including from courses you are not a member of. Solo practice lets you join discussions on the questions.",
+        bodyBg:
+            "Пускайте тестове самостоятелно или в класна стая на живо, включително от курсове, на които не сте член. При самостоятелно упражнение можете да се включите в дискусиите."
+    }
+];
+
+export default function AboutPage() {
+    const { lang } = useLanguage();
+    const { userId, loading: profileLoading } = useUserProfile();
+    const isBg = lang === "bg";
+
+    const hasProfile = !profileLoading && Boolean(userId);
+
+    const routes = [
+        {
+            to: "/",
+            icon: PlayCircleOutlined,
+            titleEn: "Quiz Builder",
+            titleBg: "Създай тест",
+            descEn:
+                "Combine topics from different courses when starting a test, choose how many questions you want, and launch solo or live.",
+            descBg:
+                "Комбинирайте теми от различни курсове при стартиране на тест, изберете брой въпроси и пуснете самостоятелно или на живо."
+        },
+        hasProfile
+            ? {
+                  to: "/profile",
+                  icon: UserOutlined,
+                  titleEn: "Profile",
+                  titleBg: "Профил",
+                  descEn:
+                      "No passwords. Save your recovery code to open your profile and courses on another browser or device.",
+                  descBg:
+                      "Няма пароли. Запазете кода си за възстановяване, за да отворите профила и курсовете си на друго устройство или браузър."
+              }
+            : {
+                  to: "/profile/setup",
+                  icon: UserAddOutlined,
+                  titleEn: "Create Profile",
+                  titleBg: "Създай профил",
+                  descEn:
+                      "No passwords. Save your recovery code to open your profile and courses on another browser or device.",
+                  descBg:
+                      "Няма пароли. Запазете кода си за възстановяване, за да отворите профила и курсовете си на друго устройство или браузър."
+              },
+        {
+            to: "/profile/courses",
+            icon: TeamOutlined,
+            titleEn: "My Collaborative Courses",
+            titleBg: "Моите съвместни курсове",
+            descEn:
+                "Manage your courses and vote on join requests or edits to other members' questions.",
+            descBg:
+                "Управлявайте курсовете си и гласувайте по заявки за присъединяване или промени по чужди въпроси."
+        },
+        {
+            to: "/profile/discussions",
+            icon: CommentOutlined,
+            titleEn: "My Discussions",
+            titleBg: "Моите дискусии",
+            descEn:
+                "Track unread replies in the discussions you participate in.",
+            descBg:
+                "Следете непрочетените отговори на дискусиите, в които участвате."
+        },
+        {
+            to: "/public-courses",
+            icon: CompassOutlined,
+            titleEn: "Public Courses",
+            titleBg: "Публични курсове",
+            descEn:
+                "Start tests and discuss questions from other courses, or request to join with an invite code or vote.",
+            descBg:
+                "Стартирайте тестове и обсъждайте въпроси от чужди курсове или поискайте достъп с код или гласуване."
+        }
+    ];
+
+    return (
+        <div className="collab-page-shell">
+            <style>{`
+                .about-route-card {
+                    transition: transform 180ms ease, border-color 180ms ease, background-color 180ms ease;
+                }
+                .about-route-link:hover .about-route-card {
+                    transform: translateY(-2px);
+                    border-color: rgba(105, 177, 255, 0.45);
+                }
+                .about-route-arrow {
+                    color: rgba(105, 177, 255, 0.65);
+                    transition: transform 180ms ease, color 180ms ease;
+                }
+                .about-route-link:hover .about-route-arrow {
+                    color: #69b1ff;
+                    transform: translateX(3px);
+                }
+            `}</style>
+
+            <div
+                style={{
+                    maxWidth: 960,
+                    width: "100%",
+                    margin: "0 auto",
+                    paddingBottom: 56
+                }}
+            >
+                <div style={{ marginBottom: 28 }}>
+                    <Space align="center" size={10} style={{ marginBottom: 8 }}>
+                        <BookOutlined style={{ fontSize: 22, color: "#69b1ff" }} />
+                        <Title level={3} style={{ margin: 0, color: "#ffffff", letterSpacing: "-0.01em" }}>
+                            {isBg ? "Как работи приложението" : "How It Works"}
+                        </Title>
+                    </Space>
+                    <Paragraph
+                        className="collab-navy-muted"
+                        style={{ margin: 0, maxWidth: 760, fontSize: 14.5, lineHeight: 1.65 }}
+                    >
+                        {isBg
+                            ? "Студентите създават курсове заедно. Всеки курс има теми и въпроси. При стартиране на тест могат да се комбинират теми от различни курсове. Всеки въпрос има място за дискусия."
+                            : "Students create courses together. Every course has topics and questions. When starting a test, you can combine topics from different courses. Every question has a place for discussion."}
+                    </Paragraph>
+                </div>
+
+                <Row gutter={[16, 16]} style={{ marginBottom: 32 }}>
+                    {OVERVIEW_ITEMS.map((item) => {
+                        const IconComponent = item.icon;
+                        return (
+                            <Col xs={24} md={12} key={item.titleEn}>
+                                <div
+                                    style={{
+                                        height: "100%",
+                                        padding: "16px 18px",
+                                        borderRadius: 12,
+                                        background: "rgba(9, 43, 77, 0.55)",
+                                        border: "1px solid rgba(255, 255, 255, 0.12)",
+                                        borderLeft: "3px solid #69b1ff"
+                                    }}
+                                >
+                                    <Space size={8} style={{ marginBottom: 8 }}>
+                                        <IconComponent style={{ color: "#69b1ff", fontSize: 16 }} />
+                                        <Text strong style={{ color: "#ffffff", fontSize: 14.5 }}>
+                                            {isBg ? item.titleBg : item.titleEn}
+                                        </Text>
+                                    </Space>
+                                    <Paragraph
+                                        className="collab-navy-muted"
+                                        style={{ margin: 0, fontSize: 13.5, lineHeight: 1.6 }}
+                                    >
+                                        {isBg ? item.bodyBg : item.bodyEn}
+                                    </Paragraph>
+                                </div>
+                            </Col>
+                        );
+                    })}
+                </Row>
+
+                <Title
+                    level={5}
+                    style={{
+                        marginTop: 0,
+                        marginBottom: 14,
+                        color: "rgba(255, 255, 255, 0.85)",
+                        fontWeight: 500
+                    }}
+                >
+                    {isBg ? "Страници" : "Explore the Pages"}
+                </Title>
+
+                <Row gutter={[16, 16]}>
+                    {routes.map((route) => {
+                        const IconComponent = route.icon;
+                        const label = isBg ? route.titleBg : route.titleEn;
+                        return (
+                            <Col xs={24} md={12} key={route.to}>
+                                <Link
+                                    to={route.to}
+                                    className="about-route-link"
+                                    style={{ display: "block", height: "100%", textDecoration: "none" }}
+                                >
+                                    <Card
+                                        hoverable={false}
+                                        className="collab-navy-card about-route-card"
+                                        style={{ height: "100%", borderRadius: 12 }}
+                                        styles={{
+                                            body: {
+                                                height: "100%",
+                                                display: "flex",
+                                                flexDirection: "column",
+                                                gap: 10,
+                                                padding: 20
+                                            }
+                                        }}
+                                    >
+                                        <div
+                                            style={{
+                                                display: "flex",
+                                                alignItems: "center",
+                                                justifyContent: "space-between",
+                                                gap: 12
+                                            }}
+                                        >
+                                            <Space size={10}>
+                                                <div
+                                                    style={{
+                                                        width: 32,
+                                                        height: 32,
+                                                        borderRadius: 8,
+                                                        background: "rgba(105, 177, 255, 0.12)",
+                                                        display: "flex",
+                                                        alignItems: "center",
+                                                        justifyContent: "center"
+                                                    }}
+                                                >
+                                                    <IconComponent style={{ color: "#69b1ff", fontSize: 16 }} />
+                                                </div>
+                                                <Title level={5} style={{ margin: 0, color: "#ffffff" }}>
+                                                    {label}
+                                                </Title>
+                                            </Space>
+                                            <ArrowRightOutlined className="about-route-arrow" />
+                                        </div>
+                                        <Paragraph
+                                            className="collab-navy-muted"
+                                            style={{ margin: 0, fontSize: 13.5, lineHeight: 1.6 }}
+                                        >
+                                            {isBg ? route.descBg : route.descEn}
+                                        </Paragraph>
+                                    </Card>
+                                </Link>
+                            </Col>
+                        );
+                    })}
+                </Row>
+            </div>
+        </div>
+    );
+}

@@ -32,6 +32,7 @@ import PublicCoursesPage from "./pages/PublicCoursesPage";
 import MyCoursesPage from "./pages/MyCoursesPage";
 import MyDiscussionsPage from "./pages/MyDiscussionsPage";
 import { DiscussionUnreadProvider } from "./context/DiscussionUnreadContext";
+import AboutPage from "./pages/AboutPage";
 
 const LanguageContext = createContext({
     lang: "bg", // Default to Bulgarian
@@ -107,6 +108,8 @@ export default function App() {
                                     <Route path="/practice" element={<PracticeScreen />} />
                                     <Route path="/public-courses" element={<PublicCoursesPage />} />
                                     <Route path="/profile/setup" element={<ProfileSetupScreen />} />
+                                    <Route path="/about" element={<AboutPage />} />
+                                    
 
                                     {/* Protected routes requiring an initialized profile */}
                                     <Route

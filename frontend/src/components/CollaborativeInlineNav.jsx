@@ -6,6 +6,7 @@ import {
     BookOutlined,
     CloseOutlined,
     CommentOutlined,
+    InfoCircleOutlined,
     MenuFoldOutlined,
     MenuOutlined,
     MenuUnfoldOutlined,
@@ -18,8 +19,8 @@ import { useUserProfile } from "../context/UserProfileContext";
 
 /**
  * Collapsible inline navigation menu for Quiz Builder, Profile, My Collaborative Courses,
- * My Discussions, and Public Courses, including mobile drawer trigger, styled EN/BG switcher,
- * active route selection, and live open-vote / unread-discussion badges.
+ * My Discussions, Public Courses, and About / How It Works, including mobile drawer trigger,
+ * styled EN/BG switcher, active route selection, and live open-vote / unread-discussion badges.
  */
 export function CollaborativeInlineNav({
     openVotesCount = 0,
@@ -56,6 +57,9 @@ export function CollaborativeInlineNav({
         if (location.pathname.startsWith("/public-courses")) {
             return "public-courses";
         }
+        if (location.pathname.startsWith("/about")) {
+            return "about";
+        }
         return "";
     }, [location.pathname]);
 
@@ -69,6 +73,16 @@ export function CollaborativeInlineNav({
             label: isBg ? "Създай тест" : "Quiz Builder",
             onClick: () => {
                 navigate("/");
+                onClose?.();
+            }
+        };
+
+        const aboutItem = {
+            key: "about",
+            icon: <InfoCircleOutlined />,
+            label: isBg ? "Как работи" : "How It Works",
+            onClick: () => {
+                navigate("/about");
                 onClose?.();
             }
         };
@@ -93,7 +107,8 @@ export function CollaborativeInlineNav({
                         navigate("/public-courses");
                         onClose?.();
                     }
-                }
+                },
+                aboutItem
             ];
         }
 
@@ -166,7 +181,8 @@ export function CollaborativeInlineNav({
                     navigate("/public-courses");
                     onClose?.();
                 }
-            }
+            },
+            aboutItem
         ];
     }, [
         collapsed,
