@@ -325,137 +325,137 @@ function extractQuestionDetails(course, questionId) {
 }
 
 /**
- * Returns:
- * - `threads`: threads the user has participated in (with unread counts)
- * - `courseDiscussions`: other commented questions in courses the user is a member of
- * - `totalUnread`: sum of unread counts for `threads` (participating only)
+ * Builds the data needed for the Discussions page for a single user.
  *
- * Both lists are hydrated with author display names and per-option answers & explanations.
+ * Splits commented question threads into two mutually exclusive lists:
+ * - `threads`: threads where the user has `isParticipating: true` (including
+ *   threads in courses they are no longer or never a member of).
+ * - `courseDiscussions`: other commented threads inside courses where the user
+ *   is currently a member.
+ *
+ * `totalUnread` only sums unread comments from `threads` so the navbar badge
+ * reflects participated discussions rather than passive course feeds.
+ *
+ * @param {string} userId - User identifier from query/profile state.
+ * @returns {Promise<{
+ *   threads: Array<object>,
+ *   courseDiscussions: Array<object>,
+ *   totalUnread: number
+ * }>}
  */
 export async function listUserDiscussions(userId) {
-    const normalizedUserId = String(userId || "").trim();
-    if (!normalizedUserId) return { threads: [], courseDiscussions: [], totalUnread: 0 };
+    // Normalize and guard early so empty IDs never hit MongoDB.
+    const uid = String(userId || "").trim();
+    if (!uid) return { threads: [], courseDiscussions: [], totalUnread: 0 };
 
-    const memberCourses = await Course.find({ "members.userId": normalizedUserId })
-        .select("_id title topics")
+    // Load the user's current course memberships and all read/participation states in parallel.
+    const [memberCourses, states] = await Promise.all([
+        Course.find({ "members.userId": uid }).select("_id title topics").lean(),
+        DiscussionReadState.find({ userId: uid }).lean()
+    ]);
+
+    const memberCourseIds = memberCourses.map((c) => c._id);
+    const memberCourseSet = new Set(memberCourseIds.map(String));
+    const stateByQuestion = new Map(states.map((s) => [String(s.questionId), s]));
+
+    // Collect question IDs where the user actively participates so external threads are still included.
+    const participatingQIds = states
+        .filter((s) => s.isParticipating)
+        .map((s) => s.questionId);
+
+    // Fetch comments for member courses plus any participating threads outside those courses.
+    const comments = await QuestionComment.find({
+        $or: [
+            ...(memberCourseIds.length ? [{ courseId: { $in: memberCourseIds } }] : []),
+            ...(participatingQIds.length ? [{ questionId: { $in: participatingQIds } }] : [])
+        ]
+    })
+        .sort({ createdAt: -1 })
         .lean();
 
-    if (memberCourses.length === 0) {
+    if (!comments.length) {
         return { threads: [], courseDiscussions: [], totalUnread: 0 };
     }
 
-    const courseIds = memberCourses.map((c) => c._id);
+    // Seed lookup map with member courses, then fetch any extra courses referenced by comments.
     const courseById = new Map(memberCourses.map((c) => [String(c._id), c]));
+    const missingCourseIds = [
+        ...new Set(
+            comments
+                .map((c) => String(c.courseId))
+                .filter((id) => !courseById.has(id) && mongoose.isValidObjectId(id))
+        )
+    ].map((id) => new mongoose.Types.ObjectId(id));
 
-    const [readStates, comments] = await Promise.all([
-        DiscussionReadState.find({
-            userId: normalizedUserId,
-            courseId: { $in: courseIds }
-        }).lean(),
-        QuestionComment.find({
-            courseId: { $in: courseIds }
-        })
-            .sort({ createdAt: -1 })
-            .lean()
-    ]);
-
-    const readStateByQuestion = new Map(
-        readStates.map((rs) => [String(rs.questionId), rs])
-    );
-
-    const commentsByQuestion = new Map();
-    for (const comment of comments) {
-        const qKey = String(comment.questionId);
-        if (!commentsByQuestion.has(qKey)) commentsByQuestion.set(qKey, []);
-        commentsByQuestion.get(qKey).push(comment);
+    if (missingCourseIds.length) {
+        const extraCourses = await Course.find({ _id: { $in: missingCourseIds } })
+            .select("_id title topics")
+            .lean();
+        for (const c of extraCourses) courseById.set(String(c._id), c);
     }
 
-    const rawParticipating = [];
-    const rawCourseDiscussions = [];
+    // Bucket comments by questionId; comments are already sorted newest-first from the query.
+    const commentsByQuestion = new Map();
+    for (const c of comments) {
+        const qKey = String(c.questionId);
+        if (!commentsByQuestion.has(qKey)) commentsByQuestion.set(qKey, []);
+        commentsByQuestion.get(qKey).push(c);
+    }
+
+    const threads = [];
+    const courseDiscussions = [];
 
     for (const [qKey, qComments] of commentsByQuestion.entries()) {
-        if (qComments.length === 0) continue;
-
         const latest = qComments[0];
-        const courseId = latest.courseId;
-        const course = courseById.get(String(courseId));
+        const courseKey = String(latest.courseId);
+        const course = courseById.get(courseKey);
+
+        // Skip orphaned comments whose parent course no longer exists.
         if (!course) continue;
 
-        const readState = readStateByQuestion.get(qKey);
-        const isParticipating = Boolean(readState?.isParticipating);
-        const lastSeenAt = readState?.lastSeenAt ? new Date(readState.lastSeenAt) : null;
+        const state = stateByQuestion.get(qKey);
+        const isParticipating = Boolean(state?.isParticipating);
 
-        const unreadCount = lastSeenAt
+        // Guard against any stale state/comment rows outside both participation and membership.
+        if (!isParticipating && !memberCourseSet.has(courseKey)) continue;
+
+        // Only participating threads track unread counts; passive course threads stay at 0.
+        const seenAt = state?.lastSeenAt ? new Date(state.lastSeenAt) : null;
+        const unreadCount = isParticipating
             ? qComments.filter(
-                (c) =>
-                    new Date(c.createdAt) > lastSeenAt &&
-                    String(c.authorId) !== normalizedUserId
+                (c) => String(c.authorId) !== uid && (!seenAt || new Date(c.createdAt) > seenAt)
             ).length
-            : qComments.filter((c) => String(c.authorId) !== normalizedUserId).length;
+            : 0;
 
-        const entry = {
-            courseId,
-            courseTitle: course.title || "",
-            questionId: latest.questionId,
-            lastSeenAt: readState?.lastSeenAt || null,
-            isParticipating,
-            unreadCount,
-            totalComments: qComments.length,
-            latestComment: {
-                _id: latest._id,
-                authorId: latest.authorId,
-                body: latest.body,
-                createdAt: latest.createdAt
-            }
-        };
-
-        if (isParticipating) {
-            rawParticipating.push(entry);
-        } else {
-            rawCourseDiscussions.push(entry);
-        }
-    }
-
-    const authorIds = [
-        ...new Set(
-            [...rawParticipating, ...rawCourseDiscussions]
-                .map((t) => t.latestComment?.authorId)
-                .filter(Boolean)
-        )
-    ];
-
-    const profiles = authorIds.length
-        ? await UserProfile.find({ _id: { $in: authorIds } }).select("_id displayName").lean()
-        : [];
-    const nameMap = new Map(profiles.map((p) => [String(p._id), p.displayName || "Student"]));
-
-    const hydrate = (item) => {
-        const course = courseById.get(String(item.courseId));
-        const { topicId, topicTitle, questionPrompt, options } = extractQuestionDetails(
+        // Hydrate question text, topic title, and answer options from the embedded course tree.
+        const { topicTitle, questionPrompt, options } = extractQuestionDetails(
             course,
-            item.questionId
+            latest.questionId
         );
 
-        return {
-            ...item,
-            topicId,
+        const item = {
+            courseId: latest.courseId,
+            courseTitle: course.title || "",
+            questionId: latest.questionId,
             topicTitle,
             questionPrompt,
             options,
-            latestComment: {
-                ...item.latestComment,
-                authorName: nameMap.get(String(item.latestComment?.authorId)) || "Student"
-            }
+            totalComments: qComments.length,
+            unreadCount,
+            updatedAt: latest.createdAt
         };
-    };
 
-    const byLatest = (a, b) =>
-        new Date(b.latestComment?.createdAt || 0) - new Date(a.latestComment?.createdAt || 0);
+        // Push into exactly one list to avoid duplicate cards in the UI.
+        (isParticipating ? threads : courseDiscussions).push(item);
+    }
 
-    const threads = rawParticipating.map(hydrate).sort(byLatest);
-    const courseDiscussions = rawCourseDiscussions.map(hydrate).sort(byLatest);
-    const totalUnread = threads.reduce((sum, t) => sum + (t.unreadCount || 0), 0);
+    // Sort both lists by most recent comment activity.
+    const byUpdated = (a, b) => new Date(b.updatedAt) - new Date(a.updatedAt);
+    threads.sort(byUpdated);
+    courseDiscussions.sort(byUpdated);
 
+    // Navbar/header badge count is strictly derived from participating threads.
+    const totalUnread = threads.reduce((sum, t) => sum + t.unreadCount, 0);
     return { threads, courseDiscussions, totalUnread };
 }
 

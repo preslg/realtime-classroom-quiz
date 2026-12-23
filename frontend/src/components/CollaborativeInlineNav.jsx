@@ -115,14 +115,15 @@ export function CollaborativeInlineNav({
         return [
             quizBuilderItem,
             {
-                key: "profile",
-                icon: <UserOutlined />,
-                label: isBg ? "Профил" : "Profile",
+                key: "public-courses",
+                icon: <BookOutlined />,
+                label: isBg ? "Публични курсове" : "Public Courses",
                 onClick: () => {
-                    navigate("/profile");
+                    navigate("/public-courses");
                     onClose?.();
                 }
             },
+
             {
                 key: "collaborative-courses",
                 icon:
@@ -173,12 +174,13 @@ export function CollaborativeInlineNav({
                     onClose?.();
                 }
             },
+
             {
-                key: "public-courses",
-                icon: <BookOutlined />,
-                label: isBg ? "Публични курсове" : "Public Courses",
+                key: "profile",
+                icon: <UserOutlined />,
+                label: isBg ? "Профил" : "Profile",
                 onClick: () => {
-                    navigate("/public-courses");
+                    navigate("/profile");
                     onClose?.();
                 }
             },

@@ -91,12 +91,12 @@ export default function AboutPage() {
         {
             to: "/profile/discussions",
             icon: CommentOutlined,
-            titleEn: "My Discussions",
-            titleBg: "Моите дискусии",
+            titleEn: "Discussions",
+            titleBg: "Дискусии",
             descEn:
-                "Track unread replies in the discussions you participate in.",
+                "Browse discussions on questions you've participated in as well as other discussions across your courses. You only receive notifications and unread badges for discussions you're part of.",
             descBg:
-                "Следете непрочетените отговори на дискусиите, в които участвате."
+                "Тук ще намерите дискусиите по въпроси, в които сте участвали, както и други дискусии от вашите курсове. Известия и непрочетени значки получавате само за дискусиите, в които участвате."
         },
         {
             to: "/public-courses",
