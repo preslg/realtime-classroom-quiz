@@ -9,6 +9,8 @@ const optionSchema = new mongoose.Schema({
 const questionSchema = new mongoose.Schema({
     question: { type: String, required: true, trim: true },
     createdBy: { type: String, trim: true, default: "" },
+    updatedBy: { type: String, trim: true, default: "" },
+    editedAt: { type: Date, default: null },
     options: {
         type: [optionSchema],
         validate: {

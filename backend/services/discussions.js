@@ -11,8 +11,7 @@ function toObjectId(value) {
 
 /**
  * Deletes a comment and all of its nested child comments in a single
- * `$graphLookup` traversal + `deleteMany`, cleans up orphan read states,
- * and invokes `onThreadDeleted` if provided.
+ * `$graphLookup` traversal + `deleteMany`, and invokes `onThreadDeleted` if provided.
  */
 export async function deleteCommentThread({
     courseId,
@@ -79,17 +78,10 @@ export async function deleteCommentThread({
         questionId: questionObjectId
     });
 
-    const remaining = await QuestionComment.exists({
-        courseId: courseObjectId,
-        questionId: questionObjectId,
-        deletedAt: null
-    });
-    if (!remaining) {
-        await DiscussionReadState.deleteMany({
-            courseId: courseObjectId,
-            questionId: questionObjectId
-        });
-    }
+    // Keep DiscussionReadState rows even if the last comment is deleted so
+    // participants retain their participation/lastSeenAt history if new comments
+    // are posted on the question later. Read states are cleaned up when the
+    // question, topic, or course is deleted, or when a member leaves the course.
 
     const deletedIds = idsToDelete.map((id) => String(id));
 
@@ -187,6 +179,22 @@ export async function clearCourseComments({ courseId, onCleared } = {}) {
 }
 
 /**
+ * Deletes a single member's read states for a course (call when a member leaves).
+ */
+export async function clearUserCourseReadStates({ userId, courseId } = {}) {
+    const courseObjectId = toObjectId(courseId);
+    const normalizedUserId = String(userId || "").trim();
+    if (!courseObjectId || !normalizedUserId) {
+        return { deletedCount: 0 };
+    }
+
+    return DiscussionReadState.deleteMany({
+        userId: normalizedUserId,
+        courseId: courseObjectId
+    });
+}
+
+/**
  * Marks the author as participating in the thread and updates their `lastSeenAt`.
  */
 export async function recordParticipationAndSeen({ userId, courseId, questionId, seenAt = new Date() }) {
@@ -271,7 +279,6 @@ export async function notifyDiscussionParticipants({
             const unreadCount = await QuestionComment.countDocuments({
                 courseId: courseObjectId,
                 questionId: questionObjectId,
-                deletedAt: null,
                 authorId: { $ne: p.userId },
                 createdAt: { $gt: p.lastSeenAt }
             });
@@ -300,6 +307,7 @@ function extractQuestionDetails(course, questionId) {
                 }));
 
                 return {
+                    topicId: topic?._id ? String(topic._id) : undefined,
                     topicTitle: topic?.title || "",
                     questionPrompt: q?.question || "",
                     options
@@ -309,6 +317,7 @@ function extractQuestionDetails(course, questionId) {
     }
 
     return {
+        topicId: undefined,
         topicTitle: "",
         questionPrompt: "",
         options: []
@@ -316,123 +325,142 @@ function extractQuestionDetails(course, questionId) {
 }
 
 /**
- * Returns threads the user has participated in, with unread counts, hydrated names,
- * and per-option answers & explanations from `Course`.
+ * Returns:
+ * - `threads`: threads the user has participated in (with unread counts)
+ * - `courseDiscussions`: other commented questions in courses the user is a member of
+ * - `totalUnread`: sum of unread counts for `threads` (participating only)
+ *
+ * Both lists are hydrated with author display names and per-option answers & explanations.
  */
 export async function listUserDiscussions(userId) {
     const normalizedUserId = String(userId || "").trim();
-    if (!normalizedUserId) return { threads: [], totalUnread: 0 };
+    if (!normalizedUserId) return { threads: [], courseDiscussions: [], totalUnread: 0 };
 
-    const rawThreads = await DiscussionReadState.aggregate([
-        {
-            $match: {
-                userId: normalizedUserId,
-                isParticipating: true
-            }
-        },
-        {
-            $lookup: {
-                from: QuestionComment.collection.name,
-                let: { qId: "$questionId", cId: "$courseId" },
-                pipeline: [
-                    {
-                        $match: {
-                            $expr: {
-                                $and: [
-                                    { $eq: ["$questionId", "$$qId"] },
-                                    { $eq: ["$courseId", "$$cId"] }
-                                ]
-                            },
-                            deletedAt: null
-                        }
-                    },
-                    { $sort: { createdAt: -1 } }
-                ],
-                as: "comments"
-            }
-        },
-        { $match: { "comments.0": { $exists: true } } },
-        {
-            $addFields: {
-                latestComment: { $arrayElemAt: ["$comments", 0] },
-                unreadCount: {
-                    $size: {
-                        $filter: {
-                            input: "$comments",
-                            as: "c",
-                            cond: {
-                                $and: [
-                                    { $gt: ["$$c.createdAt", "$lastSeenAt"] },
-                                    { $ne: ["$$c.authorId", normalizedUserId] }
-                                ]
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        {
-            $lookup: {
-                from: Course.collection.name,
-                localField: "courseId",
-                foreignField: "_id",
-                as: "course"
-            }
-        },
-        { $unwind: { path: "$course", preserveNullAndEmptyArrays: true } },
-        {
-            $project: {
-                _id: 0,
-                courseId: 1,
-                courseTitle: "$course.title",
-                courseTopics: "$course.topics",
-                questionId: 1,
-                lastSeenAt: 1,
-                unreadCount: 1,
-                totalComments: { $size: "$comments" },
-                latestComment: {
-                    _id: "$latestComment._id",
-                    authorId: "$latestComment.authorId",
-                    body: "$latestComment.body",
-                    createdAt: "$latestComment.createdAt"
-                }
-            }
-        },
-        { $sort: { "latestComment.createdAt": -1 } }
+    const memberCourses = await Course.find({ "members.userId": normalizedUserId })
+        .select("_id title topics")
+        .lean();
+
+    if (memberCourses.length === 0) {
+        return { threads: [], courseDiscussions: [], totalUnread: 0 };
+    }
+
+    const courseIds = memberCourses.map((c) => c._id);
+    const courseById = new Map(memberCourses.map((c) => [String(c._id), c]));
+
+    const [readStates, comments] = await Promise.all([
+        DiscussionReadState.find({
+            userId: normalizedUserId,
+            courseId: { $in: courseIds }
+        }).lean(),
+        QuestionComment.find({
+            courseId: { $in: courseIds }
+        })
+            .sort({ createdAt: -1 })
+            .lean()
     ]);
 
+    const readStateByQuestion = new Map(
+        readStates.map((rs) => [String(rs.questionId), rs])
+    );
+
+    const commentsByQuestion = new Map();
+    for (const comment of comments) {
+        const qKey = String(comment.questionId);
+        if (!commentsByQuestion.has(qKey)) commentsByQuestion.set(qKey, []);
+        commentsByQuestion.get(qKey).push(comment);
+    }
+
+    const rawParticipating = [];
+    const rawCourseDiscussions = [];
+
+    for (const [qKey, qComments] of commentsByQuestion.entries()) {
+        if (qComments.length === 0) continue;
+
+        const latest = qComments[0];
+        const courseId = latest.courseId;
+        const course = courseById.get(String(courseId));
+        if (!course) continue;
+
+        const readState = readStateByQuestion.get(qKey);
+        const isParticipating = Boolean(readState?.isParticipating);
+        const lastSeenAt = readState?.lastSeenAt ? new Date(readState.lastSeenAt) : null;
+
+        const unreadCount = lastSeenAt
+            ? qComments.filter(
+                (c) =>
+                    new Date(c.createdAt) > lastSeenAt &&
+                    String(c.authorId) !== normalizedUserId
+            ).length
+            : qComments.filter((c) => String(c.authorId) !== normalizedUserId).length;
+
+        const entry = {
+            courseId,
+            courseTitle: course.title || "",
+            questionId: latest.questionId,
+            lastSeenAt: readState?.lastSeenAt || null,
+            isParticipating,
+            unreadCount,
+            totalComments: qComments.length,
+            latestComment: {
+                _id: latest._id,
+                authorId: latest.authorId,
+                body: latest.body,
+                createdAt: latest.createdAt
+            }
+        };
+
+        if (isParticipating) {
+            rawParticipating.push(entry);
+        } else {
+            rawCourseDiscussions.push(entry);
+        }
+    }
+
     const authorIds = [
-        ...new Set(rawThreads.map((t) => t.latestComment?.authorId).filter(Boolean))
+        ...new Set(
+            [...rawParticipating, ...rawCourseDiscussions]
+                .map((t) => t.latestComment?.authorId)
+                .filter(Boolean)
+        )
     ];
+
     const profiles = authorIds.length
         ? await UserProfile.find({ _id: { $in: authorIds } }).select("_id displayName").lean()
         : [];
     const nameMap = new Map(profiles.map((p) => [String(p._id), p.displayName || "Student"]));
 
-    const threads = rawThreads.map(({ courseTopics, latestComment, ...rest }) => {
-        const { topicTitle, questionPrompt, options } = extractQuestionDetails(
-            { topics: courseTopics },
-            rest.questionId
+    const hydrate = (item) => {
+        const course = courseById.get(String(item.courseId));
+        const { topicId, topicTitle, questionPrompt, options } = extractQuestionDetails(
+            course,
+            item.questionId
         );
 
         return {
-            ...rest,
+            ...item,
+            topicId,
             topicTitle,
             questionPrompt,
             options,
             latestComment: {
-                ...latestComment,
-                authorName: nameMap.get(String(latestComment?.authorId)) || "Student"
+                ...item.latestComment,
+                authorName: nameMap.get(String(item.latestComment?.authorId)) || "Student"
             }
         };
-    });
+    };
 
+    const byLatest = (a, b) =>
+        new Date(b.latestComment?.createdAt || 0) - new Date(a.latestComment?.createdAt || 0);
+
+    const threads = rawParticipating.map(hydrate).sort(byLatest);
+    const courseDiscussions = rawCourseDiscussions.map(hydrate).sort(byLatest);
     const totalUnread = threads.reduce((sum, t) => sum + (t.unreadCount || 0), 0);
-    return { threads, totalUnread };
+
+    return { threads, courseDiscussions, totalUnread };
 }
 
 /**
- * Lightweight unread count for the navbar badge.
+ * Lightweight unread count for the navbar badge (participating threads only).
  */
 export async function getUserUnreadDiscussionCount(userId) {
     const normalizedUserId = String(userId || "").trim();
@@ -459,8 +487,7 @@ export async function getUserUnreadDiscussionCount(userId) {
                                     { $gt: ["$createdAt", "$$seenAt"] },
                                     { $ne: ["$authorId", normalizedUserId] }
                                 ]
-                            },
-                            deletedAt: null
+                            }
                         }
                     },
                     { $count: "count" }

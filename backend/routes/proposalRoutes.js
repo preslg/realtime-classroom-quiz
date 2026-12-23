@@ -9,6 +9,7 @@ import {
     normalizeQuestionsList,
     verifyUserExists
 } from "../services/courseGovernance.js";
+import { clearQuestionComments } from "../services/discussions.js";
 
 const OBJECT_ID_REGEX = /^[0-9a-fA-F]{24}$/;
 
@@ -27,11 +28,15 @@ function isValidObjectId(id) {
 }
 
 function escapeRegex(value) {
-    return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); //
+    return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 async function resolveOrCreateDiscipline({ disciplineId, disciplineName, allowClear = false }) {
-    if (disciplineId === null && allowClear && (disciplineName === undefined || disciplineName === null || String(disciplineName).trim() === "")) {
+    if (
+        disciplineId === null &&
+        allowClear &&
+        (disciplineName === undefined || disciplineName === null || String(disciplineName).trim() === "")
+    ) {
         return { disciplineId: null };
     }
 
@@ -76,14 +81,33 @@ async function populateCourseDiscipline(courseDoc) {
  * @param {object} [options]
  * @param {Function} [options.emitCourseUpdated] - Emits real-time course updates `(course, meta)`.
  * @param {Function} [options.syncUserCourseRooms] - Syncs a user's course rooms `(userId)`.
+ * @param {Function} [options.onCommentsCleared] - Optional callback `(courseId, payload)` after clearing comments.
  * @returns {import("express").Router}
  */
-export function createProposalRouter({ emitCourseUpdated, syncUserCourseRooms } = {}) {
+export function createProposalRouter({
+    emitCourseUpdated,
+    syncUserCourseRooms,
+    onCommentsCleared
+} = {}) {
     const router = Router();
 
     function broadcastCourseUpdate(courseDoc, actorUserId, reason) {
         if (typeof emitCourseUpdated !== "function" || !courseDoc) return;
         emitCourseUpdated(serializeCourse(courseDoc), { actorUserId, reason });
+    }
+
+    async function clearAffectedQuestionComments(courseId, clearedQuestionIds) {
+        if (!clearedQuestionIds || clearedQuestionIds.size === 0) return;
+
+        await Promise.all(
+            [...clearedQuestionIds].map((questionId) =>
+                clearQuestionComments({
+                    courseId,
+                    questionId,
+                    onCleared: (payload) => onCommentsCleared?.(courseId, payload)
+                })
+            )
+        );
     }
 
     router.post("/api/courses/:id/proposals", async (req, res) => {
@@ -241,9 +265,11 @@ export function createProposalRouter({ emitCourseUpdated, syncUserCourseRooms } 
             });
 
             const savedProposal = course.proposals[course.proposals.length - 1];
-            evaluateProposalMajority(course, savedProposal);
+            const clearedQuestionIds = new Set();
+            evaluateProposalMajority(course, savedProposal, clearedQuestionIds);
             await course.save();
             await populateCourseDiscipline(course);
+            await clearAffectedQuestionComments(id, clearedQuestionIds);
 
             if (
                 savedProposal.type === "join_course" &&
@@ -316,9 +342,11 @@ export function createProposalRouter({ emitCourseUpdated, syncUserCourseRooms } 
                 });
             }
 
-            evaluateProposalMajority(course, proposal);
+            const clearedQuestionIds = new Set();
+            evaluateProposalMajority(course, proposal, clearedQuestionIds);
             await course.save();
             await populateCourseDiscipline(course);
+            await clearAffectedQuestionComments(id, clearedQuestionIds);
 
             if (
                 proposal.type === "join_course" &&

@@ -55,6 +55,7 @@ export default function MyDiscussionsPage() {
     const isBg = lang === "bg";
 
     const [threads, setThreads] = useState([]);
+    const [courseDiscussions, setCourseDiscussions] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [expandedKey, setExpandedKey] = useState(null);
@@ -63,6 +64,7 @@ export default function MyDiscussionsPage() {
         async ({ silent = false } = {}) => {
             if (!userId) {
                 setThreads([]);
+                setCourseDiscussions([]);
                 setLoading(false);
                 return;
             }
@@ -78,6 +80,9 @@ export default function MyDiscussionsPage() {
                     throw new Error(data?.error || "Failed to load discussions");
                 }
                 setThreads(Array.isArray(data.threads) ? data.threads : []);
+                setCourseDiscussions(
+                    Array.isArray(data.courseDiscussions) ? data.courseDiscussions : []
+                );
             } catch (err) {
                 setError(
                     err?.message ||
@@ -106,15 +111,15 @@ export default function MyDiscussionsPage() {
             const key = getDiscussionThreadKey(courseId, questionId);
             const isCurrentlyOpen = expandedKey === key;
 
+            let foundInParticipating = false;
+
             setThreads((prev) => {
                 const idx = prev.findIndex(
                     (t) => getDiscussionThreadKey(t.courseId, t.questionId) === key
                 );
 
-                if (idx === -1) {
-                    fetchDiscussions({ silent: true });
-                    return prev;
-                }
+                if (idx === -1) return prev;
+                foundInParticipating = true;
 
                 const nextUnread = isCurrentlyOpen
                     ? 0
@@ -134,6 +139,10 @@ export default function MyDiscussionsPage() {
                 return [updated, ...next];
             });
 
+            if (!foundInParticipating) {
+                fetchDiscussions({ silent: true });
+            }
+
             if (isCurrentlyOpen) {
                 markThreadSeen(courseId, questionId);
             }
@@ -145,7 +154,7 @@ export default function MyDiscussionsPage() {
         };
     }, [expandedKey, fetchDiscussions, markThreadSeen, userId]);
 
-    const handleToggleThread = async (thread) => {
+    const handleToggleThread = async (thread, { isParticipating = true } = {}) => {
         if (!thread?.courseId || !thread?.questionId) return;
 
         const key = getDiscussionThreadKey(thread.courseId, thread.questionId);
@@ -154,15 +163,268 @@ export default function MyDiscussionsPage() {
 
         if (!willOpen || !userId) return;
 
-        setThreads((prev) =>
-            prev.map((t) =>
-                getDiscussionThreadKey(t.courseId, t.questionId) === key
-                    ? { ...t, unreadCount: 0 }
-                    : t
-            )
-        );
+        if (isParticipating) {
+            setThreads((prev) =>
+                prev.map((t) =>
+                    getDiscussionThreadKey(t.courseId, t.questionId) === key
+                        ? { ...t, unreadCount: 0 }
+                        : t
+                )
+            );
+            await markThreadSeen(thread.courseId, thread.questionId);
+        } else {
+            setCourseDiscussions((prev) =>
+                prev.map((t) =>
+                    getDiscussionThreadKey(t.courseId, t.questionId) === key
+                        ? { ...t, unreadCount: 0 }
+                        : t
+                )
+            );
+        }
+    };
 
-        await markThreadSeen(thread.courseId, thread.questionId);
+    const renderThreadCard = (thread, { isParticipating = true } = {}) => {
+        const key = getDiscussionThreadKey(thread.courseId, thread.questionId);
+        const isExpanded = expandedKey === key;
+        const hasUnread = isParticipating && (thread.unreadCount || 0) > 0;
+        const threadOptions = getThreadOptions(thread);
+
+        return (
+            <List.Item style={{ padding: 0, marginBottom: 12 }}>
+                <Card
+                    className="collab-navy-card"
+                    style={{
+                        width: "100%",
+                        borderColor: hasUnread ? "#1677ff" : undefined
+                    }}
+                    styles={{ body: { padding: "16px 20px" } }}
+                >
+                    <div
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => handleToggleThread(thread, { isParticipating })}
+                        onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                handleToggleThread(thread, { isParticipating });
+                            }
+                        }}
+                        style={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            alignItems: "center",
+                            gap: 16,
+                            cursor: "pointer"
+                        }}
+                    >
+                        <div
+                            style={{
+                                display: "flex",
+                                alignItems: "center",
+                                gap: 16,
+                                flex: 1,
+                                minWidth: 0
+                            }}
+                        >
+                            {isParticipating ? (
+                                <Badge
+                                    count={hasUnread ? thread.unreadCount : 0}
+                                    overflowCount={99}
+                                    style={{ flexShrink: 0 }}
+                                >
+                                    <CommentOutlined
+                                        style={{
+                                            fontSize: 28,
+                                            color: hasUnread
+                                                ? "#69b1ff"
+                                                : "rgba(255,255,255,0.55)"
+                                        }}
+                                    />
+                                </Badge>
+                            ) : (
+                                <CommentOutlined
+                                    style={{
+                                        fontSize: 28,
+                                        color: "rgba(255,255,255,0.45)",
+                                        flexShrink: 0
+                                    }}
+                                />
+                            )}
+
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                                <Space wrap size={[8, 4]} style={{ marginBottom: 6 }}>
+                                    {thread.courseTitle && (
+                                        <Tag className="collab-navy-tag-blue">
+                                            {thread.courseTitle}
+                                        </Tag>
+                                    )}
+                                    {thread.topicTitle && (
+                                        <Tag
+                                            style={{
+                                                background: "rgba(255,255,255,0.08)",
+                                                borderColor: "rgba(255,255,255,0.16)",
+                                                color: "rgba(255,255,255,0.85)"
+                                            }}
+                                        >
+                                            {thread.topicTitle}
+                                        </Tag>
+                                    )}
+                                    {typeof thread.totalComments === "number" && (
+                                        <Tag
+                                            style={{
+                                                background: "rgba(255,255,255,0.05)",
+                                                borderColor: "rgba(255,255,255,0.12)",
+                                                color: "rgba(255,255,255,0.72)"
+                                            }}
+                                        >
+                                            {isBg
+                                                ? `${thread.totalComments} коментара`
+                                                : `${thread.totalComments} comments`}
+                                        </Tag>
+                                    )}
+                                </Space>
+
+                                <Title
+                                    level={5}
+                                    style={{
+                                        margin: 0,
+                                        color: "#ffffff",
+                                        fontWeight: hasUnread ? 600 : 500
+                                    }}
+                                >
+                                    {thread.questionPrompt ||
+                                        (isBg ? "Въпрос от дискусия" : "Discussion question")}
+                                </Title>
+                            </div>
+                        </div>
+
+                        <div
+                            style={{
+                                display: "flex",
+                                alignItems: "center",
+                                flexShrink: 0
+                            }}
+                        >
+                            <Button
+                                type="text"
+                                size="small"
+                                className="collab-navy-ghost-btn"
+                                icon={isExpanded ? <UpOutlined /> : <DownOutlined />}
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleToggleThread(thread, { isParticipating });
+                                }}
+                            />
+                        </div>
+                    </div>
+
+                    {isExpanded && (
+                        <>
+                            {threadOptions.length > 0 && (
+                                <div
+                                    style={{
+                                        marginTop: 12,
+                                        padding: 14,
+                                        borderRadius: 10,
+                                        background: "var(--collab-navy-surface, #092b4d)",
+                                        border:
+                                            "1px solid var(--collab-navy-border, rgba(255, 255, 255, 0.16))"
+                                    }}
+                                >
+                                    <Text
+                                        strong
+                                        style={{
+                                            color: "#91caff",
+                                            fontSize: 12,
+                                            textTransform: "uppercase",
+                                            letterSpacing: 0.4,
+                                            display: "block",
+                                            marginBottom: 8
+                                        }}
+                                    >
+                                        {isBg ? "Отговори и обяснения" : "Answers & Explanations"}
+                                    </Text>
+
+                                    <Space direction="vertical" size={8} style={{ width: "100%" }}>
+                                        {threadOptions.map((opt) => (
+                                            <div
+                                                key={`${key}-opt-${opt.id}`}
+                                                style={{
+                                                    padding: "10px 12px",
+                                                    borderRadius: 8,
+                                                    background: opt.isCorrect
+                                                        ? "rgba(82, 196, 26, 0.14)"
+                                                        : "rgba(0, 21, 41, 0.55)",
+                                                    border: opt.isCorrect
+                                                        ? "1px solid rgba(82, 196, 26, 0.55)"
+                                                        : "1px solid rgba(255, 255, 255, 0.1)"
+                                                }}
+                                            >
+                                                <div
+                                                    style={{
+                                                        display: "flex",
+                                                        alignItems: "center",
+                                                        justifyContent: "space-between",
+                                                        gap: 10
+                                                    }}
+                                                >
+                                                    <Text style={{ color: "#ffffff", fontSize: 13 }}>
+                                                        <Text
+                                                            strong
+                                                            style={{
+                                                                color: "#91caff",
+                                                                marginRight: 8
+                                                            }}
+                                                        >
+                                                            {opt.label}.
+                                                        </Text>
+                                                        {opt.text}
+                                                    </Text>
+                                                    {opt.isCorrect && (
+                                                        <Tag
+                                                            color="success"
+                                                            icon={<CheckCircleFilled />}
+                                                            style={{ margin: 0 }}
+                                                        >
+                                                            {isBg ? "Верен" : "Correct"}
+                                                        </Tag>
+                                                    )}
+                                                </div>
+
+                                                {opt.explanation && (
+                                                    <Text
+                                                        style={{
+                                                            display: "block",
+                                                            marginTop: 6,
+                                                            color: "rgba(255, 255, 255, 0.85)",
+                                                            fontSize: 12.5,
+                                                            whiteSpace: "pre-wrap"
+                                                        }}
+                                                    >
+                                                        <Text
+                                                            strong
+                                                            style={{ color: "#91caff" }}
+                                                        >
+                                                            {isBg ? "Обяснение: " : "Explanation: "}
+                                                        </Text>
+                                                        {opt.explanation}
+                                                    </Text>
+                                                )}
+                                            </div>
+                                        ))}
+                                    </Space>
+                                </div>
+                            )}
+
+                            <QuestionDiscussion
+                                courseId={thread.courseId}
+                                questionId={thread.questionId}
+                            />
+                        </>
+                    )}
+                </Card>
+            </List.Item>
+        );
     };
 
     if (profileLoading) {
@@ -187,13 +449,13 @@ export default function MyDiscussionsPage() {
                     <Space align="center" size={10} style={{ marginBottom: 6 }}>
                         <CommentOutlined style={{ fontSize: 22, color: "#69b1ff" }} />
                         <Title level={3} style={{ margin: 0, color: "#ffffff" }}>
-                            {isBg ? "Моите дискусии" : "My Discussions"}
+                            {isBg ? "Дискусии" : "Discussions"}
                         </Title>
                     </Space>
                     <Paragraph className="collab-navy-muted" style={{ margin: 0 }}>
                         {isBg
-                            ? "Тук ще намерите всички дискусии по въпроси, в които сте участвали."
-                            : "These are all the question discussions you have participated in."}
+                            ? "Тук ще намерите дискусиите по въпроси, в които сте участвали, както и други дискусии от вашите курсове. Известия и непрочетени значки получавате само за дискусиите, в които участвате."
+                            : "Browse discussions on questions you've participated in as well as other discussions across your courses. You only receive notifications and unread badges for discussions you're part of."}
                     </Paragraph>
                 </div>
 
@@ -210,262 +472,62 @@ export default function MyDiscussionsPage() {
                     <div style={{ textAlign: "center", padding: "48px 0" }}>
                         <Spin size="large" />
                     </div>
-                ) : threads.length === 0 ? (
-                    <Card className="collab-navy-card">
-                        <Empty
-                            className="collab-navy-empty"
-                            description={
-                                isBg
-                                    ? "Все още не сте участвали в нито една дискусия."
-                                    : "You haven't participated in any discussions yet."
-                            }
-                        />
-                    </Card>
                 ) : (
-                    <List
-                        dataSource={threads}
-                        renderItem={(thread) => {
-                            const key = getDiscussionThreadKey(thread.courseId, thread.questionId);
-                            const isExpanded = expandedKey === key;
-                            const hasUnread = (thread.unreadCount || 0) > 0;
-                            const threadOptions = getThreadOptions(thread);
+                    <>
+                        <section style={{ marginBottom: 32 }}>
+                            <Title level={4} style={{ color: "#ffffff", marginBottom: 12 }}>
+                                {isBg ? "Дискусии, в които сте участвали" : "Participating"}
+                            </Title>
 
-                            return (
-                                <List.Item style={{ padding: 0, marginBottom: 12 }}>
-                                    <Card
-                                        className="collab-navy-card"
-                                        style={{
-                                            width: "100%",
-                                            borderColor: hasUnread
-                                                ? "#1677ff"
-                                                : undefined
-                                        }}
-                                        styles={{ body: { padding: "16px 20px" } }}
-                                    >
-                                        <div
-                                            role="button"
-                                            tabIndex={0}
-                                            onClick={() => handleToggleThread(thread)}
-                                            onKeyDown={(e) => {
-                                                if (e.key === "Enter" || e.key === " ") {
-                                                    e.preventDefault();
-                                                    handleToggleThread(thread);
-                                                }
-                                            }}
-                                            style={{
-                                                display: "flex",
-                                                justifyContent: "space-between",
-                                                alignItems: "center",
-                                                gap: 16,
-                                                cursor: "pointer"
-                                            }}
-                                        >
-                                            <div
-                                                style={{
-                                                    display: "flex",
-                                                    alignItems: "center",
-                                                    gap: 16,
-                                                    flex: 1,
-                                                    minWidth: 0
-                                                }}
-                                            >
-                                                <Badge
-                                                    count={hasUnread ? thread.unreadCount : 0}
-                                                    overflowCount={99}
-                                                    style={{ flexShrink: 0 }}
-                                                >
-                                                    <CommentOutlined
-                                                        style={{
-                                                            fontSize: 28,
-                                                            color: hasUnread
-                                                                ? "#69b1ff"
-                                                                : "rgba(255,255,255,0.55)"
-                                                        }}
-                                                    />
-                                                </Badge>
+                            {threads.length === 0 ? (
+                                <Card className="collab-navy-card">
+                                    <Empty
+                                        className="collab-navy-empty"
+                                        description={
+                                            isBg
+                                                ? "Все още не сте участвали в нито една дискусия."
+                                                : "You haven't participated in any discussions yet."
+                                        }
+                                    />
+                                </Card>
+                            ) : (
+                                <List
+                                    dataSource={threads}
+                                    renderItem={(thread) =>
+                                        renderThreadCard(thread, { isParticipating: true })
+                                    }
+                                />
+                            )}
+                        </section>
 
-                                                <div style={{ flex: 1, minWidth: 0 }}>
-                                                    <Space
-                                                        wrap
-                                                        size={[8, 4]}
-                                                        style={{ marginBottom: 6 }}
-                                                    >
-                                                        {thread.courseTitle && (
-                                                            <Tag className="collab-navy-tag-blue">
-                                                                {thread.courseTitle}
-                                                            </Tag>
-                                                        )}
-                                                        {thread.topicTitle && (
-                                                            <Tag
-                                                                style={{
-                                                                    background: "rgba(255,255,255,0.08)",
-                                                                    borderColor: "rgba(255,255,255,0.16)",
-                                                                    color: "rgba(255,255,255,0.85)"
-                                                                }}
-                                                            >
-                                                                {thread.topicTitle}
-                                                            </Tag>
-                                                        )}
-                                                    </Space>
+                        <section>
+                            <Title level={4} style={{ color: "#ffffff", marginBottom: 12 }}>
+                                {isBg
+                                    ? "Всички дискусии в моите съвместни курсове"
+                                    : "All Discussions in My Collaborative Courses"}
+                            </Title>
 
-                                                    <Title
-                                                        level={5}
-                                                        style={{
-                                                            margin: 0,
-                                                            color: "#ffffff",
-                                                            fontWeight: hasUnread ? 600 : 500
-                                                        }}
-                                                    >
-                                                        {thread.questionPrompt ||
-                                                            (isBg
-                                                                ? "Въпрос от дискусия"
-                                                                : "Discussion question")}
-                                                    </Title>
-                                                </div>
-                                            </div>
-
-                                            <div
-                                                style={{
-                                                    display: "flex",
-                                                    alignItems: "center",
-                                                    flexShrink: 0
-                                                }}
-                                            >
-                                                <Button
-                                                    type="text"
-                                                    size="small"
-                                                    className="collab-navy-ghost-btn"
-                                                    icon={
-                                                        isExpanded ? (
-                                                            <UpOutlined />
-                                                        ) : (
-                                                            <DownOutlined />
-                                                        )
-                                                    }
-                                                    onClick={(e) => {
-                                                        e.stopPropagation();
-                                                        handleToggleThread(thread);
-                                                    }}
-                                                />
-                                            </div>
-                                        </div>
-
-                                        {isExpanded && (
-                                            <>
-                                                {threadOptions.length > 0 && (
-                                                    <div
-                                                        style={{
-                                                            marginTop: 12,
-                                                            padding: 14,
-                                                            borderRadius: 10,
-                                                            background: "var(--collab-navy-surface, #092b4d)",
-                                                            border: "1px solid var(--collab-navy-border, rgba(255, 255, 255, 0.16))"
-                                                        }}
-                                                    >
-                                                        <Text
-                                                            strong
-                                                            style={{
-                                                                color: "#91caff",
-                                                                fontSize: 12,
-                                                                textTransform: "uppercase",
-                                                                letterSpacing: 0.4,
-                                                                display: "block",
-                                                                marginBottom: 8
-                                                            }}
-                                                        >
-                                                            {isBg
-                                                                ? "Отговори и обяснения"
-                                                                : "Answers & Explanations"}
-                                                        </Text>
-
-                                                        <Space
-                                                            direction="vertical"
-                                                            size={8}
-                                                            style={{ width: "100%" }}
-                                                        >
-                                                            {threadOptions.map((opt) => (
-                                                                <div
-                                                                    key={`${key}-opt-${opt.id}`}
-                                                                    style={{
-                                                                        padding: "10px 12px",
-                                                                        borderRadius: 8,
-                                                                        background: opt.isCorrect
-                                                                            ? "rgba(82, 196, 26, 0.14)"
-                                                                            : "rgba(0, 21, 41, 0.55)",
-                                                                        border: opt.isCorrect
-                                                                            ? "1px solid rgba(82, 196, 26, 0.55)"
-                                                                            : "1px solid rgba(255, 255, 255, 0.1)"
-                                                                    }}
-                                                                >
-                                                                    <div
-                                                                        style={{
-                                                                            display: "flex",
-                                                                            alignItems: "center",
-                                                                            justifyContent: "space-between",
-                                                                            gap: 10
-                                                                        }}
-                                                                    >
-                                                                        <Text style={{ color: "#ffffff", fontSize: 13 }}>
-                                                                            <Text
-                                                                                strong
-                                                                                style={{
-                                                                                    color: "#91caff",
-                                                                                    marginRight: 8
-                                                                                }}
-                                                                            >
-                                                                                {opt.label}.
-                                                                            </Text>
-                                                                            {opt.text}
-                                                                        </Text>
-                                                                        {opt.isCorrect && (
-                                                                            <Tag
-                                                                                color="success"
-                                                                                icon={<CheckCircleFilled />}
-                                                                                style={{ margin: 0 }}
-                                                                            >
-                                                                                {isBg ? "Верен" : "Correct"}
-                                                                            </Tag>
-                                                                        )}
-                                                                    </div>
-
-                                                                    {opt.explanation && (
-                                                                        <Text
-                                                                            style={{
-                                                                                display: "block",
-                                                                                marginTop: 6,
-                                                                                color: "rgba(255, 255, 255, 0.85)",
-                                                                                fontSize: 12.5,
-                                                                                whiteSpace: "pre-wrap"
-                                                                            }}
-                                                                        >
-                                                                            <Text
-                                                                                strong
-                                                                                style={{ color: "#91caff" }}
-                                                                            >
-                                                                                {isBg
-                                                                                    ? "Обяснение: "
-                                                                                    : "Explanation: "}
-                                                                            </Text>
-                                                                            {opt.explanation}
-                                                                        </Text>
-                                                                    )}
-                                                                </div>
-                                                            ))}
-                                                        </Space>
-                                                    </div>
-                                                )}
-
-                                                <QuestionDiscussion
-                                                    courseId={thread.courseId}
-                                                    questionId={thread.questionId}
-                                                />
-                                            </>
-                                        )}
-                                    </Card>
-                                </List.Item>
-                            );
-                        }}
-                    />
+                            {courseDiscussions.length === 0 ? (
+                                <Card className="collab-navy-card">
+                                    <Empty
+                                        className="collab-navy-empty"
+                                        description={
+                                            isBg
+                                                ? "Няма други дискусии с коментари във вашите курсове."
+                                                : "No other commented discussions in your courses."
+                                        }
+                                    />
+                                </Card>
+                            ) : (
+                                <List
+                                    dataSource={courseDiscussions}
+                                    renderItem={(thread) =>
+                                        renderThreadCard(thread, { isParticipating: false })
+                                    }
+                                />
+                            )}
+                        </section>
+                    </>
                 )}
             </div>
         </div>

@@ -18,7 +18,8 @@ import {
 import {
     clearCourseComments,
     clearQuestionComments,
-    clearTopicComments
+    clearTopicComments,
+    recordParticipationAndSeen
 } from "../services/discussions.js";
 import { createProposalRouter } from "./proposalRoutes.js";
 
@@ -135,6 +136,32 @@ function populateCourseDiscipline(target) {
         return target.populate("disciplineId", "name");
     }
     return target.populate([{ path: "disciplineId", select: "name" }]);
+}
+
+/**
+ * Seeds `DiscussionReadState` participation for the creator of newly created questions.
+ *
+ * @param {string | mongoose.Types.ObjectId} courseId - Course `_id`.
+ * @param {string} userId - Question creator's user `_id`.
+ * @param {Array<object>} questions - Newly created question subdocuments.
+ * @param {Date} [seenAt=new Date()] - Initial `lastSeenAt` timestamp.
+ */
+async function seedQuestionCreatorParticipation(courseId, userId, questions, seenAt = new Date()) {
+    const list = Array.isArray(questions) ? questions : [];
+    if (!list.length || !userId) return;
+
+    await Promise.all(
+        list
+            .filter((q) => q?._id)
+            .map((q) =>
+                recordParticipationAndSeen({
+                    userId,
+                    courseId,
+                    questionId: q._id,
+                    seenAt
+                })
+            )
+    );
 }
 
 /**
@@ -480,7 +507,6 @@ export function createCourseRouter({
      * @body {string} title - Course title.
      * @body {string|null} [disciplineId] - Optional existing Discipline `_id`.
      * @body {string} [disciplineName] - Optional Discipline name (creates one if not found).
-     * @body {Array<{title: string, questions?: Array}>} [topics=[]] - Initial topics.
      */
     router.post("/api/courses", async (req, res) => {
         try {
@@ -505,27 +531,6 @@ export function createCourseRouter({
                 return res.status(400).json({ error: resolvedDisc.error });
             }
 
-            const rawTopics = Array.isArray(req.body?.topics) ? req.body.topics : [];
-            const topics = [];
-
-            for (const rawTopic of rawTopics) {
-                const topicTitle = typeof rawTopic?.title === "string" ? rawTopic.title.trim() : "";
-                if (!topicTitle) {
-                    return res.status(400).json({ error: "Each topic requires a title" });
-                }
-
-                const qResult = normalizeQuestionsList(rawTopic.questions);
-                if (qResult.error) {
-                    return res.status(400).json({ error: qResult.error });
-                }
-
-                topics.push({
-                    title: topicTitle,
-                    createdBy: userId,
-                    questions: qResult.value.map((q) => ({ ...q, createdBy: userId }))
-                });
-            }
-
             const created = await Course.create({
                 title,
                 disciplineId: resolvedDisc.disciplineId,
@@ -533,7 +538,7 @@ export function createCourseRouter({
                 inviteCode: generateInviteCode(),
                 members: [{ userId, joinedAt: new Date() }],
                 proposals: [],
-                topics
+                topics: []
             });
 
             await populateCourseDiscipline(created);
@@ -736,7 +741,6 @@ export function createCourseRouter({
      * @param {string} id - Course `_id`.
      * @body {string} userId - Member user `_id` adding the topic.
      * @body {string} title - Topic title.
-     * @body {Array} [questions=[]] - Optional initial questions for the topic.
      */
     router.post("/api/courses/:id/topics", async (req, res) => {
         try {
@@ -765,15 +769,10 @@ export function createCourseRouter({
                 return res.status(403).json({ error: "Only course members can add topics" });
             }
 
-            const qResult = normalizeQuestionsList(req.body?.questions);
-            if (qResult.error) {
-                return res.status(400).json({ error: qResult.error });
-            }
-
             course.topics.push({
                 title,
                 createdBy: userId,
-                questions: qResult.value.map((q) => ({ ...q, createdBy: userId }))
+                questions: []
             });
 
             await course.save();
@@ -781,6 +780,7 @@ export function createCourseRouter({
             broadcastCourseUpdate(course, userId, "topic_created");
 
             const createdTopic = course.topics[course.topics.length - 1];
+
             return res.status(201).json({
                 topic: createdTopic,
                 course: serializeCourse(course)
@@ -854,8 +854,11 @@ export function createCourseRouter({
             await populateCourseDiscipline(course);
             broadcastCourseUpdate(course, userId, "questions_added");
 
+            const addedQuestions = topic.questions.slice(-stampedQuestions.length);
+            await seedQuestionCreatorParticipation(course._id, userId, addedQuestions);
+
             return res.status(201).json({
-                addedQuestions: topic.questions.slice(-stampedQuestions.length),
+                addedQuestions,
                 topic,
                 course: serializeCourse(course)
             });
@@ -934,9 +937,9 @@ export function createCourseRouter({
     });
 
     /**
-      * PATCH /api/courses/:id/topics/:topicId/questions/:questionId
-      * Updates a single question owned by `userId` and clears its existing comments.
-      */
+     * PATCH /api/courses/:id/topics/:topicId/questions/:questionId
+     * Updates a single question owned by `userId`.
+     */
     router.patch("/api/courses/:id/topics/:topicId/questions/:questionId", async (req, res) => {
         try {
             const id = normalizeId(req.params?.id);
@@ -987,13 +990,10 @@ export function createCourseRouter({
             question.question = normalized.question;
             question.options = normalized.options;
             question.updatedBy = userId;
+            question.editedAt = new Date();
 
             await course.save();
-            await clearQuestionComments({
-                courseId: id,
-                questionId,
-                io
-            });
+
             await populateCourseDiscipline(course);
             broadcastCourseUpdate(course, userId, "question_updated");
 
