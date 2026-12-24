@@ -212,7 +212,7 @@ export async function recordParticipationAndSeen({ userId, courseId, questionId,
                 lastSeenAt: seenAt
             }
         },
-        { upsert: true, new: true }
+        { upsert: true, returnDocument: "after" }
     );
 }
 
@@ -233,7 +233,7 @@ export async function markDiscussionSeen({ userId, courseId, questionId, seenAt 
                 isParticipating: false
             }
         },
-        { upsert: true, new: true }
+        { upsert: true, returnDocument: "after" }
     );
 }
 
