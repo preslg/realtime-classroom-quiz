@@ -43,6 +43,14 @@ function getThreadOptions(thread) {
         .filter((opt) => opt.text.length > 0);
 }
 
+function formatCommentCount(count, isBg) {
+    const n = Number(count) || 0;
+    if (isBg) {
+        return `${n} ${n === 1 ? "коментар" : "коментара"}`;
+    }
+    return `${n} ${n === 1 ? "comment" : "comments"}`;
+}
+
 export default function MyDiscussionsPage() {
     const { lang } = useLanguage();
     const { userId, loading: profileLoading } = useUserProfile();
@@ -299,9 +307,7 @@ export default function MyDiscussionsPage() {
                                             }}
                                         >
                                             <span style={{ fontSize: 12.5, fontWeight: 500 }}>
-                                                {isBg
-                                                    ? `${thread.totalComments} коментара`
-                                                    : `${thread.totalComments} comments`}
+                                                {formatCommentCount(thread.totalComments, isBg)}
                                             </span>
                                             {isExpanded ? (
                                                 <UpOutlined
@@ -485,7 +491,8 @@ export default function MyDiscussionsPage() {
                     maxWidth: 920,
                     width: "100%",
                     margin: "0 auto",
-                    paddingBottom: 48
+                    paddingBottom: 48,
+                    paddingTop: 12
                 }}
             >
                 {error && (
@@ -510,17 +517,15 @@ export default function MyDiscussionsPage() {
                                 : "(from all courses)"
                         )}
                         {renderSection(
-                            isBg
-                                ? "Дискусии във вашите съвместни курсове"
-                                : "Collaborative Course Discussions",
+                            isBg ? "Други дискусии" : "Other Discussions",
                             courseDiscussions,
                             false,
                             isBg
                                 ? "Няма други дискусии във вашите курсове."
                                 : "No other commented discussions in your courses.",
                             isBg
-                                ? "(тези в които вече участвате, са показани по-горе)"
-                                : "(threads you're already participating in appear above.)"
+                                ? "(от моите съвместни курсове)"
+                                : "(from my collaborative courses)"
                         )}
                     </>
                 )}

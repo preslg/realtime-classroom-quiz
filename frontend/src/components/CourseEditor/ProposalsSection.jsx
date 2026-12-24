@@ -146,11 +146,11 @@ export default function ProposalsSection({
                 const hasDiscipline = Object.prototype.hasOwnProperty.call(meta, "disciplineId");
                 const departmentLabel = hasDepartment
                     ? resolveTaxonomyLabel(meta.departmentId, departmentById) ||
-                      (isBg ? "(без департамент)" : "(none)")
+                    (isBg ? "(без департамент)" : "(none)")
                     : "";
                 const disciplineLabel = hasDiscipline
                     ? resolveTaxonomyLabel(meta.disciplineId, disciplineById) ||
-                      (isBg ? "(без дисциплина)" : "(none)")
+                    (isBg ? "(без дисциплина)" : "(none)")
                     : "";
 
                 return (
@@ -201,23 +201,55 @@ export default function ProposalsSection({
 
     return (
         <Card
-            className="collab-navy-card"
-            style={{ marginBottom: 24 }}
-            styles={{ body: { padding: "12px 12px" } }}
+            className="collab-navy-card proposals-card-unclipped"
+            style={{ marginBottom: 24, overflow: "visible" }}
+            styles={{
+                header: { overflow: "visible", paddingInline: 16, minHeight: 52 },
+                body: { padding: "12px 12px" }
+            }}
             title={
-                <Space size={8} wrap style={{ color: "#ffffff" }}>
-                    <AuditOutlined style={{ color: "var(--collab-navy-text-light)" }} />
+                <div
+                    style={{
+                        display: "flex",
+                        alignItems: "center",
+                        flexWrap: "wrap",
+                        gap: 14,
+                        paddingBlock: 6,
+                        paddingRight: 8,
+                        color: "#ffffff",
+                        overflow: "visible"
+                    }}
+                >
+                    <Badge
+                        className="collab-navy-badge"
+                        count={totalOpenCount}
+                        size="small"
+                        overflowCount={99}
+                        offset={[1, 2]}
+                        styles={{
+                            root: {
+                                display: "inline-flex",
+                                alignItems: "center",
+                                overflow: "visible"
+                            },
+                            indicator: {
+                                boxShadow: "0 0 0 2px var(--collab-navy-surface, #092b4d)"
+                            }
+                        }}
+                    >
+                        <AuditOutlined
+                            style={{
+                                fontSize: 18,
+                                color: "var(--collab-navy-text-light)"
+                            }}
+                        />
+                    </Badge>
                     <span>
                         {isBg
                             ? "Отворени предложения за гласуване"
                             : "Open Proposals (Majority Vote)"}
                     </span>
-                    <Badge
-                        className="collab-navy-badge"
-                        count={totalOpenCount}
-                        size="small"
-                    />
-                </Space>
+                </div>
             }
         >
             {totalOpenCount === 0 ? (
