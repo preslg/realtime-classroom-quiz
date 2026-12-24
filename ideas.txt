@@ -84,3 +84,6 @@ Enterprise Integrations: Native SSO (Google, Microsoft, Clever, ClassLink) and L
 Summary: Wayground is stronger if you want an out-of-the-box, gamified K–12 suite with AI authoring and LMS sync. Your app is a better fit for university departments or teaching teams who care about owning, peer-reviewing, and discussing a shared question bank without running into paywalls or 14-day expirations.   
 Wayground
 + 1
+
+
+Дискусиите позволяват на колеги да обсъждат неясноти по създадените въпроси, и съвместно да открият пропуски в знанията си. 

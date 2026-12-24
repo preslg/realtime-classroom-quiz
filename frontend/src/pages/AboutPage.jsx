@@ -30,12 +30,21 @@ const OVERVIEW_ITEMS = [
     },
     {
         icon: CheckCircleOutlined,
-        titleEn: "Practice & Discussions",
-        titleBg: "Упражнения и дискусии",
+        titleEn: "Practice",
+        titleBg: "Упражнения",
         bodyEn:
             "Solve tests solo or together, including from courses you are not a participant in. Solo practice lets you join the course discussions.",
         bodyBg:
             "Решавайте тестове самостоятелно или заедно, включително от курсове, в които не сте участник. При самостоятелно упражнение можете да се включите в дискусиите на курса."
+    },
+    {
+        icon: CommentOutlined,
+        titleEn: "Discussions",
+        titleBg: "Дискусии",
+        bodyEn:
+            "Discussions allow colleagues to clarify ambiguities in the created questions and work together to discover gaps in their knowledge.",
+        bodyBg:
+            "Дискусиите позволяват на колеги да обсъждат неясноти по създадените въпроси и съвместно да откриват пропуски в знанията си."
     }
 ];
 
@@ -159,7 +168,7 @@ export default function AboutPage() {
                     {OVERVIEW_ITEMS.map((item) => {
                         const IconComponent = item.icon;
                         return (
-                            <Col xs={24} md={12} key={item.titleEn}>
+                            <Col xs={24} md={8} key={item.titleEn}>
                                 <div
                                     style={{
                                         height: "100%",
