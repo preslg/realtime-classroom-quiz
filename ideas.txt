@@ -59,3 +59,28 @@ Based on the architecture and components you’ve built so far, your app and Soc
 Socrative is designed around a single-teacher, single-room model: launch a quick quiz or exit ticket, collect answers, view aggregate results, and move on. Your app takes that live-quiz foundation and adds collaborative authoring, majority-vote governance, and persistent question-level discussions.
 
 Where Your App Clearly WinsTrue Collaboration & Quality Control: In Socrative, if a department shares a question bank, one person usually owns it or people duplicate quizzes and drift out of sync. Your Proposals + Diff View + Majority Vote workflow solves a real institutional problem that Socrative simply doesn't address.Discussions Attached to the Question: Socrative stops at "here's the percentage who got B right." Your app lets students and instructors actually debate why an answer is right or wrong right on the question, with real-time unread notifications (discussions:unreadUpdated) and clean drill-down threads.No Paywall Bottlenecks: Socrative’s free tier gets cramped quickly (5 quizzes, 50 students, 30-day report retention), and Essentials runs $10/seat/month billed yearly.   Where Socrative Is Still Ahead (Good Next Targets)Reporting & Exports: Socrative makes it dead simple to see a class-by-question grid and export Excel/participant accuracy reports.Zero-Friction Live Delivery: Features like Exit Tickets, shuffled questions/answers, and Space Race require almost zero setup for a lecturer walking into a 50-minute class.   Ecosystem & Trust: Years of polish, LMS integrations, and mobile-first familiarity for students who just want to type a room code and answer.Bottom line: If someone just wants a zero-setup exit ticket for 30 students once a week, Socrative is still hard to beat for simplicity. If a department or team of lecturers wants a shared, living question bank with peer review and real student discussion around each question, your app fills a gap Socrative leaves wide open.
+
+
+
+Where Your App Clearly Wins
+Democratic, Version-Controlled Collaboration: Even on Wayground's paid Individual plan ($144/year), it's still a single-teacher account—shared libraries and co-teaching require a custom-quoted School & District contract. Your app gives any team of lecturers majority-vote governance with side-by-side diffs right out of the box.   
+Ai Teacher Hacks
+
+Real Human Discussions on Questions: Wayground offers automated feedback and AI explanations, which are great for self-paced practice. Your nested comment threads let colleagues and students actually debate edge cases, clarify wording, and refine a question together over time.   
+Wayground
+
+Permanent Content Without Paywalls: Wayground's free Basic tier puts a 14-day expiry on assessments/lessons and limits you to 20 stored activities. Your app lets you keep and evolve a course question bank indefinitely.   
+Ai Teacher Hacks
+
+Where Wayground Is Ahead
+All-in-One Classroom Polish: Wayground covers flashcards, interactive presentations, videos, reading passages, leaderboards, and power-ups.   
+Wayground
+
+AI & Accessibility: AI quiz importing/generation, rubric grading, and 20+ built-in accommodations (like Read Aloud) take years to build.   
+Wayground
+
+Enterprise Integrations: Native SSO (Google, Microsoft, Clever, ClassLink) and LMS grade passback (Canvas, Schoology, Google Classroom).
+
+Summary: Wayground is stronger if you want an out-of-the-box, gamified K–12 suite with AI authoring and LMS sync. Your app is a better fit for university departments or teaching teams who care about owning, peer-reviewing, and discussing a shared question bank without running into paywalls or 14-day expirations.   
+Wayground
++ 1
