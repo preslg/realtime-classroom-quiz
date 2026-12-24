@@ -26,7 +26,7 @@ import {
 import { socket } from "../socket";
 import QuestionDiscussion from "../components/QuestionDiscussion";
 
-const { Title, Text, Paragraph } = Typography;
+const { Title, Text } = Typography;
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:4000";
 
@@ -54,6 +54,7 @@ export default function MyDiscussionsPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [expandedKey, setExpandedKey] = useState(null);
+    const [showAnswersFor, setShowAnswersFor] = useState(null);
 
     const fetchDiscussions = useCallback(
         async ({ silent = false } = {}) => {
@@ -138,6 +139,7 @@ export default function MyDiscussionsPage() {
         const key = getDiscussionThreadKey(thread.courseId, thread.questionId);
         const willOpen = expandedKey !== key;
         setExpandedKey(willOpen ? key : null);
+        if (!willOpen) setShowAnswersFor(null);
 
         if (!willOpen || !isParticipating || !userId) return;
 
@@ -177,6 +179,7 @@ export default function MyDiscussionsPage() {
                     renderItem={(thread) => {
                         const key = getDiscussionThreadKey(thread.courseId, thread.questionId);
                         const isExpanded = expandedKey === key;
+                        const answersVisible = showAnswersFor === key;
                         const hasUnread = isParticipating && (thread.unreadCount || 0) > 0;
                         const options = getThreadOptions(thread);
 
@@ -269,132 +272,186 @@ export default function MyDiscussionsPage() {
                                             </div>
                                         </div>
 
-                                        <div
+                                        <Button
+                                            type="default"
+                                            size="small"
+                                            className="collab-navy-ghost-btn"
+                                            aria-expanded={isExpanded}
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                handleToggleThread(thread, isParticipating);
+                                            }}
                                             style={{
-                                                display: "flex",
+                                                display: "inline-flex",
                                                 alignItems: "center",
-                                                gap: 10,
+                                                gap: 6,
+                                                padding: "4px 10px",
+                                                height: "auto",
+                                                borderRadius: 8,
+                                                background: isExpanded
+                                                    ? "rgba(105, 177, 255, 0.16)"
+                                                    : "rgba(255, 255, 255, 0.06)",
+                                                borderColor: isExpanded
+                                                    ? "rgba(105, 177, 255, 0.45)"
+                                                    : "rgba(255, 255, 255, 0.16)",
+                                                color: "#ffffff",
                                                 flexShrink: 0
                                             }}
                                         >
-                                            <Tag
-                                                style={{
-                                                    margin: 0,
-                                                    background: "rgba(255,255,255,0.05)",
-                                                    borderColor: "rgba(255,255,255,0.12)",
-                                                    color: "rgba(255,255,255,0.72)"
-                                                }}
-                                            >
+                                            <span style={{ fontSize: 12.5, fontWeight: 500 }}>
                                                 {isBg
                                                     ? `${thread.totalComments} коментара`
                                                     : `${thread.totalComments} comments`}
-                                            </Tag>
-
-                                            <Button
-                                                type="text"
-                                                size="small"
-                                                className="collab-navy-ghost-btn"
-                                                icon={isExpanded ? <UpOutlined /> : <DownOutlined />}
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    handleToggleThread(thread, isParticipating);
-                                                }}
-                                            />
-                                        </div>
+                                            </span>
+                                            {isExpanded ? (
+                                                <UpOutlined
+                                                    style={{
+                                                        fontSize: 11,
+                                                        color: "rgba(255,255,255,0.8)"
+                                                    }}
+                                                />
+                                            ) : (
+                                                <DownOutlined
+                                                    style={{
+                                                        fontSize: 11,
+                                                        color: "rgba(255,255,255,0.8)"
+                                                    }}
+                                                />
+                                            )}
+                                        </Button>
                                     </div>
 
                                     {isExpanded && (
-                                        <>
+                                        <div style={{ marginTop: 12 }}>
                                             {options.length > 0 && (
-                                                <div
-                                                    style={{
-                                                        marginTop: 12,
-                                                        padding: 14,
-                                                        borderRadius: 10,
-                                                        background:
-                                                            "var(--collab-navy-surface, #092b4d)",
-                                                        border:
-                                                            "1px solid var(--collab-navy-border, rgba(255, 255, 255, 0.16))"
-                                                    }}
-                                                >
-                                                    <Space
-                                                        direction="vertical"
-                                                        size={8}
-                                                        style={{ width: "100%" }}
+                                                <div style={{ marginBottom: 12 }}>
+                                                    <Button
+                                                        type="link"
+                                                        size="small"
+                                                        aria-expanded={answersVisible}
+                                                        onClick={() =>
+                                                            setShowAnswersFor((prev) =>
+                                                                prev === key ? null : key
+                                                            )
+                                                        }
+                                                        style={{
+                                                            padding: 0,
+                                                            height: "auto",
+                                                            color: "#91caff",
+                                                            display: "inline-flex",
+                                                            alignItems: "center",
+                                                            gap: 6,
+                                                            fontSize: 13
+                                                        }}
                                                     >
-                                                        {options.map((opt) => (
-                                                            <div
-                                                                key={`${key}-opt-${opt.id}`}
-                                                                style={{
-                                                                    padding: "10px 12px",
-                                                                    borderRadius: 8,
-                                                                    background: opt.isCorrect
-                                                                        ? "rgba(82, 196, 26, 0.14)"
-                                                                        : "rgba(0, 21, 41, 0.55)",
-                                                                    border: opt.isCorrect
-                                                                        ? "1px solid rgba(82, 196, 26, 0.55)"
-                                                                        : "1px solid rgba(255, 255, 255, 0.1)"
-                                                                }}
+                                                        <span>
+                                                            {answersVisible
+                                                                ? isBg
+                                                                    ? "Скрий отговорите и обясненията"
+                                                                    : "Hide answers & explanations"
+                                                                : isBg
+                                                                    ? "Покажи отговорите и обясненията"
+                                                                    : "Show answers & explanations"}
+                                                        </span>
+                                                        {answersVisible ? (
+                                                            <UpOutlined style={{ fontSize: 10 }} />
+                                                        ) : (
+                                                            <DownOutlined style={{ fontSize: 10 }} />
+                                                        )}
+                                                    </Button>
+
+                                                    {answersVisible && (
+                                                        <div
+                                                            style={{
+                                                                marginTop: 8,
+                                                                padding: 14,
+                                                                borderRadius: 10,
+                                                                background:
+                                                                    "var(--collab-navy-surface, #092b4d)",
+                                                                border:
+                                                                    "1px solid var(--collab-navy-border, rgba(255, 255, 255, 0.16))"
+                                                            }}
+                                                        >
+                                                            <Space
+                                                                direction="vertical"
+                                                                size={8}
+                                                                style={{ width: "100%" }}
                                                             >
-                                                                <Space
-                                                                    style={{
-                                                                        width: "100%",
-                                                                        justifyContent:
-                                                                            "space-between"
-                                                                    }}
-                                                                >
-                                                                    <Text
+                                                                {options.map((opt) => (
+                                                                    <div
+                                                                        key={`${key}-opt-${opt.id}`}
                                                                         style={{
-                                                                            color: "#ffffff",
-                                                                            fontSize: 13
+                                                                            padding: "10px 12px",
+                                                                            borderRadius: 8,
+                                                                            background: opt.isCorrect
+                                                                                ? "rgba(82, 196, 26, 0.14)"
+                                                                                : "rgba(0, 21, 41, 0.55)",
+                                                                            border: opt.isCorrect
+                                                                                ? "1px solid rgba(82, 196, 26, 0.55)"
+                                                                                : "1px solid rgba(255, 255, 255, 0.1)"
                                                                         }}
                                                                     >
-                                                                        <strong
+                                                                        <Space
                                                                             style={{
-                                                                                color: "#91caff",
-                                                                                marginRight: 8
+                                                                                width: "100%",
+                                                                                justifyContent:
+                                                                                    "space-between"
                                                                             }}
                                                                         >
-                                                                            {opt.label}.
-                                                                        </strong>
-                                                                        {opt.text}
-                                                                    </Text>
-                                                                    {opt.isCorrect && (
-                                                                        <Tag
-                                                                            color="success"
-                                                                            icon={<CheckCircleFilled />}
-                                                                            style={{ margin: 0 }}
-                                                                        >
-                                                                            {isBg
-                                                                                ? "Верен"
-                                                                                : "Correct"}
-                                                                        </Tag>
-                                                                    )}
-                                                                </Space>
+                                                                            <Text
+                                                                                style={{
+                                                                                    color: "#ffffff",
+                                                                                    fontSize: 13
+                                                                                }}
+                                                                            >
+                                                                                <strong
+                                                                                    style={{
+                                                                                        color: "#91caff",
+                                                                                        marginRight: 8
+                                                                                    }}
+                                                                                >
+                                                                                    {opt.label}.
+                                                                                </strong>
+                                                                                {opt.text}
+                                                                            </Text>
+                                                                            {opt.isCorrect && (
+                                                                                <Tag
+                                                                                    color="success"
+                                                                                    icon={<CheckCircleFilled />}
+                                                                                    style={{ margin: 0 }}
+                                                                                >
+                                                                                    {isBg
+                                                                                        ? "Верен"
+                                                                                        : "Correct"}
+                                                                                </Tag>
+                                                                            )}
+                                                                        </Space>
 
-                                                                {opt.explanation && (
-                                                                    <Text
-                                                                        style={{
-                                                                            display: "block",
-                                                                            marginTop: 6,
-                                                                            color: "rgba(255,255,255,0.85)",
-                                                                            fontSize: 12.5,
-                                                                            whiteSpace: "pre-wrap"
-                                                                        }}
-                                                                    >
-                                                                        <strong
-                                                                            style={{ color: "#91caff" }}
-                                                                        >
-                                                                            {isBg
-                                                                                ? "Обяснение: "
-                                                                                : "Explanation: "}
-                                                                        </strong>
-                                                                        {opt.explanation}
-                                                                    </Text>
-                                                                )}
-                                                            </div>
-                                                        ))}
-                                                    </Space>
+                                                                        {opt.explanation && (
+                                                                            <Text
+                                                                                style={{
+                                                                                    display: "block",
+                                                                                    marginTop: 6,
+                                                                                    color: "rgba(255,255,255,0.85)",
+                                                                                    fontSize: 12.5,
+                                                                                    whiteSpace: "pre-wrap"
+                                                                                }}
+                                                                            >
+                                                                                <strong
+                                                                                    style={{ color: "#91caff" }}
+                                                                                >
+                                                                                    {isBg
+                                                                                        ? "Обяснение: "
+                                                                                        : "Explanation: "}
+                                                                                </strong>
+                                                                                {opt.explanation}
+                                                                            </Text>
+                                                                        )}
+                                                                    </div>
+                                                                ))}
+                                                            </Space>
+                                                        </div>
+                                                    )}
                                                 </div>
                                             )}
 
@@ -402,7 +459,7 @@ export default function MyDiscussionsPage() {
                                                 courseId={thread.courseId}
                                                 questionId={thread.questionId}
                                             />
-                                        </>
+                                        </div>
                                     )}
                                 </Card>
                             </List.Item>
@@ -423,21 +480,14 @@ export default function MyDiscussionsPage() {
 
     return (
         <div className="collab-page-shell">
-            <div style={{ maxWidth: 920, width: "100%", margin: "0 auto", paddingBottom: 48 }}>
-                {/* <div style={{ marginBottom: 20 }}>
-                    <Space align="center" size={10} style={{ marginBottom: 6 }}>
-                        <CommentOutlined style={{ fontSize: 22, color: "#69b1ff" }} />
-                        <Title level={3} style={{ margin: 0, color: "#ffffff" }}>
-                            {isBg ? "Дискусии" : "Discussions"}
-                        </Title>
-                    </Space>
-                    <Paragraph className="collab-navy-muted" style={{ margin: 0 }}>
-                        {isBg
-                            ? "Тук ще намерите дискусиите по въпроси, в които сте участвали, както и други дискусии от вашите курсове. Известия и непрочетени значки получавате само за дискусиите, в които участвате."
-                            : "Browse discussions on questions you've participated in as well as other discussions across your courses. You only receive notifications and unread badges for discussions you're part of."}
-                    </Paragraph>
-                </div> */}
-
+            <div
+                style={{
+                    maxWidth: 920,
+                    width: "100%",
+                    margin: "0 auto",
+                    paddingBottom: 48
+                }}
+            >
                 {error && (
                     <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />
                 )}
@@ -457,8 +507,7 @@ export default function MyDiscussionsPage() {
                                 : "You haven't participated in any discussions yet.",
                             isBg
                                 ? "(от всички курсове)"
-                                : "(from all courses)",
-
+                                : "(from all courses)"
                         )}
                         {renderSection(
                             isBg

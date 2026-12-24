@@ -447,7 +447,19 @@ export default function MyCoursesPage() {
                         }}
                     >
                         <Space size={8} wrap>
-                            <TeamOutlined style={{ fontSize: 20, color: "var(--collab-navy-text-light)" }} />
+                            <Badge
+                                className="collab-navy-badge"
+                                count={openVotesTotal}
+                                size="small"
+                                overflowCount={99}
+                            >
+                                <TeamOutlined
+                                    style={{
+                                        fontSize: 20,
+                                        color: "var(--collab-navy-text-light)"
+                                    }}
+                                />
+                            </Badge>
                             <Title level={3} style={{ margin: 0, color: "#ffffff" }}>
                                 {isBg
                                     ? "Моите съвместни курсове"
@@ -456,13 +468,6 @@ export default function MyCoursesPage() {
                             <Tag className="collab-navy-tag" style={{ margin: 0 }}>
                                 {courses.length}
                             </Tag>
-                            {openVotesTotal > 0 && (
-                                <Badge
-                                    className="collab-navy-badge"
-                                    count={openVotesTotal}
-                                    size="small"
-                                />
-                            )}
                         </Space>
 
                         <Space
