@@ -16,6 +16,7 @@ import {
     CloseOutlined,
     DeleteOutlined,
     EditOutlined,
+    LockOutlined,
     MessageOutlined,
     PlusOutlined,
     UserAddOutlined
@@ -67,20 +68,23 @@ function getTopicParticipantIds(topic) {
     return Array.from(ids);
 }
 
-/**
- * Renders course topics and questions using MongoDB `_id` identifiers, showing
- * topic participants, enforcing owner-only direct edits/deletes, and providing
- * an on-demand discussion toggle per question.
- *
- * @param {object} props
- * @returns {JSX.Element}
- */
+function hasId(collection, id) {
+    const normalized = normalizeId(id);
+    if (!normalized || !collection) return false;
+    if (collection instanceof Set) return collection.has(normalized);
+    if (Array.isArray(collection)) return collection.map(normalizeId).includes(normalized);
+    return false;
+}
+
 export default function TopicsSection({
     courseId = "",
     topics = [],
     userId = "",
     isMember = false,
     isBg = false,
+    lockedTopicIds,
+    lockedQuestionIds,
+    onLockedClick,
     getUserLabel,
     onOpenCreateTopic,
     onOpenRenameTopic,
@@ -94,7 +98,6 @@ export default function TopicsSection({
     const isMobile = useIsMobile(576);
     const currentUserId = normalizeId(userId);
 
-    // Maps questionId -> boolean (false/undefined = closed / not fetched yet)
     const [openDiscussionByQuestion, setOpenDiscussionByQuestion] = useState({});
 
     const firstTopicId = useMemo(
@@ -132,7 +135,6 @@ export default function TopicsSection({
     const handleCollapseChange = (nextKeys) => {
         const arr = Array.isArray(nextKeys) ? nextKeys : nextKeys ? [nextKeys] : [];
         const currentKey = activeTopicKey[0];
-        // When accordion is used, AntD passes the newly toggled key(s); keep the newly opened one
         const newlyOpened = arr.find((k) => k !== currentKey);
         if (newlyOpened !== undefined) {
             setActiveTopicKey([newlyOpened]);
@@ -141,8 +143,15 @@ export default function TopicsSection({
         }
     };
 
-    const renderTopicActions = (topic, topicId, isOwnTopic, canDirectlyDeleteTopic) => {
+    const renderTopicActions = (topic, topicId, isOwnTopic, canDirectlyDeleteTopic, isTopicLocked) => {
         if (!isMember) return null;
+
+        const handleLocked = (e) => {
+            e?.stopPropagation?.();
+            onLockedClick?.("topic");
+        };
+
+        const lockBtnClass = isTopicLocked ? "collab-locked-btn" : "";
 
         return (
             <div
@@ -168,9 +177,10 @@ export default function TopicsSection({
                 {isOwnTopic && (
                     <Button
                         size="small"
-                        className="collab-navy-action-btn"
+                        className={`collab-navy-action-btn ${lockBtnClass}`}
                         icon={<EditOutlined />}
-                        onClick={() => onOpenRenameTopic(topic)}
+                        aria-disabled={isTopicLocked}
+                        onClick={isTopicLocked ? handleLocked : () => onOpenRenameTopic(topic)}
                     >
                         {isBg ? "Преименувай" : "Rename"}
                     </Button>
@@ -179,11 +189,7 @@ export default function TopicsSection({
                 {canDirectlyDeleteTopic ? (
                     <Popconfirm
                         overlayClassName="collab-navy-popconfirm"
-                        title={
-                            isBg
-                                ? "Изтриване на темата?"
-                                : "Delete this topic?"
-                        }
+                        title={isBg ? "Изтриване на темата?" : "Delete this topic?"}
                         description={
                             isBg
                                 ? "Всички въпроси в темата ще бъдат премахнати."
@@ -193,12 +199,15 @@ export default function TopicsSection({
                         cancelText={isBg ? "Отказ" : "Cancel"}
                         okButtonProps={{ danger: true }}
                         cancelButtonProps={{ className: "collab-navy-cancel-btn" }}
+                        disabled={isTopicLocked}
                         onConfirm={() => onDeleteOwnTopic(topic)}
                     >
                         <Button
                             size="small"
-                            className="collab-navy-danger-btn"
+                            className={`collab-navy-danger-btn ${lockBtnClass}`}
                             icon={<DeleteOutlined />}
+                            aria-disabled={isTopicLocked}
+                            onClick={isTopicLocked ? handleLocked : undefined}
                         >
                             {isBg ? "Изтрий" : "Delete"}
                         </Button>
@@ -206,9 +215,10 @@ export default function TopicsSection({
                 ) : (
                     <Button
                         size="small"
-                        className="collab-navy-danger-btn"
+                        className={`collab-navy-danger-btn ${lockBtnClass}`}
                         icon={<AuditOutlined />}
-                        onClick={() => onOpenDeleteTopicProposal(topic)}
+                        aria-disabled={isTopicLocked}
+                        onClick={isTopicLocked ? handleLocked : () => onOpenDeleteTopicProposal(topic)}
                     >
                         {isBg ? "Предложи изтриване" : "Propose Delete"}
                     </Button>
@@ -217,8 +227,15 @@ export default function TopicsSection({
         );
     };
 
-    const renderQuestionActions = (topicId, q, qId, isOwnQuestion) => {
+    const renderQuestionActions = (topicId, q, qId, isOwnQuestion, isQuestionLocked) => {
         if (!isMember) return null;
+
+        const handleLocked = (e) => {
+            e?.stopPropagation?.();
+            onLockedClick?.("question");
+        };
+
+        const lockBtnClass = isQuestionLocked ? "collab-locked-btn" : "";
 
         return (
             <div
@@ -234,58 +251,51 @@ export default function TopicsSection({
             >
                 <Button
                     size="small"
-                    className="collab-navy-action-btn"
-                    icon={
-                        isOwnQuestion ? (
-                            <EditOutlined />
-                        ) : (
-                            <AuditOutlined />
-                        )
-                    }
-                    onClick={() =>
-                        onOpenEditOrProposeQuestion(topicId, q)
+                    className={`collab-navy-action-btn ${lockBtnClass}`}
+                    aria-disabled={isQuestionLocked}
+                    icon={isOwnQuestion ? <EditOutlined /> : <AuditOutlined />}
+                    onClick={
+                        isQuestionLocked
+                            ? handleLocked
+                            : () => onOpenEditOrProposeQuestion(topicId, q)
                     }
                 >
                     {isOwnQuestion
-                        ? isBg
-                            ? "Редактирай"
-                            : "Edit"
-                        : isBg
-                            ? "Предложи редакция"
-                            : "Propose Edit"}
+                        ? (isBg ? "Редактирай" : "Edit")
+                        : (isBg ? "Предложи редакция" : "Propose Edit")}
                 </Button>
 
                 {isOwnQuestion ? (
                     <Popconfirm
                         overlayClassName="collab-navy-popconfirm"
-                        title={
-                            isBg
-                                ? "Изтриване на въпроса?"
-                                : "Delete this question?"
-                        }
+                        title={isBg ? "Изтриване на въпроса?" : "Delete this question?"}
                         okText={isBg ? "Изтрий" : "Delete"}
                         cancelText={isBg ? "Отказ" : "Cancel"}
                         okButtonProps={{ danger: true }}
                         cancelButtonProps={{ className: "collab-navy-cancel-btn" }}
-                        onConfirm={() =>
-                            onDeleteOwnQuestion(topicId, qId)
-                        }
+                        disabled={isQuestionLocked}
+                        onConfirm={() => onDeleteOwnQuestion(topicId, qId)}
                     >
                         <Button
-                            className="collab-navy-danger-btn"
+                            className={`collab-navy-danger-btn ${lockBtnClass}`}
                             size="small"
                             icon={<DeleteOutlined />}
+                            aria-disabled={isQuestionLocked}
+                            onClick={isQuestionLocked ? handleLocked : undefined}
                         >
                             {isBg ? "Изтрий" : "Delete"}
                         </Button>
                     </Popconfirm>
                 ) : (
                     <Button
-                        className="collab-navy-danger-btn"
+                        className={`collab-navy-danger-btn ${lockBtnClass}`}
                         size="small"
                         icon={<AuditOutlined />}
-                        onClick={() =>
-                            onOpenDeleteQuestionProposal(topicId, q)
+                        aria-disabled={isQuestionLocked}
+                        onClick={
+                            isQuestionLocked
+                                ? handleLocked
+                                : () => onOpenDeleteQuestionProposal(topicId, q)
                         }
                     >
                         {isBg ? "Предложи изтриване" : "Propose Delete"}
@@ -332,10 +342,9 @@ export default function TopicsSection({
                     activeKey={activeTopicKey}
                     onChange={handleCollapseChange}
                     items={topics.map((topic, topicIdx) => {
-                        const topicId = normalizeId(topic._id) || `topic-${topicIdx}`;
-                        const questions = Array.isArray(topic.questions)
-                            ? topic.questions
-                            : [];
+                        const persistedTopicId = normalizeId(topic._id);
+                        const topicId = persistedTopicId || `topic-${topicIdx}`;
+                        const questions = Array.isArray(topic.questions) ? topic.questions : [];
 
                         const topicCreatorId = normalizeId(topic.createdBy);
                         const isOwnTopic = Boolean(
@@ -352,6 +361,7 @@ export default function TopicsSection({
                         const canDirectlyDeleteTopic =
                             isOwnTopic && !hasOtherContributorQuestions;
 
+                        const isTopicLocked = hasId(lockedTopicIds, persistedTopicId);
                         const participantIds = getTopicParticipantIds(topic);
 
                         return {
@@ -362,40 +372,34 @@ export default function TopicsSection({
                                         display: "flex",
                                         flexDirection: isMobile ? "column" : "row",
                                         justifyContent: "space-between",
-                                        alignItems: isMobile
-                                            ? "stretch"
-                                            : "center",
+                                        alignItems: isMobile ? "stretch" : "center",
                                         gap: 8,
                                         width: "100%",
                                         minWidth: 0
                                     }}
                                 >
                                     <Space wrap size={[6, 4]} style={{ minWidth: 0 }}>
-                                        <Text
-                                            strong
-                                            style={{ overflowWrap: "anywhere", color: "#ffffff" }}
-                                        >
+                                        <Text strong style={{ overflowWrap: "anywhere", color: "#ffffff" }}>
                                             {topic.title}
                                         </Text>
                                         <Tag className="collab-navy-tag" style={{ margin: 0 }}>
                                             {questions.length}{" "}
                                             {isBg
-                                                ? questions.length === 1
-                                                    ? "въпрос"
-                                                    : "въпроса"
-                                                : questions.length === 1
-                                                    ? "question"
-                                                    : "questions"}
+                                                ? (questions.length === 1 ? "въпрос" : "въпроса")
+                                                : (questions.length === 1 ? "question" : "questions")}
                                         </Tag>
-                                        {participantIds.length > 0 && typeof getUserLabel === "function" && (
-                                            <Text
-                                                className="collab-navy-muted"
-                                                style={{ fontSize: 12 }}
+                                        {isTopicLocked && (
+                                            <Tag
+                                                className="collab-navy-tag"
+                                                icon={<LockOutlined />}
+                                                style={{ margin: 0 }}
                                             >
-                                                ·{" "}
-                                                {participantIds
-                                                    .map((id) => getUserLabel(id))
-                                                    .join(", ")}
+                                                {isBg ? "Заключено" : "Locked"}
+                                            </Tag>
+                                        )}
+                                        {participantIds.length > 0 && typeof getUserLabel === "function" && (
+                                            <Text className="collab-navy-muted" style={{ fontSize: 12 }}>
+                                                · {participantIds.map((id) => getUserLabel(id)).join(", ")}
                                             </Text>
                                         )}
                                     </Space>
@@ -404,7 +408,8 @@ export default function TopicsSection({
                                         topic,
                                         topicId,
                                         isOwnTopic,
-                                        canDirectlyDeleteTopic
+                                        canDirectlyDeleteTopic,
+                                        isTopicLocked
                                     )}
                                 </div>
                             ),
@@ -425,14 +430,18 @@ export default function TopicsSection({
                                         size="small"
                                         dataSource={questions}
                                         renderItem={(q, idx) => {
-                                            const qId = normalizeId(q._id) || `${topicId}-q-${idx}`;
-                                            const hasPersistedQuestionId = Boolean(normalizeId(q._id));
+                                            const persistedQuestionId = normalizeId(q._id);
+                                            const qId = persistedQuestionId || `${topicId}-q-${idx}`;
+                                            const hasPersistedQuestionId = Boolean(persistedQuestionId);
                                             const qCreatorId = normalizeId(q?.createdBy);
                                             const isOwnQuestion = Boolean(
                                                 qCreatorId &&
                                                 currentUserId &&
                                                 qCreatorId === currentUserId
                                             );
+                                            const isQuestionLocked =
+                                                isTopicLocked ||
+                                                hasId(lockedQuestionIds, persistedQuestionId);
                                             const isLastQuestion = idx === questions.length - 1;
                                             const isDiscussionOpen = Boolean(openDiscussionByQuestion[qId]);
 
@@ -451,24 +460,14 @@ export default function TopicsSection({
                                                     <div
                                                         style={{
                                                             display: "flex",
-                                                            flexDirection: isMobile
-                                                                ? "column"
-                                                                : "row",
-                                                            justifyContent:
-                                                                "space-between",
-                                                            alignItems: isMobile
-                                                                ? "stretch"
-                                                                : "flex-start",
+                                                            flexDirection: isMobile ? "column" : "row",
+                                                            justifyContent: "space-between",
+                                                            alignItems: isMobile ? "stretch" : "flex-start",
                                                             gap: isMobile ? 0 : 12,
                                                             minWidth: 0
                                                         }}
                                                     >
-                                                        <div
-                                                            style={{
-                                                                flex: 1,
-                                                                minWidth: 0
-                                                            }}
-                                                        >
+                                                        <div style={{ flex: 1, minWidth: 0 }}>
                                                             <div
                                                                 style={{
                                                                     display: "flex",
@@ -478,27 +477,21 @@ export default function TopicsSection({
                                                                     marginBottom: 8
                                                                 }}
                                                             >
-                                                                <Text
-                                                                    strong
-                                                                    style={{
-                                                                        overflowWrap:
-                                                                            "anywhere",
-                                                                        color: "#ffffff"
-                                                                    }}
-                                                                >
-                                                                    {idx + 1}.{" "}
-                                                                    {q.question}
+                                                                <Text strong style={{ overflowWrap: "anywhere", color: "#ffffff" }}>
+                                                                    {idx + 1}. {q.question}
                                                                 </Text>
                                                                 {qCreatorId && typeof getUserLabel === "function" && (
+                                                                    <Tag className="collab-navy-tag" style={{ margin: 0 }}>
+                                                                        {getUserLabel(qCreatorId)}
+                                                                    </Tag>
+                                                                )}
+                                                                {isQuestionLocked && (
                                                                     <Tag
                                                                         className="collab-navy-tag"
-                                                                        style={{
-                                                                            margin: 0
-                                                                        }}
+                                                                        icon={<LockOutlined />}
+                                                                        style={{ margin: 0 }}
                                                                     >
-                                                                        {getUserLabel(
-                                                                            qCreatorId
-                                                                        )}
+                                                                        {isBg ? "Заключено" : "Locked"}
                                                                     </Tag>
                                                                 )}
                                                             </div>
@@ -506,24 +499,19 @@ export default function TopicsSection({
                                                             <div
                                                                 style={{
                                                                     display: "flex",
-                                                                    flexDirection:
-                                                                        "column",
+                                                                    flexDirection: "column",
                                                                     gap: 6,
                                                                     paddingLeft: 4
                                                                 }}
                                                             >
-                                                                {(
-                                                                    q.options ||
-                                                                    []
-                                                                ).map((opt, optIdx) => {
+                                                                {(q.options || []).map((opt, optIdx) => {
                                                                     const optId = normalizeId(opt._id) || `${qId}-opt-${optIdx}`;
                                                                     return (
                                                                         <div
                                                                             key={optId}
                                                                             style={{
                                                                                 display: "flex",
-                                                                                alignItems:
-                                                                                    "flex-start",
+                                                                                alignItems: "flex-start",
                                                                                 gap: 6,
                                                                                 minWidth: 0
                                                                             }}
@@ -544,46 +532,24 @@ export default function TopicsSection({
                                                                                 {opt.isCorrect ? (
                                                                                     <CheckCircleFilled style={{ color: "#52c41a", fontSize: 14 }} />
                                                                                 ) : (
-                                                                                    <UserAddOutlined
-                                                                                        style={{
-                                                                                            opacity: 0
-                                                                                        }}
-                                                                                    />
+                                                                                    <UserAddOutlined style={{ opacity: 0 }} />
                                                                                 )}
                                                                             </span>
-                                                                            <div
-                                                                                style={{
-                                                                                    minWidth: 0,
-                                                                                    overflowWrap:
-                                                                                        "anywhere"
-                                                                                }}
-                                                                            >
+                                                                            <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
                                                                                 <Text
-                                                                                    strong={
-                                                                                        opt.isCorrect
-                                                                                    }
+                                                                                    strong={opt.isCorrect}
                                                                                     style={{
-                                                                                        color: opt.isCorrect
-                                                                                            ? "#95de64"
-                                                                                            : "#ffffff"
+                                                                                        color: opt.isCorrect ? "#95de64" : "#ffffff"
                                                                                     }}
                                                                                 >
-                                                                                    {
-                                                                                        opt.text
-                                                                                    }
+                                                                                    {opt.text}
                                                                                 </Text>
                                                                                 {opt.explanation && (
                                                                                     <Text
                                                                                         className="collab-navy-muted"
-                                                                                        style={{
-                                                                                            fontSize: 12,
-                                                                                            marginLeft: 6
-                                                                                        }}
+                                                                                        style={{ fontSize: 12, marginLeft: 6 }}
                                                                                     >
-                                                                                        —{" "}
-                                                                                        {
-                                                                                            opt.explanation
-                                                                                        }
+                                                                                        — {opt.explanation}
                                                                                     </Text>
                                                                                 )}
                                                                             </div>
@@ -597,7 +563,8 @@ export default function TopicsSection({
                                                             topicId,
                                                             q,
                                                             qId,
-                                                            isOwnQuestion
+                                                            isOwnQuestion,
+                                                            isQuestionLocked
                                                         )}
                                                     </div>
 
@@ -606,31 +573,22 @@ export default function TopicsSection({
                                                             style={{
                                                                 marginTop: 12,
                                                                 paddingTop: 10,
-                                                                borderTop:
-                                                                    "1px solid var(--collab-navy-border)"
+                                                                borderTop: "1px solid var(--collab-navy-border)"
                                                             }}
                                                         >
                                                             <Space size={8} wrap>
                                                                 <Button
                                                                     size="small"
-                                                                    type={
-                                                                        isDiscussionOpen
-                                                                            ? "primary"
-                                                                            : "default"
-                                                                    }
+                                                                    type={isDiscussionOpen ? "primary" : "default"}
                                                                     className={
                                                                         isDiscussionOpen
                                                                             ? "collab-navy-primary-btn"
                                                                             : "collab-navy-action-btn"
                                                                     }
                                                                     icon={<MessageOutlined />}
-                                                                    onClick={() =>
-                                                                        handleToggleDiscussion(qId)
-                                                                    }
+                                                                    onClick={() => handleToggleDiscussion(qId)}
                                                                 >
-                                                                    {isBg
-                                                                        ? "Дискусия"
-                                                                        : "Discussion"}
+                                                                    {isBg ? "Дискусия" : "Discussion"}
                                                                 </Button>
 
                                                                 {isDiscussionOpen && (
@@ -639,9 +597,7 @@ export default function TopicsSection({
                                                                         type="text"
                                                                         className="collab-navy-ghost-btn"
                                                                         icon={<CloseOutlined />}
-                                                                        onClick={() =>
-                                                                            handleToggleDiscussion(qId)
-                                                                        }
+                                                                        onClick={() => handleToggleDiscussion(qId)}
                                                                     >
                                                                         {isBg ? "Скрий" : "Hide"}
                                                                     </Button>
@@ -651,7 +607,7 @@ export default function TopicsSection({
                                                             {isDiscussionOpen && (
                                                                 <QuestionDiscussion
                                                                     courseId={courseId}
-                                                                    questionId={normalizeId(q._id)}
+                                                                    questionId={persistedQuestionId}
                                                                     canModerate={isMember}
                                                                 />
                                                             )}

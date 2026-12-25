@@ -217,6 +217,7 @@ export function serializeCourse(courseDoc) {
             memberCount,
             status: prop.status || "open",
             createdAt: prop.createdAt || null,
+            expiresAt: prop.expiresAt || null,
             resolvedAt: prop.resolvedAt || null
         };
     });

@@ -9,10 +9,12 @@ import {
     generateQuizFromSelections,
     serializeCourse
 } from "../services/quizCatalog.js";
+
 import {
     evaluateProposalMajority,
     isCourseMember,
     normalizeQuestionsList,
+    settleExpiredCourseProposals,
     verifyUserExists
 } from "../services/courseGovernance.js";
 import {
@@ -622,6 +624,19 @@ export function createCourseRouter({
             const course = await Course.findById(id);
             if (!course) {
                 return res.status(404).json({ error: "Course not found" });
+            }
+
+            const expiredCleared = new Set();
+            if (settleExpiredCourseProposals(course, expiredCleared)) {
+                await course.save();
+                await populateCourseDiscipline(course);
+                for (const qId of expiredCleared) {
+                    await clearQuestionComments({
+                        courseId: course._id.toString(),
+                        questionId: qId
+                    });
+                }
+                broadcastCourseUpdate(course, "", "proposals_settled");
             }
 
             if (!isCourseMember(course, userId)) {

@@ -13,6 +13,9 @@ import { createProposalRouter } from "./routes/proposalRoutes.js";
 import { createRoomRouter } from "./routes/roomRoutes.js";
 import { createQuestionCommentRouter } from "./routes/questionCommentRoutes.js";
 import discussionRoutes from "./routes/discussionRoutes.js";
+import { startProposalSweep } from "./services/courseGovernance.js";
+
+const PROPOSAL_SWEEP_INTERVAL_MS = Number(process.env.PROPOSAL_SWEEP_INTERVAL_MS) || 60 * 1000;
 
 const PORT = process.env.PORT || 4000;
 const CORS_ORIGIN = process.env.CORS_ORIGIN || "*";
@@ -69,9 +72,16 @@ app.use("/api/discussions", discussionRoutes);
 
 async function startServer() {
     await connectDB();
+    const stopProposalSweep = startProposalSweep({
+        emitCourseUpdated: courseSocket.emitCourseUpdated,
+        intervalMs: PROPOSAL_SWEEP_INTERVAL_MS
+    });
+
     server.listen(PORT, () => {
         console.log(`Classroom Quiz Socket.io server running on port ${PORT}`);
     });
+
+    server.on("close", stopProposalSweep);
 }
 
 startServer().catch((err) => {

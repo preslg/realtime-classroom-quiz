@@ -7,6 +7,8 @@ import {
     evaluateProposalMajority,
     isCourseMember,
     normalizeQuestionsList,
+    PROPOSAL_DURATION_MS,
+    settleExpiredCourseProposals,
     verifyUserExists
 } from "../services/courseGovernance.js";
 import { clearQuestionComments } from "../services/discussions.js";
@@ -57,15 +59,24 @@ async function resolveOrCreateDiscipline({ disciplineId, disciplineName, allowCl
         return { disciplineId: null };
     }
 
-    let doc = await Discipline.findOne({
+    const query = {
         name: { $regex: new RegExp(`^${escapeRegex(cleanName)}$`, "i") }
-    }).select("_id");
+    };
 
+    let doc = await Discipline.findOne(query).select("_id");
     if (!doc) {
-        doc = await Discipline.create({ name: cleanName });
+        try {
+            doc = await Discipline.create({ name: cleanName });
+        } catch (err) {
+            if (err?.code === 11000) {
+                doc = await Discipline.findOne(query).select("_id");
+            } else {
+                throw err;
+            }
+        }
     }
 
-    return { disciplineId: String(doc._id) };
+    return doc ? { disciplineId: String(doc._id) } : { disciplineId: null };
 }
 
 async function populateCourseDiscipline(courseDoc) {
@@ -132,11 +143,19 @@ export function createProposalRouter({
                 return res.status(404).json({ error: "Course not found" });
             }
 
+            const courseIdStr = course._id.toString();
             const member = isCourseMember(course, userId);
 
             if (type === "join_course") {
                 if (member) {
                     return res.status(409).json({ error: "You are already a member of this course" });
+                }
+
+                const now = new Date();
+                const preCleared = new Set();
+                if (settleExpiredCourseProposals(course, preCleared, now)) {
+                    await course.save();
+                    await clearAffectedQuestionComments(courseIdStr, preCleared);
                 }
 
                 const existingOpen = (course.proposals || []).find(
@@ -158,7 +177,8 @@ export function createProposalRouter({
                     reason,
                     votes: [],
                     status: "open",
-                    createdAt: new Date()
+                    createdAt: now,
+                    expiresAt: new Date(now.getTime() + PROPOSAL_DURATION_MS)
                 });
                 await course.save();
                 await populateCourseDiscipline(course);
@@ -167,7 +187,7 @@ export function createProposalRouter({
                 const created = course.proposals[course.proposals.length - 1];
                 const serialized = serializeCourse(course);
                 return res.status(201).json({
-                    proposal: serialized.proposals.find((p) => p._id === created._id.toString()),
+                    proposal: serialized.proposals.find((p) => p._id === created._id.toString()) || null,
                     course: serialized
                 });
             }
@@ -178,10 +198,37 @@ export function createProposalRouter({
                 });
             }
 
+            const now = new Date();
+            const preCleared = new Set();
+            if (settleExpiredCourseProposals(course, preCleared, now)) {
+                await course.save();
+                await clearAffectedQuestionComments(courseIdStr, preCleared);
+            }
+
             const topicId = typeof req.body?.topicId === "string" ? req.body.topicId.trim() : "";
             const questionId = typeof req.body?.questionId === "string"
                 ? req.body.questionId.trim()
                 : "";
+
+            const hasDuplicateOpenProposal = (course.proposals || []).some((p) => {
+                if (p.status !== "open") return false;
+                if (type === "edit_course") return p.type === "edit_course";
+                if (type === "delete_topic") return p.type === "delete_topic" && p.topicId === topicId;
+                if (type === "edit_question" || type === "delete_question") {
+                    return (
+                        p.topicId === topicId &&
+                        p.questionId === questionId &&
+                        (p.type === type || p.type === "delete_question")
+                    );
+                }
+                return false;
+            });
+
+            if (hasDuplicateOpenProposal) {
+                return res.status(409).json({
+                    error: "There is already an open proposal for this target"
+                });
+            }
 
             let proposedQuestion = null;
             let proposedCourseMeta = null;
@@ -259,17 +306,18 @@ export function createProposalRouter({
                 proposedQuestion,
                 proposedCourseMeta,
                 reason,
-                votes: [{ userId, choice: "yes", votedAt: new Date() }],
+                votes: [{ userId, choice: "yes", votedAt: now }],
                 status: "open",
-                createdAt: new Date()
+                createdAt: now,
+                expiresAt: new Date(now.getTime() + PROPOSAL_DURATION_MS)
             });
 
             const savedProposal = course.proposals[course.proposals.length - 1];
             const clearedQuestionIds = new Set();
-            evaluateProposalMajority(course, savedProposal, clearedQuestionIds);
+            evaluateProposalMajority(course, savedProposal, clearedQuestionIds, now);
             await course.save();
             await populateCourseDiscipline(course);
-            await clearAffectedQuestionComments(id, clearedQuestionIds);
+            await clearAffectedQuestionComments(courseIdStr, clearedQuestionIds);
 
             if (
                 savedProposal.type === "join_course" &&
@@ -284,7 +332,7 @@ export function createProposalRouter({
 
             const serialized = serializeCourse(course);
             return res.status(201).json({
-                proposal: serialized.proposals.find((p) => p._id === savedProposal._id.toString()),
+                proposal: serialized.proposals.find((p) => p._id === savedProposal._id.toString()) || null,
                 course: serialized
             });
         } catch (err) {
@@ -313,6 +361,8 @@ export function createProposalRouter({
                 return res.status(404).json({ error: "Course not found" });
             }
 
+            const courseIdStr = course._id.toString();
+
             if (!isCourseMember(course, userId)) {
                 return res.status(403).json({
                     error: "Only course members can vote on proposals"
@@ -324,7 +374,22 @@ export function createProposalRouter({
                 return res.status(404).json({ error: "Proposal not found" });
             }
 
+            const now = new Date();
+            const clearedQuestionIds = new Set();
+
             if (proposal.status !== "open") {
+                return res.status(409).json({
+                    error: `This proposal has already been ${proposal.status}`
+                });
+            }
+
+            // Settle if already expired before recording a new vote
+            const preStatus = evaluateProposalMajority(course, proposal, clearedQuestionIds, now);
+            if (preStatus !== "open") {
+                await course.save();
+                await populateCourseDiscipline(course);
+                await clearAffectedQuestionComments(courseIdStr, clearedQuestionIds);
+                broadcastCourseUpdate(course, userId, "proposals_settled");
                 return res.status(409).json({
                     error: `This proposal has already been ${proposal.status}`
                 });
@@ -333,20 +398,19 @@ export function createProposalRouter({
             const existingVote = proposal.votes.find((v) => v.userId === userId);
             if (existingVote) {
                 existingVote.choice = choice;
-                existingVote.votedAt = new Date();
+                existingVote.votedAt = now;
             } else {
                 proposal.votes.push({
                     userId,
                     choice,
-                    votedAt: new Date()
+                    votedAt: now
                 });
             }
 
-            const clearedQuestionIds = new Set();
-            evaluateProposalMajority(course, proposal, clearedQuestionIds);
+            evaluateProposalMajority(course, proposal, clearedQuestionIds, now);
             await course.save();
             await populateCourseDiscipline(course);
-            await clearAffectedQuestionComments(id, clearedQuestionIds);
+            await clearAffectedQuestionComments(courseIdStr, clearedQuestionIds);
 
             if (
                 proposal.type === "join_course" &&
@@ -361,7 +425,7 @@ export function createProposalRouter({
 
             const serialized = serializeCourse(course);
             return res.json({
-                proposal: serialized.proposals.find((p) => p._id === proposalId),
+                proposal: serialized.proposals.find((p) => p._id === proposalId) || null,
                 course: serialized
             });
         } catch (err) {
@@ -391,18 +455,19 @@ export function createProposalRouter({
                 return res.status(404).json({ error: "Course not found" });
             }
 
-            if (!isCourseMember(course, userId)) {
-                return res.status(403).json({
-                    error: "Only course members can cancel proposals"
-                });
-            }
-
             const proposal = course.proposals.id(proposalId);
             if (!proposal) {
                 return res.status(404).json({ error: "Proposal not found" });
             }
 
-            if (proposal.proposedBy !== userId) {
+            const isProposer = proposal.proposedBy === userId;
+            if (!isProposer && !isCourseMember(course, userId)) {
+                return res.status(403).json({
+                    error: "Only the proposer or course members can cancel proposals"
+                });
+            }
+
+            if (!isProposer) {
                 return res.status(403).json({
                     error: "Only the proposer can cancel this proposal"
                 });

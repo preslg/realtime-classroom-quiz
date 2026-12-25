@@ -59,6 +59,10 @@ const proposalSchema = new mongoose.Schema({
     votes: { type: [voteSchema], default: [] },
     status: { type: String, enum: ["open", "approved", "rejected", "expired"], default: "open" },
     createdAt: { type: Date, default: Date.now },
+    expiresAt: {
+        type: Date,
+        default: () => new Date(Date.now() + 24 * 60 * 60 * 1000)
+    },
     resolvedAt: { type: Date }
 });
 

@@ -1,22 +1,24 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
     Badge,
     Button,
     Card,
     Divider,
     Empty,
-    Space,
     Tag,
     Typography
 } from "antd";
 import {
     AuditOutlined,
     CheckOutlined,
+    ClockCircleOutlined,
     CloseOutlined
 } from "@ant-design/icons";
 import ProposalDiffView from "./ProposalDiffView";
 
 const { Text } = Typography;
+
+const COUNTDOWN_TICK_MS = 15 * 1000;
 
 function resolveTaxonomyLabel(ref, lookupMap) {
     if (!ref) return "";
@@ -33,9 +35,44 @@ function resolveTaxonomyLabel(ref, lookupMap) {
     return lookupMap?.get(idStr)?.name || idStr;
 }
 
+function getProposalExpiryMs(proposal) {
+    console.log(proposal);
+    if (!proposal?.expiresAt) return null;
+    const ts = new Date(proposal.expiresAt).getTime();
+    return Number.isNaN(ts) ? null : ts;
+}
+
+function formatRemainingCountdown(proposal, isBg, nowMs) {
+    const expiryMs = getProposalExpiryMs(proposal);
+    if (expiryMs == null) return null;
+
+    const diffMs = expiryMs - nowMs;
+    if (diffMs <= 0) {
+        return isBg ? "Изтича / приключва..." : "Settling...";
+    }
+
+    const totalSeconds = Math.floor(diffMs / 1000);
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+
+    if (hours > 0) {
+        return isBg
+            ? `Остават ${hours}ч ${minutes}м`
+            : `${hours}h ${minutes}m left`;
+    }
+    if (minutes > 0) {
+        return isBg
+            ? `Остават ${minutes}м ${seconds}с`
+            : `${minutes}m ${seconds}s left`;
+    }
+    return isBg ? `Остават ${seconds}с` : `${seconds}s left`;
+}
+
 /**
  * Renders open governance proposals (user's own proposals and incoming co-owner proposals)
- * using MongoDB `_id` values (`proposal._id`, `topic._id`).
+ * using MongoDB `_id` values (`proposal._id`, `topic._id`), with live countdowns driven
+ * by backend `expiresAt` timestamps and a one-shot expiry refresh callback.
  *
  * @param {object} props
  * @param {Array<object>} [props.topics] - Course topics (`{ _id, title, questions }`).
@@ -48,6 +85,7 @@ function resolveTaxonomyLabel(ref, lookupMap) {
  * @param {Function} props.getUserLabel - Resolves a user's `_id` to a display name.
  * @param {Function} props.onCancelProposal - Called with `proposal._id`.
  * @param {Function} props.onVoteProposal - Called with `(proposal._id, "yes" | "no")`.
+ * @param {Function} [props.onProposalExpired] - Called once per expired proposal ID to refresh course state.
  * @param {Map} [props.departmentById] - Optional map of department `_id` -> doc.
  * @param {Map} [props.disciplineById] - Optional map of discipline `_id` -> doc.
  * @returns {JSX.Element}
@@ -63,9 +101,58 @@ export default function ProposalsSection({
     getUserLabel,
     onCancelProposal,
     onVoteProposal,
+    onProposalExpired,
     departmentById,
     disciplineById
 }) {
+    const [nowMs, setNowMs] = useState(() => Date.now());
+    const expiryRefreshRequestedRef = useRef(new Set());
+    const onProposalExpiredRef = useRef(onProposalExpired);
+
+    useEffect(() => {
+        onProposalExpiredRef.current = onProposalExpired;
+    }, [onProposalExpired]);
+
+    useEffect(() => {
+        const openProposals = [...myOpenProposals, ...incomingOpenProposals];
+        const openIds = new Set(
+            openProposals.map((p) => String(p?._id || "")).filter(Boolean)
+        );
+
+        for (const trackedId of expiryRefreshRequestedRef.current) {
+            if (!openIds.has(trackedId)) {
+                expiryRefreshRequestedRef.current.delete(trackedId);
+            }
+        }
+
+        if (openProposals.length === 0) return;
+
+        const tick = () => {
+            const current = Date.now();
+            setNowMs(current);
+
+            const hasNewlyExpired = openProposals.some((proposal) => {
+                const key = String(proposal?._id || "");
+                if (!key) return false;
+
+                const expiryMs = getProposalExpiryMs(proposal);
+                if (expiryMs == null || current < expiryMs) return false;
+                if (expiryRefreshRequestedRef.current.has(key)) return false;
+
+                expiryRefreshRequestedRef.current.add(key);
+                return true;
+            });
+
+            if (hasNewlyExpired) {
+                onProposalExpiredRef.current?.();
+            }
+        };
+
+        tick();
+        const timer = setInterval(tick, COUNTDOWN_TICK_MS);
+        return () => clearInterval(timer);
+    }, [myOpenProposals, incomingOpenProposals]);
+
     const totalOpenCount = incomingOpenProposals.length + myOpenProposals.length;
 
     const renderProposalBody = (proposal) => {
@@ -197,6 +284,20 @@ export default function ProposalsSection({
             default:
                 return null;
         }
+    };
+
+    const renderCountdownTag = (proposal) => {
+        const label = formatRemainingCountdown(proposal, isBg, nowMs);
+        if (!label) return null;
+        return (
+            <Tag
+                className="collab-navy-tag"
+                icon={<ClockCircleOutlined />}
+                style={{ margin: 0 }}
+            >
+                {label}
+            </Tag>
+        );
     };
 
     return (
@@ -336,6 +437,7 @@ export default function ProposalsSection({
                                                                 : "No:"}{" "}
                                                             {proposal.noCount}
                                                         </Tag>
+                                                        {renderCountdownTag(proposal)}
                                                         <Text
                                                             className="collab-navy-muted"
                                                             style={{ fontSize: 12 }}
@@ -463,6 +565,7 @@ export default function ProposalsSection({
                                                         : "No:"}{" "}
                                                     {proposal.noCount}
                                                 </Tag>
+                                                {renderCountdownTag(proposal)}
                                                 <Text
                                                     className="collab-navy-muted"
                                                     style={{ fontSize: 12 }}

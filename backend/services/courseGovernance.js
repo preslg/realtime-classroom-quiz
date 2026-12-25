@@ -1,6 +1,8 @@
 import mongoose from "mongoose";
 import { UserProfile } from "../data/models/UserProfile.js";
 
+export const PROPOSAL_DURATION_MS = 24 * 60 * 60 * 1000;
+
 function normalizeNullableObjectId(value) {
     if (value === undefined || value === null || value === "") {
         return null;
@@ -12,13 +14,6 @@ function normalizeNullableObjectId(value) {
     return new mongoose.Types.ObjectId(str);
 }
 
-/**
- * Checks whether `userId` is currently a member of `courseDoc`.
- *
- * @param {object|null} courseDoc - Course document or plain object.
- * @param {string} [userId=""] - Profile `_id` string.
- * @returns {boolean}
- */
 export function isCourseMember(courseDoc, userId = "") {
     if (!courseDoc || !userId) return false;
     const cleanId = String(userId).trim();
@@ -26,12 +21,6 @@ export function isCourseMember(courseDoc, userId = "") {
     return (courseDoc.members || []).some((m) => String(m?.userId) === cleanId);
 }
 
-/**
- * Checks whether a `UserProfile` document exists with the given `_id`.
- *
- * @param {string} [userId=""] - Profile `_id` string.
- * @returns {Promise<boolean>}
- */
 export async function verifyUserExists(userId = "") {
     const cleanId = typeof userId === "string" ? userId.trim() : "";
     if (!cleanId || !mongoose.Types.ObjectId.isValid(cleanId)) return false;
@@ -39,13 +28,6 @@ export async function verifyUserExists(userId = "") {
     return Boolean(exists);
 }
 
-/**
- * Validates and normalizes a raw question list (`question` + `options`), returning
- * `{ value }` on success or `{ error }` on invalid input.
- *
- * @param {Array<object>} [rawQuestions=[]] - Incoming questions array.
- * @returns {{value?: Array<object>, error?: string}}
- */
 export function normalizeQuestionsList(rawQuestions = []) {
     if (!Array.isArray(rawQuestions)) {
         return { error: "questions must be an array" };
@@ -96,15 +78,6 @@ export function normalizeQuestionsList(rawQuestions = []) {
     return { value: normalized };
 }
 
-/**
- * Applies an approved proposal's mutation to `courseDoc` using `_id`s and
- * records any question IDs whose comments should be cleared.
- *
- * @param {object} courseDoc - Mongoose `Course` document.
- * @param {object} proposal - Proposal subdocument being approved.
- * @param {Set<string>} [clearedQuestionIds] - Collects affected question IDs.
- * @returns {boolean} `true` if applied cleanly, `false` if target no longer exists.
- */
 export function applyApprovedProposal(courseDoc, proposal, clearedQuestionIds = new Set()) {
     if (!courseDoc || !proposal) return false;
 
@@ -159,7 +132,8 @@ export function applyApprovedProposal(courseDoc, proposal, clearedQuestionIds = 
         if (editorId) {
             question.updatedBy = editorId;
         }
-        clearedQuestionIds.add(String(question._id));
+        question.editedAt = new Date();
+        // Intentionally do NOT clear comments on edit_question
         return true;
     }
 
@@ -176,38 +150,148 @@ export function applyApprovedProposal(courseDoc, proposal, clearedQuestionIds = 
     return false;
 }
 
-/**
- * Evaluates majority rule (greater than 50% of current course members) for an open
- * proposal and updates its `status` and `resolvedAt`.
- *
- * @param {object} courseDoc - Mongoose `Course` document.
- * @param {object} proposal - Proposal subdocument to evaluate.
- * @param {Set<string>} [clearedQuestionIds] - Collects affected question IDs.
- * @returns {"open"|"approved"|"rejected"} Resulting proposal status.
- */
-export function evaluateProposalMajority(courseDoc, proposal, clearedQuestionIds = new Set()) {
+function getProposalExpiryMs(proposal) {
+    if (proposal?.expiresAt) {
+        const ts = new Date(proposal.expiresAt).getTime();
+        if (!Number.isNaN(ts)) return ts;
+    }
+    const createdTs = proposal?.createdAt ? new Date(proposal.createdAt).getTime() : Date.now();
+    return createdTs + PROPOSAL_DURATION_MS;
+}
+
+function getDeduplicatedVotes(proposal) {
+    const byUser = new Map();
+    for (const v of proposal?.votes || []) {
+        const uid = String(v?.userId || "").trim();
+        if (!uid || (v?.choice !== "yes" && v?.choice !== "no")) continue;
+        byUser.set(uid, v.choice);
+    }
+    return byUser;
+}
+
+export function evaluateProposalMajority(
+    courseDoc,
+    proposal,
+    clearedQuestionIds = new Set(),
+    now = new Date()
+) {
     if (!proposal || proposal.status !== "open") {
         return proposal?.status || "open";
     }
 
+    const nowMs = now instanceof Date ? now.getTime() : new Date(now).getTime();
+    const expiresAtMs = getProposalExpiryMs(proposal);
+
     const memberCount = Math.max(1, (courseDoc.members || []).length);
     const majorityNeeded = Math.floor(memberCount / 2) + 1;
 
-    const yesCount = (proposal.votes || []).filter((v) => v.choice === "yes").length;
-    const noCount = (proposal.votes || []).filter((v) => v.choice === "no").length;
+    const votesByUser = getDeduplicatedVotes(proposal);
+    let yesCount = 0;
+    let noCount = 0;
+    for (const choice of votesByUser.values()) {
+        if (choice === "yes") yesCount += 1;
+        else if (choice === "no") noCount += 1;
+    }
 
+    // Early majority approval
     if (yesCount >= majorityNeeded) {
         const applied = applyApprovedProposal(courseDoc, proposal, clearedQuestionIds);
         proposal.status = applied ? "approved" : "rejected";
-        proposal.resolvedAt = new Date();
+        proposal.resolvedAt = new Date(nowMs);
         return proposal.status;
     }
 
-    if (noCount > memberCount - majorityNeeded) {
-        proposal.status = "rejected";
-        proposal.resolvedAt = new Date();
+    // 24-hour deadline reached: yes > no approves (1 yes, 0 no passes); tie or no >= yes rejects
+    if (nowMs >= expiresAtMs) {
+        if (yesCount > noCount) {
+            const applied = applyApprovedProposal(courseDoc, proposal, clearedQuestionIds);
+            proposal.status = applied ? "approved" : "rejected";
+        } else {
+            proposal.status = "rejected";
+        }
+        proposal.resolvedAt = new Date(nowMs);
         return proposal.status;
     }
 
     return "open";
+}
+
+/**
+ * Settles any expired open proposals on a course document in place.
+ * Returns true if any proposal changed status.
+ */
+export function settleExpiredCourseProposals(
+    courseDoc,
+    clearedQuestionIds = new Set(),
+    now = new Date()
+) {
+    if (!courseDoc || !Array.isArray(courseDoc.proposals)) return false;
+    let changed = false;
+
+    for (const proposal of courseDoc.proposals) {
+        if (proposal?.status !== "open") continue;
+        const nextStatus = evaluateProposalMajority(courseDoc, proposal, clearedQuestionIds, now);
+        if (nextStatus !== "open") {
+            changed = true;
+        }
+    }
+
+    return changed;
+}
+
+export async function sweepExpiredProposals({ emitCourseUpdated } = {}) {
+    const now = new Date();
+    const candidates = await Course.find({
+        "proposals.status": "open",
+        "proposals.expiresAt": { $lte: now }
+    });
+
+    for (const course of candidates) {
+        const cleared = new Set();
+        const changed = settleExpiredCourseProposals(course, cleared, now);
+        if (!changed) continue;
+
+        await course.save();
+        await course.populate([{ path: "disciplineId", select: "name" }]);
+
+        for (const qId of cleared) {
+            await clearQuestionComments({
+                courseId: course._id.toString(),
+                questionId: qId
+            });
+        }
+
+        emitCourseUpdated?.(serializeCourse(course), {
+            actorUserId: "",
+            reason: "proposals_settled"
+        });
+    }
+}
+
+export function startProposalSweep({
+    emitCourseUpdated,
+    intervalMs = 60 * 1000
+} = {}) {
+    let running = false;
+
+    const runSweep = async () => {
+        if (running) return;
+        running = true;
+        try {
+            await sweepExpiredProposals({ emitCourseUpdated });
+        } catch (err) {
+            console.error("Failed to sweep expired proposals:", err);
+        } finally {
+            running = false;
+        }
+    };
+
+    runSweep();
+
+    const timer = setInterval(runSweep, intervalMs);
+    if (typeof timer.unref === "function") {
+        timer.unref();
+    }
+
+    return () => clearInterval(timer);
 }

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Alert, Button, Form, Input, Modal, Spin, Typography, message } from "antd";
-import { ArrowLeftOutlined, PlusOutlined } from "@ant-design/icons";
+import { ArrowLeftOutlined, LockOutlined, PlusOutlined } from "@ant-design/icons";
 import { useLanguage } from "../App";
 import { useUserProfile } from "../context/UserProfileContext";
 import { socket } from "../socket";
@@ -285,6 +285,8 @@ export default function CourseEditorPage() {
     const [errorMsg, setErrorMsg] = useState(null);
     const [copiedInvite, setCopiedInvite] = useState(false);
 
+    const [lockModalMessage, setLockModalMessage] = useState(null);
+
     const [isEditCourseModalOpen, setIsEditCourseModalOpen] = useState(false);
     const [savingCourseInfo, setSavingCourseInfo] = useState(false);
     const [courseInfoForm] = Form.useForm();
@@ -335,6 +337,23 @@ export default function CourseEditorPage() {
     useEffect(() => {
         deleteProposalTargetRef.current = deleteProposalTarget;
     }, [deleteProposalTarget]);
+
+    const openLockModal = useCallback((kind) => {
+        const bg = isBgRef.current;
+        if (kind === "topic") {
+            setLockModalMessage(
+                bg
+                    ? "Тази тема е заключена, докато приключи отвореното предложение за гласуване. Редакцията и изтриването са временно спрени дори за автора."
+                    : "This topic is locked while an open governance proposal targets it. Edits and deletions are paused even for the author."
+            );
+            return;
+        }
+        setLockModalMessage(
+            bg
+                ? "Този въпрос е заключен, докато приключи отвореното предложение за гласуване. Редакцията и изтриването са временно спрени дори за автора."
+                : "This question is locked while an open governance proposal targets it. Edits and deletions are paused even for the author."
+        );
+    }, []);
 
     const fetchDisciplines = useCallback(async (signal) => {
         try {
@@ -505,7 +524,13 @@ export default function CourseEditorPage() {
                 canContribute: stillMember
             }));
 
-            if (isSelfUpdate) {
+            if (payload.reason === "proposals_settled" && !hasOpenModal) {
+                message.info(
+                    bg
+                        ? "Изтеклите предложения бяха автоматично приключени."
+                        : "Expired proposals were automatically settled."
+                );
+            } else if (isSelfUpdate) {
                 if (payload.reason === "proposal_created") {
                     message.success(
                         bg
@@ -612,6 +637,36 @@ export default function CourseEditorPage() {
     );
 
     const totalOpenCount = incomingOpenProposals.length + myOpenProposals.length;
+
+    const openProposals = useMemo(
+        () => [...myOpenProposals, ...incomingOpenProposals],
+        [myOpenProposals, incomingOpenProposals]
+    );
+
+    const lockedTopicIds = useMemo(() => {
+        if (memberCount <= 1) return new Set();
+        const ids = new Set();
+        for (const p of openProposals) {
+            if (p?.type === "delete_topic" && p?.topicId) {
+                ids.add(String(p.topicId).trim());
+            }
+        }
+        return ids;
+    }, [memberCount, openProposals]);
+
+    const lockedQuestionIds = useMemo(() => {
+        if (memberCount <= 1) return new Set();
+        const ids = new Set();
+        for (const p of openProposals) {
+            if (
+                (p?.type === "edit_question" || p?.type === "delete_question") &&
+                p?.questionId
+            ) {
+                ids.add(String(p.questionId).trim());
+            }
+        }
+        return ids;
+    }, [memberCount, openProposals]);
 
     const handleCopyInviteLink = async () => {
         if (!course?.inviteCode) return;
@@ -741,6 +796,10 @@ export default function CourseEditorPage() {
     };
 
     const openRenameTopicModal = (topic) => {
+        if (topic?._id && lockedTopicIds.has(String(topic._id).trim())) {
+            openLockModal("topic");
+            return;
+        }
         setEditingTopic(topic);
         topicForm.resetFields();
         topicForm.setFieldsValue({ title: topic.title });
@@ -798,6 +857,10 @@ export default function CourseEditorPage() {
 
     const handleDirectDeleteOwnTopic = async (topic) => {
         if (!courseId || !userId || !topic?._id) return;
+        if (lockedTopicIds.has(String(topic._id).trim())) {
+            openLockModal("topic");
+            return;
+        }
         try {
             const res = await fetch(
                 `${API_BASE}/api/courses/${encodeURIComponent(courseId)}/topics/${encodeURIComponent(topic._id)}`,
@@ -826,6 +889,17 @@ export default function CourseEditorPage() {
     };
 
     const openEditOrProposeQuestionModal = (topicId, question) => {
+        const normalizedTopicId = topicId != null ? String(topicId).trim() : "";
+        const normalizedQuestionId = question?._id != null ? String(question._id).trim() : "";
+        if (normalizedTopicId && lockedTopicIds.has(normalizedTopicId)) {
+            openLockModal("topic");
+            return;
+        }
+        if (normalizedQuestionId && lockedQuestionIds.has(normalizedQuestionId)) {
+            openLockModal("question");
+            return;
+        }
+
         const ownerId = question?.createdBy != null ? String(question.createdBy).trim() : "";
         const currentUserId = userId != null ? String(userId).trim() : "";
         const isOwnQuestion = Boolean(ownerId && currentUserId && ownerId === currentUserId);
@@ -932,6 +1006,16 @@ export default function CourseEditorPage() {
 
     const handleDirectDeleteOwnQuestion = async (topicId, questionId) => {
         if (!courseId || !userId || !topicId || !questionId) return;
+        const normalizedTopicId = String(topicId).trim();
+        const normalizedQuestionId = String(questionId).trim();
+        if (lockedTopicIds.has(normalizedTopicId)) {
+            openLockModal("topic");
+            return;
+        }
+        if (lockedQuestionIds.has(normalizedQuestionId)) {
+            openLockModal("question");
+            return;
+        }
 
         try {
             const res = await fetch(
@@ -1143,6 +1227,7 @@ export default function CourseEditorPage() {
                         getUserLabel={getUserLabel}
                         onCancelProposal={handleCancelOwnProposal}
                         onVoteProposal={handleVoteProposal}
+                        onProposalExpired={fetchCourseDetails}
                         disciplineById={disciplineById}
                     />
                 )}
@@ -1154,6 +1239,9 @@ export default function CourseEditorPage() {
                     userId={userId}
                     isMember={isMember}
                     isBg={isBg}
+                    lockedTopicIds={lockedTopicIds}
+                    lockedQuestionIds={lockedQuestionIds}
+                    onLockedClick={openLockModal}
                     getUserLabel={getUserLabel}
                     onOpenCreateTopic={openCreateTopicModal}
                     onOpenRenameTopic={openRenameTopicModal}
@@ -1179,6 +1267,25 @@ export default function CourseEditorPage() {
                         });
                     }}
                 />
+
+                <Modal
+                    className="collab-navy-modal"
+                    open={Boolean(lockModalMessage)}
+                    centered
+                    style={{ maxWidth: "calc(100vw - 24px)" }}
+                    title={
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 8, color: "#ffffff" }}>
+                            <LockOutlined />
+                            {isBg ? "Заключено от гласуване" : "Locked by Governance Vote"}
+                        </span>
+                    }
+                    cancelButtonProps={{ style: { display: "none" } }}
+                    okText={isBg ? "Разбрах" : "OK"}
+                    onOk={() => setLockModalMessage(null)}
+                    onCancel={() => setLockModalMessage(null)}
+                >
+                    <Text style={{ color: "#ffffff" }}>{lockModalMessage}</Text>
+                </Modal>
 
                 <Modal
                     className="collab-navy-modal"
