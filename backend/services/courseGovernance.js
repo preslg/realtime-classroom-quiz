@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { UserProfile } from "../data/models/UserProfile.js";
+import { Course } from "../data/models/Course.js";
 
 export const PROPOSAL_DURATION_MS = 24 * 60 * 60 * 1000;
 
@@ -197,6 +198,13 @@ export function evaluateProposalMajority(
     if (yesCount >= majorityNeeded) {
         const applied = applyApprovedProposal(courseDoc, proposal, clearedQuestionIds);
         proposal.status = applied ? "approved" : "rejected";
+        proposal.resolvedAt = new Date(nowMs);
+        return proposal.status;
+    }
+
+    // Early majority rejection
+    if (noCount >= majorityNeeded) {
+        proposal.status = "rejected";
         proposal.resolvedAt = new Date(nowMs);
         return proposal.status;
     }
