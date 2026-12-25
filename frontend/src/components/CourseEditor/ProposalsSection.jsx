@@ -83,7 +83,7 @@ export default function ProposalsSection({
                         <Text strong style={{ color: "#ffffff" }}>{applicant}</Text>{" "}
                         <Text className="collab-navy-muted">
                             {isBg
-                                ? "иска да стане съсобственик в курса."
+                                ? "иска да стане участник в курса."
                                 : "wants to join as a co-owner."}
                         </Text>
                     </div>

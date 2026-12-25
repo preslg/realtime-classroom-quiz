@@ -65,7 +65,7 @@ export default function CourseTopBar({
                         description={
                             memberCount <= 1
                                 ? isBg
-                                    ? "Вие сте единственият съсобственик — курсът ще бъде изтрит."
+                                    ? "Вие сте единственият участник — курсът ще бъде изтрит."
                                     : "You are the only co-owner — the course will be deleted."
                                 : isBg
                                     ? "Ще загубите достъп за редакция и гласуване."

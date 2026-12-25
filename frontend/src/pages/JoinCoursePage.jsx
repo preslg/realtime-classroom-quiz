@@ -102,10 +102,10 @@ export default function JoinCoursePage() {
                 message.success(
                     isExistingMember
                         ? isBg
-                            ? "Вече сте съсобственик в този курс."
+                            ? "Вече сте участник в този курс."
                             : "You are already a co-owner of this course."
                         : isBg
-                            ? "Присъединихте се като съсобственик!"
+                            ? "Присъединихте се в курса!"
                             : "Joined course as a co-owner!"
                 );
 
@@ -195,7 +195,7 @@ export default function JoinCoursePage() {
                         title={
                             alreadyMember
                                 ? isBg
-                                    ? "Вече сте съсобственик"
+                                    ? "Вече сте участник"
                                     : "Already a Co-Owner"
                                 : isBg
                                     ? "Успешно присъединяване!"

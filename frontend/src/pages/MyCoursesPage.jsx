@@ -361,10 +361,10 @@ export default function MyCoursesPage() {
             message.success(
                 data.alreadyMember
                     ? isBg
-                        ? "Вече сте съсобственик в този курс."
+                        ? "Вече сте участник в този курс."
                         : "You are already a co-owner of this course."
                     : isBg
-                        ? "Присъединихте се като съсобственик!"
+                        ? "Присъединихте се успешно!"
                         : "Joined course as co-owner!"
             );
             setIsJoinModalOpen(false);
@@ -714,8 +714,8 @@ export default function MyCoursesPage() {
                                                     {memberCount}{" "}
                                                     {isBg
                                                         ? memberCount === 1
-                                                            ? "съсобственик"
-                                                            : "съсобственици"
+                                                            ? "участник"
+                                                            : "участници"
                                                         : memberCount === 1
                                                             ? "co-owner"
                                                             : "co-owners"}

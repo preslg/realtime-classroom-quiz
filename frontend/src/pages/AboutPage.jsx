@@ -24,9 +24,9 @@ const OVERVIEW_ITEMS = [
         titleEn: "Editing",
         titleBg: "Редактиране",
         bodyEn:
-            "Every participant in a course can create topics and questions with explanations. If another participant wants to modify someone else's question, a vote begins.",
+            "Every participant in a course can create topics and questions. If another participant wants to modify someone else's question, a vote begins. The idea is for participants to collectively improve the quality of the whole test.",
         bodyBg:
-            "Всеки участник в курс може да създава теми и въпроси с обяснения. Ако друг участник иска да промени чужд въпрос, започва гласуване."
+            "Всеки участник в курс може да създава теми и въпроси. Ако друг участник иска да промени чужд въпрос, започва гласуване. Идеята е участниците колективно да подобряват качеството на целия тест."
     },
     {
         icon: CheckCircleOutlined,

@@ -389,10 +389,10 @@ export default function PublicCoursesPage() {
             message.success(
                 data.alreadyMember
                     ? isBg
-                        ? "Вече сте съсобственик в този курс."
+                        ? "Вече сте участник в този курс."
                         : "You are already a co-owner of this course."
                     : isBg
-                        ? "Присъединихте се като съсобственик!"
+                        ? "Присъединихте се успешно!"
                         : "Joined course as a co-owner!"
             );
             setIsInviteModalOpen(false);
@@ -488,7 +488,7 @@ export default function PublicCoursesPage() {
                             <div style={{ marginTop: 6 }}>
                                 <Text className="collab-navy-muted">
                                     {isBg
-                                        ? "Разглеждайте курсове, създадени от общността, решавайте тестове или подайте заявка да станете съсобственик."
+                                        ? "Разглеждайте курсове, създадени от общността, решавайте тестове или подайте заявка да станете участник."
                                         : "Browse community courses, practice quizzes, or request to join as an equal co-owner."}
                                 </Text>
                             </div>
@@ -700,8 +700,8 @@ export default function PublicCoursesPage() {
                                                     {memberCount}{" "}
                                                     {isBg
                                                         ? memberCount === 1
-                                                            ? "съсобственик"
-                                                            : "съсобственици"
+                                                            ? "участник"
+                                                            : "участници"
                                                         : memberCount === 1
                                                             ? "co-owner"
                                                             : "co-owners"}
@@ -742,7 +742,7 @@ export default function PublicCoursesPage() {
                                                     style={{ margin: 0 }}
                                                 >
                                                     {isBg
-                                                        ? "Съсобственик"
+                                                        ? "Участник"
                                                         : "Co-owner"}
                                                 </Tag>
                                             ) : hasPendingRequest ? (
@@ -792,7 +792,7 @@ export default function PublicCoursesPage() {
                             <AuditOutlined />
                             <span>
                                 {isBg
-                                    ? "Заявка за присъединяване като съсобственик"
+                                    ? "Заявка за присъединяване"
                                     : "Request to Join as Co-Owner"}
                             </span>
                         </Space>
