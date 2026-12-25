@@ -93,9 +93,9 @@ export default function AboutPage() {
             titleEn: "My Collaborative Courses",
             titleBg: "Моите съвместни курсове",
             descEn:
-                "Manage your courses and vote on join requests or edits to other members' questions.",
+                "Manage your courses through voting. Proposals pass immediately with a majority, and affected topics or questions stay locked until voting ends. If it doesn't reach a majority in 24 hours, the side with more votes wins.",
             descBg:
-                "Управлявайте курсовете си и гласувайте по заявки за присъединяване или промени по чужди въпроси."
+                "Управлявайте курсовете си чрез гласуване. Предложенията минават веднага при мнозинство, а засегнатите теми или въпроси остават заключени до края на гласуването. Ако няма мнозинство за 24 часа, печели страната с повече гласове."
         },
         {
             to: "/profile/discussions",
