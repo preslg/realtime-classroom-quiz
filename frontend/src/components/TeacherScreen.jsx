@@ -16,6 +16,7 @@ import {
 import { socket } from "../socket";
 import { useLanguage } from "../App";
 import { TRANSLATIONS } from "../i18n";
+import { useQuizSelections } from "../context/QuizSelectionsContext";
 
 const { Header, Content } = Layout;
 const { Title, Text } = Typography;
@@ -61,6 +62,7 @@ export default function TeacherScreen({ roomId: initialRoomId, selections = [] }
     const navigate = useNavigate();
     const { lang } = useLanguage();
     const t = TRANSLATIONS[lang];
+    const { clearSelections } = useQuizSelections();
 
     const [activeRoomId, setActiveRoomId] = useState(initialRoomId || null);
     const [quizMeta, setQuizMeta] = useState(null);
@@ -207,12 +209,15 @@ export default function TeacherScreen({ roomId: initialRoomId, selections = [] }
         isClosingRef.current = true;
         setEndingSession(true);
 
-        if (activeRoomId) {
-            socket.emit("teacher:endSession", { roomId: activeRoomId }, () => {
-                navigate("/");
-            });
-        } else {
+        const finishAndExit = () => {
+            clearSelections();
             navigate("/");
+        };
+
+        if (activeRoomId) {
+            socket.emit("teacher:endSession", { roomId: activeRoomId }, finishAndExit);
+        } else {
+            finishAndExit();
         }
     };
 

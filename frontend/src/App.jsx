@@ -15,13 +15,13 @@ import {
     saveLang
 } from "./i18n";
 import AppLayout from "./components/AppLayout";
-import CourseSelector from "./components/CourseSelector";
-import QuizSetupScreen from "./components/QuizSetupScreen";
+import QuizBuilderLayout from "./components/QuizBuilderLayout";
+import CourseSelectorPage from "./pages/CourseSelectorPage";
+import QuizSetupPage from "./pages/QuizSetupPage";
 import TeacherScreen from "./components/TeacherScreen";
 import StudentScreen from "./components/StudentScreen";
 import PracticeScreen from "./components/PracticeScreen";
 import RequireProfile from "./components/RequireProfile";
-import { QuizSelectionsProvider } from "./context/QuizSelectionsContext";
 import { UserProfileProvider } from "./context/UserProfileContext";
 import ProfilePage from "./pages/ProfilePage";
 import ProfileSetupScreen from "./pages/ProfileSetupScreen";
@@ -33,6 +33,7 @@ import MyCoursesPage from "./pages/MyCoursesPage";
 import MyDiscussionsPage from "./pages/MyDiscussionsPage";
 import { DiscussionUnreadProvider } from "./context/DiscussionUnreadContext";
 import AboutPage from "./pages/AboutPage";
+
 
 const LanguageContext = createContext({
     lang: "bg", // Default to Bulgarian
@@ -94,22 +95,28 @@ export default function App() {
     return (
         <UserProfileProvider>
             <DiscussionUnreadProvider>
-                <QuizSelectionsProvider>
+
                     <LanguageProvider>
                         <BrowserRouter>
                             <Routes>
                                 <Route element={<AppLayout />}>
                                     {/* Public routes */}
-                                    <Route path="/" element={<CourseSelector />} />
-                                    <Route path="/setup" element={<QuizSetupScreen />} />
-                                    <Route path="/teacher/:roomId" element={<TeacherRoute />} />
+                                    {/* Scoped quiz-builder flow: selections persist between / and /setup,
+                                    and reset when navigating to other routes. */}
+                                    <Route element={<QuizBuilderLayout />}>
+                                        <Route path="/" element={<CourseSelectorPage />} />
+                                        <Route path="/setup" element={<QuizSetupPage />} />
+                                        <Route path="/teacher/:roomId" element={<TeacherRoute />} />
+                                        <Route path="/practice" element={<PracticeScreen />} />
+                                    </Route>
+                                    
                                     <Route path="/student" element={<StudentRoute />} />
                                     <Route path="/student/:roomId" element={<StudentRoute />} />
-                                    <Route path="/practice" element={<PracticeScreen />} />
+                                    
                                     <Route path="/public-courses" element={<PublicCoursesPage />} />
                                     <Route path="/profile/setup" element={<ProfileSetupScreen />} />
                                     <Route path="/about" element={<AboutPage />} />
-                                    
+
 
                                     {/* Protected routes requiring an initialized profile */}
                                     <Route
@@ -166,7 +173,6 @@ export default function App() {
                             </Routes>
                         </BrowserRouter>
                     </LanguageProvider>
-                </QuizSelectionsProvider>
             </DiscussionUnreadProvider>
         </UserProfileProvider>
     );

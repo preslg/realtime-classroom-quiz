@@ -38,7 +38,7 @@ const REVEAL_STYLES = `
 }
 
 .practice-navy-shell {
-    min-height: 100%;
+    min-height: 100vh;
     width: 100%;
     background: var(--collab-page-bg, #0c294a);
     color: #ffffff;
@@ -53,8 +53,22 @@ const REVEAL_STYLES = `
     color: #ffffff !important;
 }
 
-.practice-navy-card .adm-result-title,
-.practice-navy-card .adm-result-description {
+.practice-navy-card.adm-card .adm-card-body,
+.practice-navy-card.adm-card .adm-card-header {
+    background: transparent !important;
+    color: #ffffff !important;
+}
+
+.practice-navy-card.adm-card .adm-result,
+.practice-navy-card.adm-card .adm-result .adm-result-title,
+.practice-navy-card.adm-card .adm-result .adm-result-description {
+    background: transparent !important;
+    color: #ffffff !important;
+}
+
+.practice-navy-shell .adm-button-outline {
+    background: var(--collab-navy-surface, #092b4d) !important;
+    border-color: var(--collab-navy-border, rgba(255, 255, 255, 0.16)) !important;
     color: #ffffff !important;
 }
 
@@ -184,7 +198,7 @@ export default function PracticeScreen({ selections: propSelections }) {
     const { lang } = useLanguage();
     const isBg = lang === "bg";
     const t = TRANSLATIONS[lang];
-    const { selections: contextSelections } = useQuizSelections();
+    const { selections: contextSelections, clearSelections } = useQuizSelections();
 
     const selections = useMemo(() => {
         if (Array.isArray(propSelections) && propSelections.length > 0) {
@@ -211,6 +225,11 @@ export default function PracticeScreen({ selections: propSelections }) {
     const [resultsByIndex, setResultsByIndex] = useState({});
 
     const nextButtonRef = useRef(null);
+
+    const handleBackToCourses = useCallback(() => {
+        clearSelections();
+        navigate("/");
+    }, [clearSelections, navigate]);
 
     const loadPracticeQuiz = useCallback(async () => {
         if (!Array.isArray(selections) || selections.length === 0) {
@@ -316,7 +335,7 @@ export default function PracticeScreen({ selections: propSelections }) {
                             description={error}
                         />
                     </Card>
-                    <Button block color="primary" onClick={() => navigate("/")}>
+                    <Button block color="primary" onClick={handleBackToCourses}>
                         {t.backToCourses}
                     </Button>
                 </div>
@@ -406,7 +425,7 @@ export default function PracticeScreen({ selections: propSelections }) {
                                 block
                                 fill="outline"
                                 size="large"
-                                onClick={() => navigate("/")}
+                                onClick={handleBackToCourses}
                                 style={{
                                     "--background-color": "var(--collab-navy-surface, #092b4d)",
                                     "--border-color": "var(--collab-navy-border, rgba(255, 255, 255, 0.16))",
