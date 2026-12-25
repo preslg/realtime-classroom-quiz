@@ -1,8 +1,10 @@
 import mongoose from "mongoose";
 import { UserProfile } from "../data/models/UserProfile.js";
 import { Course } from "../data/models/Course.js";
+import { serializeCourse } from "./quizCatalog.js";
 
 export const PROPOSAL_DURATION_MS = 24 * 60 * 60 * 1000;
+// export const PROPOSAL_DURATION_MS = 1 * 1 * 45 * 1000;
 
 function normalizeNullableObjectId(value) {
     if (value === undefined || value === null || value === "") {
@@ -209,9 +211,14 @@ export function evaluateProposalMajority(
         return proposal.status;
     }
 
-    // 24-hour deadline reached: yes > no approves (1 yes, 0 no passes); tie or no >= yes rejects
+    // 24-hour deadline reached:
+    // - In courses with 2+ members, reject if 1 or fewer total votes were cast.
+    // - Otherwise, yes > no approves; tie or no >= yes rejects.
     if (nowMs >= expiresAtMs) {
-        if (yesCount > noCount) {
+        const totalVotes = yesCount + noCount;
+        const blockedByLowParticipation = memberCount >= 2 && totalVotes <= 1;
+
+        if (!blockedByLowParticipation && yesCount > noCount) {
             const applied = applyApprovedProposal(courseDoc, proposal, clearedQuestionIds);
             proposal.status = applied ? "approved" : "rejected";
         } else {
@@ -225,8 +232,8 @@ export function evaluateProposalMajority(
 }
 
 /**
- * Settles any expired open proposals on a course document in place.
- * Returns true if any proposal changed status.
+- Settles any expired open proposals on a course document in place.
+- Returns true if any proposal changed status.
  */
 export function settleExpiredCourseProposals(
     courseDoc,

@@ -501,8 +501,6 @@ export function createCourseRouter({
         }
     });
 
-    router.use(createProposalRouter({ emitCourseUpdated, io }));
-
     /**
      * POST /api/courses
      * @body {string} userId - Creator's user `_id`.
@@ -574,6 +572,19 @@ export function createCourseRouter({
                 return res.status(404).json({ error: "Course not found" });
             }
 
+            const expiredCleared = new Set();
+            if (settleExpiredCourseProposals(course, expiredCleared)) {
+                await course.save();
+                await populateCourseDiscipline(course);
+                for (const qId of expiredCleared) {
+                    await clearQuestionComments({
+                        courseId: course._id.toString(),
+                        questionId: qId
+                    });
+                }
+                broadcastCourseUpdate(course, "", "proposals_settled");
+            }
+
             const member = isCourseMember(course, userId);
             const serialized = serializeCourse(course);
 
@@ -626,18 +637,7 @@ export function createCourseRouter({
                 return res.status(404).json({ error: "Course not found" });
             }
 
-            const expiredCleared = new Set();
-            if (settleExpiredCourseProposals(course, expiredCleared)) {
-                await course.save();
-                await populateCourseDiscipline(course);
-                for (const qId of expiredCleared) {
-                    await clearQuestionComments({
-                        courseId: course._id.toString(),
-                        questionId: qId
-                    });
-                }
-                broadcastCourseUpdate(course, "", "proposals_settled");
-            }
+
 
             if (!isCourseMember(course, userId)) {
                 return res.status(403).json({ error: "Only course members can update this course" });
@@ -723,7 +723,7 @@ export function createCourseRouter({
 
             if (course.members.length === 0) {
                 await course.deleteOne();
-                await clearCourseComments({ courseId: id, io });
+                await clearCourseComments({ courseId: id });
                 return res.json({ deleted: true, left: true, id });
             }
 
