@@ -44,7 +44,7 @@ const OVERVIEW_ITEMS = [
         bodyEn:
             "Discussions allow colleagues to clarify ambiguities in the created questions and work together to discover gaps in their knowledge.",
         bodyBg:
-            "Дискусиите позволяват на колеги да обсъждат неясноти по създадените въпроси и съвместно да откриват пропуски в знанията си."
+            "Дискусиите позволяват на колеги да обсъждат неясноти по създадените въпроси и заедно да откриват пропуски в знанията си."
     }
 ];
 
