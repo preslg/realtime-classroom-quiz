@@ -45,8 +45,8 @@ export default function CourseTopBar({
                                 ? "Копирано!"
                                 : "Link Copied!"
                             : isBg
-                                ? `Копирай покана (${inviteCode})`
-                                : `Copy Invite (${inviteCode})`}
+                                ? "Копирай покана"
+                                : "Copy Invite Link"}
                     </Button>
                 )}
 

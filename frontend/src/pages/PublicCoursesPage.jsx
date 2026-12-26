@@ -816,13 +816,13 @@ export default function PublicCoursesPage() {
                             style={{ marginBottom: 14 }}
                             message={
                                 isBg
-                                    ? "Вашата заявка ще бъде изпратена до съсобствениците на курса за гласуване с мнозинство."
-                                    : "Your request will be sent to the course co-owners for a majority vote."
+                                    ? "Вашата заявка ще бъде изпратена до участниците в курса."
+                                    : "Your request will be sent to the course co-owners."
                             }
                         />
                         <Text strong style={{ display: "block", marginBottom: 6, color: "#ffffff" }}>
                             {isBg
-                                ? "Причина / съобщение (по избор):"
+                                ? "Съобщение (не е задължително):"
                                 : "Reason / note (optional):"}
                         </Text>
                         <TextArea
